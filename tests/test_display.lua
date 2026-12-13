@@ -100,7 +100,8 @@ do
         return group
     end
     HC.Masque.Library = function() return masque end
-    ns.db.masque_floating_button = true
+    equal(ns.db.floating_button_outline, "DEFAULT", "the floating button starts with Speedster's own edge")
+    ns.db.floating_button_outline = "MASQUE"
     ns.refreshSpeedButton()
     equal(button.hcMasque.group, groups["floating-button"], "floating button uses the selected skin group")
     equal(button:GetAttribute("macrotext"), "/cast Spell 2983", "skinning keeps the speed action")
@@ -109,10 +110,26 @@ do
     ns.toggleMovementReminderPreview()
     local reminder = _G.SpeedsterMovementReminderNiftyStopwatch
     equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder preview uses its own skin group")
-    ns.db.masque_floating_button = false
+    ns.db.floating_button_outline = "DEFAULT"
     ns.refreshSpeedButton()
     equal(button.icon, original, "disabling the skin restores the original art")
     assert(button.backdrop.edgeFile, "the built-in outline is restored")
+    ns.db.floating_button_outline = "NONE"
+    ns.refreshSpeedButton()
+    equal(button.backdrop.edgeFile, nil, "None removes the edge")
+    equal(button.icon.points[1][2], 0, "None lets the icon fill the button")
+    ns.db.floating_button_outline = "BLIZZARD"
+    ns.refreshSpeedButton()
+    equal(button.hcOutline, "BLIZZARD", "the Blizzard-style outline is drawn")
+    equal(button.icon.points[1][2], 2, "the Blizzard frame insets the icon")
+    local values = HC.Masque.OutlineChoices("Speedster")
+    equal(values[#values], "MASQUE", "Masque is offered while it is loaded")
+    HC.Masque.Library = function() end
+    ns.db.floating_button_outline = "MASQUE"
+    ns.refreshSpeedButton()
+    equal(button.hcOutline, "DEFAULT", "without Masque the saved choice falls back to Speedster's edge")
+    equal(ns.db.floating_button_outline, "MASQUE", "the fallback keeps the saved choice")
+    equal(#HC.Masque.OutlineChoices("Speedster"), 3, "Masque is not offered when it is missing")
     equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder skins are independent")
 end
 
@@ -170,3 +187,9 @@ do
 end
 
 io.write("Speedster display tests passed\n")
+
+do
+    local ns = S.load({ class = "ROGUE", known = set(2983), saved = { masque_floating_button = true } })
+    equal(ns.db.floating_button_outline, "MASQUE", "the old Masque checkbox carries over to the dropdown")
+    equal(ns.db.masque_floating_button, nil, "the old checkbox key is removed")
+end

@@ -316,11 +316,11 @@ HC.spec.visibility = function(panel, y)
     show, y = UI.Check(panel, "Show floating button", "A clickable speed button on screen. Shift-left-drag to move it. Uses the same movement preferences as your primary speed key.", y,
         function() return ns.db.show_floating_button end,
         function(v) ns.db.show_floating_button = v; ns.refreshSpeedButton() end)
-    local floatingSkin
-    floatingSkin, y = UI.Check(panel, "Use Masque for the floating button", "Choose the floating button's skin in /msq.", y,
-        function() return ns.db.masque_floating_button end,
-        function(v) ns.db.masque_floating_button = v; ns.refreshSpeedButton() end)
-    UI.OnRefresh(panel, function() UI.SetEnabled(floatingSkin.hcCheckbox, HC.Masque.Library() ~= nil) end)
+    _, y = UI.Dropdown(panel, "Button outline", "Border for the floating button. With Masque, choose Masque here and pick a skin in /msq.", y,
+        function() return (HC.Masque.OutlineChoices("Speedster")) end,
+        function() return select(2, HC.Masque.OutlineChoices("Speedster")) end,
+        function() return ns.db.floating_button_outline end,
+        function(v) ns.db.floating_button_outline = v; ns.refreshSpeedButton() end)
     local flights
     flights, y = UI.Check(panel, "Hide on flights", "Hide the floating button from takeoff to landing on a flight path. Requires Show floating button; protected visibility changes wait until combat ends.", y,
         function() return ns.db.hide_on_flights end,

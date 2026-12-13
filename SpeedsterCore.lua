@@ -451,16 +451,10 @@ function ns.resetFloatingButtonPosition()
 	return true
 end
 
+local FLOATING_SKIN = { id = "floating-button", name = "Floating button", size = FLOATING_BUTTON_SIZE, secure = true }
+
 local function styleFloatingButton()
-	local masque = ns.HammerCore.Masque
-	local skinned = db.masque_floating_button and masque.Apply(floatingButton, "floating-button",
-		"Floating button", FLOATING_BUTTON_SIZE, true) or false
-	if not skinned then masque.Clear(floatingButton, true) end
-	if floatingButton.skinned ~= skinned then
-		if skinned then floatingButton:SetBackdrop(nil)
-		else ns.HammerCore.Theme.Surface(floatingButton, "field", "edge") end
-		floatingButton.skinned = skinned
-	end
+	ns.HammerCore.Masque.Outline(floatingButton, db.floating_button_outline, FLOATING_SKIN)
 	local icon = floatingButton.icon
 	icon:SetTexture(ICON_PATH)
 	if not icon:GetTexture() then icon:SetTexture(FALLBACK_ICON_PATH) end
@@ -655,6 +649,11 @@ core:SetScript("OnEvent", function(_, event, ...)
 		if type(db.movement_reminder_size) ~= "number" or not (db.movement_reminder_size >= 24 and db.movement_reminder_size <= 64) then
 			db.movement_reminder_size = 40
 		end
+		-- The 1.5.0 development Masque checkbox became the outline dropdown.
+		if type(db.floating_button_outline) ~= "string" then
+			db.floating_button_outline = db.masque_floating_button and "MASQUE" or "DEFAULT"
+		end
+		db.masque_floating_button = nil
 		if type(db.hide_on_flights) ~= "boolean" then
 			db.hide_on_flights = true
 		end
