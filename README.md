@@ -44,6 +44,9 @@ Drag the grip above the icons to move the bar. **Visibility > Preview reminder
 bar** lets you position it while standing still, and the controls there set
 the direction, icon size and grip visibility.
 
+With Masque enabled, **Visibility** can skin the floating button and the
+movement reminders independently. Choose their skins in `/msq`.
+
 ## Commands
 
 | Command | What it does |

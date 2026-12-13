@@ -451,8 +451,24 @@ function ns.resetFloatingButtonPosition()
 	return true
 end
 
+local function styleFloatingButton()
+	local masque = ns.HammerCore.Masque
+	local skinned = db.masque_floating_button and masque.Apply(floatingButton, "floating-button",
+		"Floating button", FLOATING_BUTTON_SIZE, true) or false
+	if not skinned then masque.Clear(floatingButton, true) end
+	if floatingButton.skinned ~= skinned then
+		if skinned then floatingButton:SetBackdrop(nil)
+		else ns.HammerCore.Theme.Surface(floatingButton, "field", "edge") end
+		floatingButton.skinned = skinned
+	end
+	local icon = floatingButton.icon
+	icon:SetTexture(ICON_PATH)
+	if not icon:GetTexture() then icon:SetTexture(FALLBACK_ICON_PATH) end
+end
+
 local function createFloatingButton()
-	floatingButton = CreateFrame("Button", addon.."FloatingButton", UIParent, "ActionButtonTemplate, SecureActionButtonTemplate, SecureHandlerBaseTemplate")
+	floatingButton = CreateFrame("Button", addon.."FloatingButton", UIParent,
+		"SecureActionButtonTemplate,SecureHandlerBaseTemplate,BackdropTemplate")
 	floatingButton:SetSize(FLOATING_BUTTON_SIZE, FLOATING_BUTTON_SIZE)
 	floatingButton:SetMovable(true)
 	floatingButton:SetClampedToScreen(true)
@@ -462,33 +478,11 @@ local function createFloatingButton()
 	floatingButton:SetAttribute("macrotext", "")
 	floatingButton:SetAttribute("shift-type1", "")
 	installPrimaryPreparation(floatingButton, true)
-	local frameName = floatingButton:GetName()
-	local icon = _G[frameName.."Icon"]
-	if not icon then
-		icon = floatingButton:CreateTexture(nil, "ARTWORK")
-		icon:SetPoint("TOPLEFT", floatingButton, "TOPLEFT", 6, -6)
-		icon:SetPoint("BOTTOMRIGHT", floatingButton, "BOTTOMRIGHT", -6, 6)
-	end
-	icon:SetTexture(ICON_PATH)
-	if not icon:GetTexture() then
-		icon:SetTexture(FALLBACK_ICON_PATH)
-	end
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	icon:SetVertexColor(0.95, 0.95, 0.95)
+	floatingButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	local icon = floatingButton:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", 1, -1)
+	icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	floatingButton.icon = icon
-
-	local hotKey = _G[frameName.."HotKey"]
-	if hotKey then
-		hotKey:Hide()
-	end
-	local nameText = _G[frameName.."Name"]
-	if nameText then
-		nameText:Hide()
-	end
-	local countText = _G[frameName.."Count"]
-	if countText then
-		countText:Hide()
-	end
 
 	floatingButton:SetScript("OnMouseDown", function(self, button)
 		if button ~= "LeftButton" then return end
@@ -546,6 +540,7 @@ function ns.refreshSpeedButton()
 		end
 	end
 	if floatingButton then
+		styleFloatingButton()
 		floatingButton:SetShown(db.show_floating_button and not ns.hiddenForFlight() or false)
 	end
 	if ns.refreshOptions then

@@ -74,7 +74,8 @@ local function createBar()
         end
         local icon = slot:CreateTexture(nil, "ARTWORK")
         icon:SetAllPoints()
-        icon:SetTexture(entry.texture)
+        slot.icon = icon
+        slot:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
         slot:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(entry.name)
@@ -169,6 +170,7 @@ function ns.renderMovementReminders(stopwatch, dash)
     end
 
     local size = ns.db.movement_reminder_size
+    local masque = ns.HammerCore.Masque
     local horizontal = ns.db.movement_reminder_horizontal
     local count = 0
     for _, entry in ipairs(entries) do
@@ -176,10 +178,11 @@ function ns.renderMovementReminders(stopwatch, dash)
         local shown = not not (preview or ready[entry.key])
         local clickable = secureBar and not preview
         if slot.reminderClickable ~= clickable then
-            slot:SetHighlightTexture(clickable and "Interface\\Buttons\\ButtonHilight-Square" or "", "ADD")
+            masque.SetHighlight(slot, clickable)
             if slot.SetMouseClickEnabled then slot:SetMouseClickEnabled(clickable) end
             slot.reminderClickable = clickable
         end
+        if not ns.db.masque_movement_reminders then masque.Clear(slot, secureBar) end
         if shown then
             local offset = count * (size + 6)
             local x, y = 2 + (horizontal and offset or 0), -2 - (horizontal and 0 or offset)
@@ -189,6 +192,10 @@ function ns.renderMovementReminders(stopwatch, dash)
                 slot:SetSize(size, size)
                 slot.x, slot.y, slot.size = x, y, size
             end
+            if ns.db.masque_movement_reminders then
+                masque.Apply(slot, "movement-reminders", "Movement reminders", size, secureBar)
+            end
+            slot.icon:SetTexture(entry.texture)
             count = count + 1
         end
         if slot:IsShown() ~= shown then slot:SetShown(shown) end

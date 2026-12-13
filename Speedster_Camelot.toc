@@ -12,6 +12,7 @@
 ## X-Curse-Project-ID: 1469829
 ## X-Speedster-Target: Camelot
 ## SavedVariablesPerCharacter: SpeedsterDB
+## OptionalDeps: Masque
 ## LoadSavedVariablesFirst: 1
 
 # This build uses Speedster's existing protected-button and combat-deferral

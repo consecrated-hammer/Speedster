@@ -316,6 +316,11 @@ HC.spec.visibility = function(panel, y)
     show, y = UI.Check(panel, "Show floating button", "A clickable speed button on screen. Shift-left-drag to move it. Uses the same movement preferences as your primary speed key.", y,
         function() return ns.db.show_floating_button end,
         function(v) ns.db.show_floating_button = v; ns.refreshSpeedButton() end)
+    local floatingSkin
+    floatingSkin, y = UI.Check(panel, "Use Masque for the floating button", "Choose the floating button's skin in /msq.", y,
+        function() return ns.db.masque_floating_button end,
+        function(v) ns.db.masque_floating_button = v; ns.refreshSpeedButton() end)
+    UI.OnRefresh(panel, function() UI.SetEnabled(floatingSkin.hcCheckbox, HC.Masque.Library() ~= nil) end)
     local flights
     flights, y = UI.Check(panel, "Hide on flights", "Hide the floating button from takeoff to landing on a flight path. Requires Show floating button; protected visibility changes wait until combat ends.", y,
         function() return ns.db.hide_on_flights end,
@@ -328,6 +333,11 @@ HC.spec.visibility = function(panel, y)
     _, y = UI.ActionButton(panel, y, "Re-centre button", function() HC.Commands:Dispatch("reset position") end,
         "Move only the floating button back to the centre. Keeps all settings, visibility choices and key bindings. Shift-left-drag to position it yourself.", nil, 200)
     _, y = UI.Header(panel, "Movement reminders", y, ADDON_ICON)
+    local reminderSkin
+    reminderSkin, y = UI.Check(panel, "Use Masque for movement reminders", "Skin the Dash and Nifty Stopwatch buttons and their preview. Choose the skin in /msq.", y,
+        function() return ns.db.masque_movement_reminders end,
+        function(v) ns.db.masque_movement_reminders = v; ns.renderMovementReminders() end)
+    UI.OnRefresh(panel, function() UI.SetEnabled(reminderSkin.hcCheckbox, HC.Masque.Library() ~= nil) end)
     _, y = UI.ActionButton(panel, y, "Preview reminder bar", ns.toggleMovementReminderPreview,
         "Show or hide two sample icons. Drag the grip above the icons to move the bar.")
     _, y = UI.Check(panel, "Show reminder drag handle", "Show the grip above the reminder icons. Right-click it to open the menu or Visibility, following your minimap right-click setting.", y,

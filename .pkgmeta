@@ -1,5 +1,8 @@
 package-as: Speedster
 
+optional-dependencies:
+  - masque
+
 manual-changelog:
   filename: RELEASE_NOTES.md
   markup-type: markdown

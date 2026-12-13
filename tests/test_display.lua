@@ -88,6 +88,35 @@ end
 
 -- The floating button: icon, tooltip, shift-drag and its saved spot.
 do
+    local ns, HC = S.load({ class = "ROGUE", known = set(2983) })
+    local button = S.floating()
+    local original = button.icon
+    local groups = {}
+    local masque = {}
+    function masque:Group(addon, _, id)
+        equal(addon, "Speedster", "skin groups belong to Speedster")
+        local group = { AddButton = function() end, RemoveButton = function() end }
+        groups[id] = group
+        return group
+    end
+    HC.Masque.Library = function() return masque end
+    ns.db.masque_floating_button = true
+    ns.refreshSpeedButton()
+    equal(button.hcMasque.group, groups["floating-button"], "floating button uses the selected skin group")
+    equal(button:GetAttribute("macrotext"), "/cast Spell 2983", "skinning keeps the speed action")
+    equal(button.backdrop, nil, "the built-in outline is hidden when skinned")
+    ns.db.masque_movement_reminders = true
+    ns.toggleMovementReminderPreview()
+    local reminder = _G.SpeedsterMovementReminderNiftyStopwatch
+    equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder preview uses its own skin group")
+    ns.db.masque_floating_button = false
+    ns.refreshSpeedButton()
+    equal(button.icon, original, "disabling the skin restores the original art")
+    assert(button.backdrop.edgeFile, "the built-in outline is restored")
+    equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder skins are independent")
+end
+
+do
     local ns, HC, world = S.load({ class = "ROGUE", known = set(2983) })
     local button = S.floating()
     -- The headless client loads no textures, so the button falls back to the
