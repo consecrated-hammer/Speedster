@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
+- Your speed button can dress up now. Pick its border under Visibility > Floating button > Button outline: Speedster, Blizzard-style, None, or Masque. With Masque enabled, choose Masque there and pick a skin in `/msq`.
+- With Masque enabled, Visibility > Use Masque for movement reminders skins the Dash and Stopwatch icons too, so the whole outfit matches.
+
 ## [1.5.0] - 2026-11-18
 
 - Time to zoom. Equip Nifty Stopwatch and turn it on under Speed > Items to use it from your speed key when it’s ready.

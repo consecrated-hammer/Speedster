@@ -54,6 +54,10 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "1.6.0", date = "2026-12-13", items = {
+        { title = "Dress up the button", text = "Pick the floating button's border under Visibility > Button outline: Speedster, Blizzard-style, None, or Masque. With Masque enabled, choose Masque there and pick a skin in /msq.", kind = "new", page = "Visibility" },
+        { title = "Matching reminders", text = "With Masque enabled, Use Masque for movement reminders skins the Dash and Stopwatch icons too, so the whole outfit matches.", kind = "new", page = "Visibility" },
+    } },
     { version = "1.5.0", date = "2026-11-18", items = {
         { title = "Time to zoom", text = "Equip Nifty Stopwatch and turn it on under Speed > Items to use it from your speed key when it’s ready.", kind = "new", page = "Speed", tab = "Items" },
         { title = "Ready when you are", text = "Dash and the Stopwatch can pop up while you’re running and ready to use. Click either icon to use its action. Drag the gold grip to move the bar, or preview it under Visibility.", kind = "new", page = "Visibility" },
