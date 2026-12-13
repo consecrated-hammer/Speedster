@@ -118,10 +118,20 @@ do
     ns.refreshSpeedButton()
     equal(button.backdrop.edgeFile, nil, "None removes the edge")
     equal(button.icon.points[1][2], 0, "None lets the icon fill the button")
+    local oldTexture = C_Texture
+    C_Texture = { GetAtlasInfo = function() return {} end }
     ns.db.floating_button_outline = "BLIZZARD"
     ns.refreshSpeedButton()
+    C_Texture = oldTexture
     equal(button.hcOutline, "BLIZZARD", "the Blizzard-style outline is drawn")
     equal(button.icon.points[1][2], 2, "the Blizzard frame insets the icon")
+    equal(button.backdrop, nil, "the rounded slot replaces the square fill")
+    equal(button.hcActionSlot:IsShown(), true, "the Blizzard slot is shown")
+    equal(button.hcActionFrame.points[2][2], 1.5, "the frame art sits a pixel wider, like Blizzard's")
+    ns.db.floating_button_outline = "DEFAULT"
+    ns.refreshSpeedButton()
+    equal(button.hcActionSlot:IsShown(), false, "leaving Blizzard-style hides its slot")
+    equal(button.hcActionFrame:IsShown(), false, "leaving Blizzard-style hides its frame")
     local values = HC.Masque.OutlineChoices("Speedster")
     equal(values[#values], "MASQUE", "Masque is offered while it is loaded")
     HC.Masque.Library = function() end
