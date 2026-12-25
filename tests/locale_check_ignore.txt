@@ -1,0 +1,2 @@
+# Settled findings for HammerCore's tools/locale_check.py: File.lua "text"  reason
+SpeedsterCore.lua "/stopmacro [nocombat]"  our own macro text; the game accepts it in every language

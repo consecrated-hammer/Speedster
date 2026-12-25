@@ -3,7 +3,7 @@
 local S = dofile("tests/support.lua")
 local equal, contains, wow = S.equal, S.contains, S.wow
 
-local RAIL = "Speed,Key Bindings,Visibility,What's new,Commands,Troubleshooting,About"
+local RAIL = "Speed,Key Bindings,Visibility,What's new,Commands,Troubleshooting,About,More addons"
 
 for _, toc in ipairs(S.TOCS) do
     for _, class in ipairs({ "DRUID", "SHAMAN", "HUNTER", "ROGUE", "MAGE", "PRIEST", "WARRIOR" }) do

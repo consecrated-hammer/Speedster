@@ -106,7 +106,8 @@ do
     equal(button.hcMasque.group, groups["floating-button"], "floating button uses the selected skin group")
     equal(button:GetAttribute("macrotext"), "/cast Spell 2983", "skinning keeps the speed action")
     equal(button.backdrop, nil, "the built-in outline is hidden when skinned")
-    ns.db.masque_movement_reminders = true
+    equal(ns.db.movement_reminder_style, "DEFAULT", "reminders start plain")
+    ns.db.movement_reminder_style = "MASQUE"
     ns.toggleMovementReminderPreview()
     local reminder = _G.SpeedsterMovementReminderNiftyStopwatch
     equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder preview uses its own skin group")
@@ -114,6 +115,12 @@ do
     ns.refreshSpeedButton()
     equal(button.icon, original, "disabling the skin restores the original art")
     assert(button.backdrop.edgeFile, "the built-in outline is restored")
+    equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder skins are independent")
+    ns.db.movement_reminder_style = "SOFT"
+    ns.renderMovementReminders()
+    equal(reminder.hcOutline, "SOFT", "reminders take an icon style of their own")
+    equal(next(reminder.icon.masks) ~= nil, true, "Soft rounds the reminder icon")
+    equal(button.hcOutline, "DEFAULT", "without touching the floating button")
     ns.db.floating_button_outline = "NONE"
     ns.refreshSpeedButton()
     equal(button.backdrop.edgeFile, nil, "None removes the edge")
@@ -139,8 +146,7 @@ do
     ns.refreshSpeedButton()
     equal(button.hcOutline, "DEFAULT", "without Masque the saved choice falls back to Speedster's edge")
     equal(ns.db.floating_button_outline, "MASQUE", "the fallback keeps the saved choice")
-    equal(#HC.Masque.OutlineChoices("Speedster"), 3, "Masque is not offered when it is missing")
-    equal(reminder.hcMasque.group, groups["movement-reminders"], "reminder skins are independent")
+    equal(#HC.Masque.OutlineChoices("Speedster"), 9, "Masque is not offered when it is missing")
 end
 
 do

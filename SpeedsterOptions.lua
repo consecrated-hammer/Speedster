@@ -316,7 +316,7 @@ HC.spec.visibility = function(panel, y)
     show, y = UI.Check(panel, "Show floating button", "A clickable speed button on screen. Shift-left-drag to move it. Uses the same movement preferences as your primary speed key.", y,
         function() return ns.db.show_floating_button end,
         function(v) ns.db.show_floating_button = v; ns.refreshSpeedButton() end)
-    _, y = UI.Dropdown(panel, "Button outline", "Border for the floating button. With Masque, choose Masque here and pick a skin in /msq.", y,
+    _, y = UI.Dropdown(panel, "Button outline", "The shape and border of the floating button. With Masque, choose Masque here and pick a skin in /msq.", y,
         function() return (HC.Masque.OutlineChoices("Speedster")) end,
         function() return select(2, HC.Masque.OutlineChoices("Speedster")) end,
         function() return ns.db.floating_button_outline end,
@@ -333,11 +333,11 @@ HC.spec.visibility = function(panel, y)
     _, y = UI.ActionButton(panel, y, "Re-centre button", function() HC.Commands:Dispatch("reset position") end,
         "Move only the floating button back to the centre. Keeps all settings, visibility choices and key bindings. Shift-left-drag to position it yourself.", nil, 200)
     _, y = UI.Header(panel, "Movement reminders", y, ADDON_ICON)
-    local reminderSkin
-    reminderSkin, y = UI.Check(panel, "Use Masque for movement reminders", "Skin the Dash and Nifty Stopwatch buttons and their preview. Choose the skin in /msq.", y,
-        function() return ns.db.masque_movement_reminders end,
-        function(v) ns.db.masque_movement_reminders = v; ns.renderMovementReminders() end)
-    UI.OnRefresh(panel, function() UI.SetEnabled(reminderSkin.hcCheckbox, HC.Masque.Library() ~= nil) end)
+    _, y = UI.Dropdown(panel, "Reminder style", "The shape and border of the Dash and Nifty Stopwatch icons. With Masque, choose Masque here and pick a skin in /msq.", y,
+        function() return (HC.Masque.OutlineChoices("Plain", true)) end,
+        function() return select(2, HC.Masque.OutlineChoices("Plain", true)) end,
+        function() return ns.db.movement_reminder_style end,
+        function(v) ns.db.movement_reminder_style = v; ns.renderMovementReminders() end)
     _, y = UI.ActionButton(panel, y, "Preview reminder bar", ns.toggleMovementReminderPreview,
         "Show or hide two sample icons. Drag the grip above the icons to move the bar.")
     _, y = UI.Check(panel, "Show reminder drag handle", "Show the grip above the reminder icons. Right-click it to open the menu or Visibility, following your minimap right-click setting.", y,

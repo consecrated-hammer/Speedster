@@ -654,6 +654,11 @@ core:SetScript("OnEvent", function(_, event, ...)
 			db.floating_button_outline = db.masque_floating_button and "MASQUE" or "DEFAULT"
 		end
 		db.masque_floating_button = nil
+		-- So did the reminders' own checkbox, in 1.7.0.
+		if type(db.movement_reminder_style) ~= "string" then
+			db.movement_reminder_style = db.masque_movement_reminders and "MASQUE" or "DEFAULT"
+		end
+		db.masque_movement_reminders = nil
 		if type(db.hide_on_flights) ~= "boolean" then
 			db.hide_on_flights = true
 		end
