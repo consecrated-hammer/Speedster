@@ -5,6 +5,7 @@
 - **Soft launch.** Six new icon styles: Soft, Thin, Pixel, Dark, Class colour and Bold. Dress the floating button under **Button outline**, and the Dash and Stopwatch icons under **Reminder style**. No effect on speed, sadly.
 - The reminders' Masque checkbox is now a choice in **Reminder style**. If you had it on, it still is.
 - **Meet the family.** A new **More addons** page, at the bottom of settings, shows everything else from the same forge. Point at a card to flip it over, click it for the CurseForge link.
+- **Mind the gap.** Hidden Travel Form and Ghost Wolf settings no longer leave an empty hole on the Speed page.
 
 ## [1.6.0] - 2026-12-13
 
