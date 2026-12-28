@@ -713,6 +713,7 @@ do
     contains(note("from"), "Lieutenant Karter, Champions' Hall in Stormwind", "the seller")
     contains(note("from"), "(74.6, 67.6)", "and where they stand")
     contains(note("flavour"), "scratched behind the ears", "Blizzard's own words")
+    eq(note("flavour"):sub(1, 1) .. note("flavour"):sub(-1), '""', "quoted like an item's")
     eq(note("usage"), nil, "no rides to report")
     eq(stage.favourite:IsShown() or stage.where:IsShown() or stage.hide:IsShown(), false, "nothing to choose until you own it")
     eq(part("cards")[1].star:IsShown(), false, "or star")
@@ -741,11 +742,17 @@ do
     -- Standing and the race's free one.
     local L = ns.MountLore
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
-    contains(L.Get({ id = 11 }).cost, "20 gold and |cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
+    contains(L.Get({ id = 11 }).cost, "18 gold (20 less 10%) and |cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
     C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
-    eq(L.Get({ id = 11 }).cost, "20 gold and Exalted with Stormwind", "and plain once you do")
+    eq(L.Get({ id = 11 }).cost, "18 gold (20 less 10%) and Exalted with Stormwind", "and plain once you do")
     state.race = "Human"
-    eq(L.Get({ id = 11 }).cost, "20 gold, or free with Your First Horse", "your own race's needs no standing")
+    eq(L.Get({ id = 11 }).cost, "18 gold (20 less 10%), or free with Your First Horse", "your own race's needs no standing")
+    C_Reputation.GetFactionDataByID = function() return { reaction = 5 } end
+    eq(L.Get({ id = 91 }).cost, "200 gold (180 at Honored), or free with An Epic Ride", "Friendly pays full price")
+    C_Reputation.GetFactionDataByID = function(id) return { reaction = id == 2779 and 6 or 4 } end
+    contains(L.Get({ id = 2952 }).cost, "180 gold (200 less 10%), or free for Skyborne", "Honored with the High Order counts for galestriders")
+    contains(L.Get({ id = 55 }).cost, "200 gold and ", "no discount where none is known")
+    C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
     state.race = nil
     contains(L.Get({ id = 9 }).from, "Wetlands", "Black Stallions are only sold in Wetlands")
     contains(L.Get({ id = 3067 }).from, "Huey Sunnydale", "each side has its own trader")

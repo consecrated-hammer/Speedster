@@ -170,7 +170,7 @@ end
 
 -- The stage's notes, one under another: what it takes to get the mount, then
 -- your own history with it, then Blizzard's words if there's room left.
-local NOTES_Y, NOTES_END, NOTE_GAP = -84, -226, 4
+local NOTES_Y, NOTES_END, NOTE_GAP, QUOTE_GAP = -84, -226, 4, 8
 local function paintNotes(mount, usage)
 	local lore, y = ns.MountLore.Get(mount), NOTES_Y
 	stage.at = lore.at
@@ -180,6 +180,10 @@ local function paintNotes(mount, usage)
 		local text = ({ cost = lore.cost, needs = lore.needs, from = from, usage = usage, flavour = lore.flavour })[note.id]
 		local shown = text ~= nil and text ~= ""
 		if shown then
+			if note.id == "flavour" then
+				text = '"' .. text:gsub('"', "'") .. '"' -- as on an item's tooltip
+				y = y - QUOTE_GAP
+			end
 			note.text:SetText(text)
 			local tall = note.text:GetStringHeight() or 12
 			-- Whole or not at all: half a quote is worse than none.
@@ -210,7 +214,6 @@ local function paintStage()
 	stage.kind:SetText(table.concat({ family[mount.family].name, speed, lore.side and lore.side .. " only" }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
-	stage.favourite.text:SetText(favourite and "Favourite" or "Make favourite")
 	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
 	stage.hide.text:SetText(hidden and "Never picked" or "Can be picked")
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
@@ -721,7 +724,7 @@ local function buildStage()
 	rule:SetSize(wide, 14)
 	rule:SetPoint("TOPLEFT", 0, -66)
 	stage.notes = {}
-	for index, spec in ipairs({ { "cost", "Cost" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Yours" }, { "flavour" } }) do
+	for index, spec in ipairs({ { "cost", "Cost" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Rides" }, { "flavour" } }) do
 		local note = CreateFrame("Button", nil, info)
 		note.id = spec[1]
 		note:SetSize(wide, 12)
@@ -731,8 +734,16 @@ local function buildStage()
 			note.title:SetPoint("TOPLEFT")
 			note.title:SetText(spec[2])
 		end
-		local inset = spec[2] and 46 or 0
-		note.text = UI.FontString(note, "GameFontHighlightSmall", not spec[2] and "muted" or nil)
+		local inset = spec[2] and 46 or 12
+		note.text = UI.FontString(note, spec[2] and "GameFontHighlightSmall" or "GameFontNormal")
+		if not spec[2] then -- the quote, in gold beside a gold line
+			note.text:SetTextColor(1, 0.82, 0.4)
+			local line = note:CreateTexture(nil, "ARTWORK")
+			line:SetColorTexture(T.Unpack("accent"))
+			line:SetWidth(2)
+			line:SetPoint("TOPLEFT")
+			line:SetPoint("BOTTOMLEFT")
+		end
 		note.text:SetPoint("TOPLEFT", inset, 0)
 		note.text:SetWidth(wide - inset)
 		note.text:SetJustifyH("LEFT")
@@ -761,17 +772,17 @@ local function buildStage()
 		"Turn slowly, or stand in one spot. Drag a mount to turn it yourself.")
 	UI.RegisterRow(info, stage.turn, "Turn the mount")
 	paintTurn()
-	stage.favourite = stageButton(info, 0, 128, toggleFavourite)
-	UI.AttachHint(stage.favourite, "Favourite", function() return favouriteHint(chosen) end)
-	stage.hide = stageButton(info, 246, 124, function(mount)
+	stage.favourite = stageButton(info, 0, 36, toggleFavourite)
+	UI.AttachHint(stage.favourite, function() return chosen and M.IsFavourite(chosen) and "Favourite" or "Make favourite" end, function() return favouriteHint(chosen) end)
+	stage.hide = stageButton(info, 166, 150, function(mount)
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
 	UI.AttachHint(stage.hide, "Can be picked", "Click to keep a mount off the wheel and out of every pick, or to let it back in.")
-	stage.where = stageButton(info, 134, 106, openPlaces)
+	stage.where = stageButton(info, 42, 118, openPlaces)
 	stage.where.text:SetPoint("LEFT", 12, 0)
 	stage.where.text:SetText("Where to ride")
-	UI.AttachHint(stage.where, "Where to ride", "Make this your mount for a zone, a group or everywhere. Any zone, even one you haven't been to.")
+	UI.AttachHint(stage.where, "Where to ride", "Make this your mount for a zone, a group or everywhere.")
 	UI.RegisterRow(info, stage.where, "Where to ride")
 	stage.map = stageButton(info, 0, 128, showOnMap)
 	stage.map.text:SetPoint("LEFT", 14, 0)

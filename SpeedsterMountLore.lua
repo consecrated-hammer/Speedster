@@ -118,8 +118,8 @@ end
 -- a quest, and everyone else needs to be Exalted. `at` is a map and the
 -- seller's place on it.
 local function stable(side, race, faction, name, first, from, at, slow, fast)
-	add(slow, { side = side, race = race, faction = faction, standing = name, gold = 20, quest = first, from = from, at = at })
-	add(fast, { side = side, race = race, faction = faction, standing = name, gold = 200, quest = "An Epic Ride", from = from, at = at })
+	add(slow, { side = side, race = race, faction = faction, standing = name, gold = 20, discount = true, quest = first, from = from, at = at })
+	add(fast, { side = side, race = race, faction = faction, standing = name, gold = 200, discount = true, quest = "An Epic Ride", from = from, at = at })
 end
 stable("Alliance", "Human", 72, "Stormwind", "Your First Horse",
 	"Katie Hunter, Eastvale in Elwynn Forest", { 1429, 84.0, 65.4 }, { 6, 11, 18 }, { 91, 92, 93 })
@@ -142,8 +142,13 @@ stable("Horde", "Tauren", 81, "Thunder Bluff", "Your First Riding Kodo",
 stable("Horde", "Scourge", 68, "Undercity", "A Steed in Death as They Were in Life",
 	"Zachariah Post, Brill in Tirisfal Glades", { 1420, 59.8, 52.6 }, { 65, 66, 67, 3038 }, { 68, 100, 2996 })
 local GENN, ZEPHRAS = "Genn Fairweather, Zephras Isle", { 2521, 53.8, 81.2 }
-add({ 2955, 2958, 2997 }, { cost = "20 gold, or free for Skyborne with Your First Riding Galestrider", from = GENN, at = ZEPHRAS })
-add({ 2952, 2954, 2998 }, { cost = "200 gold, or free for Skyborne with An Epic Ride", from = GENN, at = ZEPHRAS })
+-- The discount there is for standing with the High Order or the Windshapers.
+local function galestriders(ids, gold, free)
+	local function seller(faction) return { gold = gold, discount = true, faction = faction, free = free, from = GENN, at = ZEPHRAS } end
+	add(ids, { Alliance = seller(2779), Horde = seller(2778) })
+end
+galestriders({ 2955, 2958, 2997 }, 20, "free for Skyborne with Your First Riding Galestrider")
+galestriders({ 2952, 2954, 2998 }, 200, "free for Skyborne with An Epic Ride")
 
 add({ 75, 77, 78, 81 }, { side = "Alliance", gold = 100, rank = "Commander (PvP rank 11)",
 	from = "Lieutenant Karter, Champions' Hall in Stormwind", at = { 1453, 74.6, 67.6 } })
@@ -188,7 +193,7 @@ add({ 2923 }, { class = "PALADIN", side = "Horde", cost = QUEST, level = 40, fro
 add({ 3001 }, { class = "PALADIN", side = "Horde", cost = "A long class quest, 350 gold and materials", level = 60, from = "Danitha Morr, Tirisfal Glades", at = { 1420, 22.0, 44.6 } })
 
 local STANDINGS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
-local EXALTED = 8
+local HONORED, EXALTED = 6, 8
 
 local function secret(value) return issecretvalue and issecretvalue(value) or false end
 local function unmet(text) return "|cffff6b5e" .. text .. "|r" end
@@ -208,17 +213,28 @@ local function reaction(faction)
 	return value
 end
 
+-- The race mount sellers take 10% off from Honored, and no more at Revered or
+-- Exalted. A mount you must be Exalted to buy always comes at that price.
+local function priceOf(source, now, exalted)
+	if source.cost then return source.cost end
+	if not source.discount then return source.gold .. " gold" end
+	local less = source.gold * 0.9
+	if exalted or (now and now >= HONORED) then return ("%d gold (%d less 10%%)"):format(less, source.gold) end
+	return ("%d gold (%d at Honored)"):format(source.gold, less)
+end
+
 local function costOf(source)
-	local cost = source.cost or source.gold and source.gold .. " gold"
+	local now = source.faction and reaction(source.faction)
+	if source.free then return ("%s, or %s"):format(priceOf(source, now), source.free) end
 	if source.race and select(2, UnitRace("player")) == source.race then
-		return ("%s, or free with %s"):format(cost, source.quest)
+		return ("%s, or free with %s"):format(priceOf(source, now), source.quest)
 	end
-	if not source.standing then return cost end
-	local text, now = "Exalted with " .. source.standing, reaction(source.faction)
+	if not source.standing then return priceOf(source, now) end
+	local text = "Exalted with " .. source.standing
 	if now and now < EXALTED then
 		text = unmet(("%s (you're %s)"):format(text, _G["FACTION_STANDING_LABEL" .. now] or STANDINGS[now] or "not there yet"))
 	end
-	return cost .. " and " .. text
+	return priceOf(source, now, true) .. " and " .. text
 end
 
 -- Anything you don't have yet is in red, like an item's tooltip.

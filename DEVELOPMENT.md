@@ -107,6 +107,9 @@ the description wins and the source covers mounts the file lacks. The seller dat
 patch, compare it with `.contrib/.db/forever` in their repository and update the
 commit in `THIRD-PARTY.md`. Rank has no API here, so it's shown without saying
 whether you've met it. Mounts with no known source say so.
+Race mount sellers, Skyborne's included, show 10% off from Honored. Player reports
+found no more at Revered or Exalted, and nothing for PvP rank. Other sellers show
+the list price, because no source confirms a discount there.
 
 `SpeedsterMountStable.lua` draws the Stable page and `SpeedsterMountArt.lua` holds
 the round icons, emblems and models it shares with the wheel. Its filters only use
