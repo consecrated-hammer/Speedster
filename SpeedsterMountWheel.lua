@@ -94,11 +94,11 @@ end
 local function setNode(node, entry)
 	node.entry, node.grow = entry, 0
 	local mount = entry.kind == "mount" and entry.mount
-	node.icon:SetShown(mount and true or false)
-	node.border:SetShown(mount and true or false)
-	node.emblem:SetShown(not mount)
+	node.icon:SetShown(not entry.emblem)
+	node.border:SetShown(not entry.emblem)
+	node.emblem:SetShown(entry.emblem ~= nil)
 	node.star:SetShown(mount and M.IsFavourite(mount) or false)
-	if mount then
+	if not entry.emblem then
 		node.icon:SetTexture(mount.icon)
 		if not node.masked then node.masked = true; node.icon:AddMaskTexture(node.mask) end
 	else
@@ -246,7 +246,8 @@ local function build()
 end
 
 -- Inner ring: random favourite, then families in a fixed order so each keeps
--- its place, then random. A few mounts sit on the ring themselves.
+-- its place, then random. A few mounts sit on the ring themselves. So does the
+-- only one of its family, wearing the family's emblem to match its neighbours.
 local function gather()
 	local list = M.Usable()
 	local ranked = M.Rank(list)
@@ -262,7 +263,8 @@ local function gather()
 		local mounts = groups[family.id]
 		if mounts and (#list <= FEW or #mounts == 1) then
 			for _, mount in ipairs(mounts) do
-				out[#out + 1] = { kind = "mount", mount = mount, choice = mount.id, name = mount.name }
+				out[#out + 1] = { kind = "mount", mount = mount, choice = mount.id, name = mount.name,
+					emblem = #list > FEW and family.emblem or nil }
 			end
 		elseif mounts then
 			local best

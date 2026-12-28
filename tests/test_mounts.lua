@@ -449,6 +449,22 @@ eq(aim[1] == 0 and aim[2] == 0 and aim[3] == 0, true, "the camera looks at the m
 eq(far > 3, true, "from far enough back to see all of it")
 CreateFrame = create
 
+-- The only mount of its family wears the family's emblem among other emblems.
+-- With just a few mounts they all keep their own icons.
+local function ringMount(name)
+    ns.MountWheel.Open(false)
+    for _, entry in ipairs(ns.MountWheel.Entries()) do if entry.name == name then return entry end end
+end
+ns, HC, world, M = load()
+eq(ringMount("Black Ram").emblem, nil, "a few mounts keep their icons")
+ns, HC, world, M = load()
+MOUNTS[21] = nil
+for id = 100, 108 do MOUNTS[id] = { "Horse " .. id, 469, true } end
+M.Forget()
+local lone = ringMount("Black Ram")
+eq(lone.kind, "mount", "a lone ram is still picked straight from the ring")
+eq(lone.emblem, 4, "and wears the gold ram")
+
 -- Ask mode opens the wheel from a tap.
 ns, HC, world, M = load(nil, { enabled = true, mounts = { new_place = "WHEEL", hold = 9, scope = "nonsense" } })
 eq(ns.db.mounts.hold, 0.6, "saved numbers are kept in range")
