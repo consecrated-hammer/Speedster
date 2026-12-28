@@ -14,7 +14,7 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true, practice_mounts = "ALL",
-	stable_sort = "FAVOURITE",
+	stable_sort = "FAVOURITE", stable_turn = false,
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, NAME = true }

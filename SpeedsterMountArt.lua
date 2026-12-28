@@ -75,6 +75,14 @@ local function turnModel(model)
 	actor:SetPosition(y * sin - x * cos, -x * sin - y * cos, model.lift)
 end
 
+-- A still mount faces right and a little towards you: this far round from
+-- looking straight into the camera, whichever way the scene points it.
+local POSE = math.rad(55)
+local function poseModel(model)
+	local camera = model:GetActiveCamera()
+	if camera then model.spin = ((camera:GetYaw() or 0) + math.pi + POSE - model.yaw) % FULL end
+end
+
 -- Fit the camera to the mount. Blizzard's scene is set up for the journal's
 -- much bigger window, where small mounts look small and big ones get cropped.
 local function frameModel(model)
@@ -90,6 +98,7 @@ local function frameModel(model)
 	-- On the ground every mount stands at the same height; otherwise its middle
 	-- is the middle.
 	model.lift = model.grounded and -z1 - side * 0.46 or -(z1 + z2) / 2
+	if model.still then poseModel(model) end
 	turnModel(model)
 	local distance = side / (math.sqrt(2) * math.tan(model:GetCameraFieldOfView() / 2)) + long * 0.25
 	camera:SetTarget(0, 0, 0)
@@ -118,6 +127,12 @@ end
 function Art.Turn(model, by)
 	model.spin = (model.spin + by) % FULL
 	if model.ready then turnModel(model) end
+end
+
+-- Stand the mount still in its pose, or let it be turned again.
+function Art.Still(model, still)
+	model.still = still
+	if still and model.ready then poseModel(model); turnModel(model) end
 end
 
 function Art.Show(model, mount)

@@ -105,7 +105,8 @@ what Forever or Speedster really records: family and speed from the mount type,
 favourites, and rides. Changing a favourite repaints without sorting, so cards
 don't move under the pointer. A new filter is one entry in `FILTERS`; give it
 `options` and it gets its own line in the Filters panel. `MountStage.tga` is a generated scene and
-`MountMarks.tga` holds the stars and eyes, in four 64 px cells.
+`MountMarks.tga` holds the stars and eyes, in four 64 px cells, and
+`MountMotion.tga` holds pause and play in two.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
 made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` and

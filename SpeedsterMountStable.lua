@@ -145,6 +145,13 @@ local function paintCard(card)
 	card.text:SetHeight((card.name:GetStringHeight() or 12) + 3 + (card.meta:GetStringHeight() or 22))
 end
 
+local function paintTurn()
+	local turning = M.cfg().stable_turn
+	stage.turn.art:SetTexture(Art.PATH .. "MountMotion")
+	stage.turn.art:SetTexCoord(turning and 0 or 0.5, turning and 0.5 or 1, 0, 1) -- pause, play
+	Art.Still(stage.model, not turning)
+end
+
 local function paintStage()
 	local mount = chosen
 	Art.Show(stage.model, mount)
@@ -442,7 +449,7 @@ local function buildStage()
 	stage.model:SetPoint("TOPLEFT", 72, -2)
 	stage.model:SetFrameLevel(stage:GetFrameLevel() + 1)
 
-	-- It turns by itself, or with the mouse while you drag it.
+	-- It turns by itself unless paused, or with the mouse while you drag it.
 	local turner = CreateFrame("Frame", nil, stage)
 	turner:SetAllPoints(stage.model)
 	turner:SetFrameLevel(stage:GetFrameLevel() + 3)
@@ -451,7 +458,10 @@ local function buildStage()
 	turner:SetScript("OnMouseUp", function(self) self.from = nil end)
 	turner:SetScript("OnHide", function(self) self.from = nil end)
 	turner:SetScript("OnUpdate", function(self, elapsed)
-		if not self.from then return Art.Turn(stage.model, elapsed * 0.35) end
+		if not self.from then
+			if M.cfg().stable_turn then Art.Turn(stage.model, elapsed * 0.35) end
+			return
+		end
 		local x = GetCursorPosition()
 		Art.Turn(stage.model, (x - self.from) * 0.012)
 		self.from = x
@@ -483,6 +493,16 @@ local function buildStage()
 	stage.lines:SetWidth(wide)
 	stage.lines:SetJustifyH("LEFT")
 	if stage.lines.SetSpacing then stage.lines:SetSpacing(4) end
+	stage.turn = stageButton(info, -36, 28, function()
+		M.cfg().stable_turn = not M.cfg().stable_turn
+		paintTurn()
+	end)
+	stage.turn.art:ClearAllPoints()
+	stage.turn.art:SetPoint("CENTER")
+	UI.AttachHint(stage.turn, function() return M.cfg().stable_turn and "Pause" or "Turn around" end,
+		"Turn slowly, or stand in one spot. Drag a mount to turn it yourself.")
+	UI.RegisterRow(info, stage.turn, "Turn the mount")
+	paintTurn()
 	stage.favourite = stageButton(info, 0, 142, toggleFavourite)
 	UI.AttachHint(stage.favourite, "Favourite", function() return favouriteHint(chosen) end)
 	stage.hide = stageButton(info, 150, 142, function(mount)

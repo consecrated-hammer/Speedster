@@ -503,6 +503,7 @@ local actor = setmetatable({
 }, quiet)
 local dip, tilt = true, true -- the journal scene moves its aim as it zooms
 local camera = setmetatable({
+    GetYaw = function() return 2.62 end,
     SetTargetSpline = function(_, value) dip = value end,
     SetOrientationSpline = function(_, value) tilt = value end,
     SetTarget = function(_, x, y, z) aim = { x, y, z } end,
@@ -556,6 +557,20 @@ do
     eq(yaw ~= was, true, "dragging turns it")
     stage.turner:GetScript("OnMouseUp")(stage.turner)
     GetCursorPosition = cursor
+
+    -- Paused to begin with, in the same pose for every mount.
+    local St, update = ns.MountStable, stage.turner:GetScript("OnUpdate")
+    local pose = 2.62 + math.pi + math.rad(55)
+    local function posed() return math.abs(math.cos(yaw - pose) - 1) < 1e-6 end
+    eq(ns.db.mounts.stable_turn, false, "mounts stand still by default")
+    was = yaw; update(stage.turner, 1); eq(yaw, was, "and stay where you turned them")
+    eq(posed(), false, "which isn't the pose")
+    actor.loaded(actor); eq(posed(), true, "each new mount stands in the pose")
+    wow.Click(stage.turn); eq(ns.db.mounts.stable_turn, true, "play is remembered")
+    was = yaw; update(stage.turner, 1); eq(yaw ~= was, true, "and sets it turning")
+    actor.loaded(actor); eq(posed(), false, "a turning mount isn't posed")
+    wow.Click(stage.turn); eq(posed(), true, "pausing goes back to the pose")
+    was = yaw; update(stage.turner, 1); eq(yaw, was, "and stays there")
 end
 CreateFrame = create
 

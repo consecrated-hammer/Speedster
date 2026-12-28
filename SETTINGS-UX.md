@@ -68,6 +68,7 @@ per-character saved settings, and rows dim when the first switch is off.
 | Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
 | Remembered | Zone, group and everywhere else mounts | `rules` |
 | Stable | Favourite (star) and hidden (eye), per mount | `favourites`, `hidden` |
+| Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
 | Stable | Family and favourites icons, search, and the Filters panel (speed, zone, not ridden yet, never picked) | Not saved; clear at a reload |
 
