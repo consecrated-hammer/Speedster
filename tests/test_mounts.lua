@@ -628,6 +628,8 @@ do
     -- A long name has room: it stops before the star.
     local card = part("cards")[1]
     eq(card.text:GetWidth() + 66 + 31 <= card:GetWidth(), true, "names stay clear of the star")
+    contains(card.meta:GetText(), "Rams\n", "family and rides have a line each")
+    eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
 end
 local odd = load({ mounts = { stable_sort = "RARITY" } })
 eq(odd.db.mounts.stable_sort, "FAVOURITE", "an unknown order falls back")

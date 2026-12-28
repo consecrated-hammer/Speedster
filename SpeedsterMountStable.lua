@@ -11,7 +11,7 @@ local Stable = {}
 ns.MountStable = Stable
 
 local STAGE_H, BAR_Y, BAR_H = 212, -226, 30
-local COLUMNS, CARD_H, GAP = 3, 66, 8
+local COLUMNS, CARD_H, GAP = 3, 74, 8
 local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF = 0, 1, 2, 3 -- cells in MountMarks
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
@@ -75,8 +75,9 @@ local function paintCard(card)
 	card.node.icon:SetDesaturated(hidden)
 	T.Text(card.name, hidden and "muted" or picked and "accent" or "text")
 	local rides = M.Rides(mount)
-	card.meta:SetText(family[mount.family].name .. "  \194\183  " .. (hidden and "Never picked"
+	card.meta:SetText(family[mount.family].name .. "\n" .. (hidden and "Never picked"
 		or rides == 0 and "Not ridden yet" or ("%d ride%s"):format(rides, rides == 1 and "" or "s")))
+	card.text:SetHeight((card.name:GetStringHeight() or 12) + 3 + (card.meta:GetStringHeight() or 22))
 end
 
 local function paintStage()
@@ -131,7 +132,8 @@ local function buildCard(index)
 	card.node.emblem:Hide()
 	card.node.star:Hide()
 	card.node.glow:SetAlpha(0.6)
-	-- The name takes two lines when it needs them, and the pair stays centred.
+	-- The name takes two lines when it needs them. Family and rides have a line
+	-- each below it, and the lot stays centred.
 	local text = CreateFrame("Frame", nil, card)
 	text:SetPoint("LEFT", 66, 0)
 	text:SetSize(width - 66 - 34, 1)
@@ -143,6 +145,8 @@ local function buildCard(index)
 	if card.name.SetMaxLines then card.name:SetMaxLines(2) end
 	card.meta = UI.FontString(text, "GameFontHighlightSmall", "muted")
 	card.meta:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
+	card.meta:SetWidth(width - 66 - 8)
+	card.meta:SetJustifyH("LEFT")
 	card:SetScript("OnEnter", function(self) self.over = true; paintCard(self) end)
 	card:SetScript("OnLeave", function(self) self.over = false; paintCard(self) end)
 	card:SetScript("OnClick", function(self) choose(self.mount) end)
@@ -200,7 +204,6 @@ local function arrange()
 		card.mount = mount
 		card.node.icon:SetTexture(mount.icon)
 		card.name:SetText(mount.name)
-		card.text:SetHeight(math.max(12, card.name:GetStringHeight() or 0) + 15)
 		card:Show()
 		if chosen and mount.id == chosen.id then still = mount end
 	end
