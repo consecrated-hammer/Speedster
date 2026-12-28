@@ -200,5 +200,18 @@ end
 
 function ns.addMountSettings()
     HC.Settings:NewPage({ name = "Mounts", description = "Tap your speed key to ride, hold it for the mount wheel.",
-        tabs = { { name = "Riding", build = riding }, { name = "Remembered", build = remembered }, { name = "Stable", build = ns.MountStable.Build } } })
+        tabs = { { name = "Stable", build = ns.MountStable.Build }, { name = "Riding", build = riding }, { name = "Remembered", build = remembered } } })
+
+    -- Settings open on the first page, the Stable. Until this character can
+    -- ride they open on Speed, then move to the Stable once riding is learned.
+    local waiting
+    HC.spec.canOpen = function()
+        local settings = HC.Settings
+        if ns.Mounts.CanRide() then
+            if waiting then waiting, settings.selected = nil, "Mounts" end
+        elseif not settings.selected then
+            waiting, settings.selected = true, "Speed"
+        end
+        return true
+    end
 end

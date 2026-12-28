@@ -85,7 +85,8 @@ Right-click the minimap button for a quick menu: settings, the speed key on or o
 
 ## Settings worth knowing
 
-Settings are on four pages: **Speed**, **Key Bindings**, **Mounts**, then **Visibility**.
+Settings are on four pages: **Mounts**, **Speed**, **Key Bindings**, then **Visibility**.
+Once you've learned to ride, they open on your **Stable**. Before that, they open on **Speed**.
 The **Speed key** row shows your binding or **Not set**. **Set key** or **Change** opens Key Bindings. Class and
 racial preferences belong to the primary speed key; **Optional utility keys**
 cast their named spell independently, even with the primary macro disabled.

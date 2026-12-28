@@ -190,6 +190,17 @@ end
 
 function M.Speed(mount) return speedOf(mount) end
 
+-- Whether this character has learned to ride, mount or no mount.
+local RIDING_SKILL, RIDING_SPELLS = 762, { 33388, 33391 }
+function M.CanRide()
+	for _, spell in ipairs(RIDING_SPELLS) do
+		if ns.isSpellKnownSafe(spell) then return true end
+	end
+	local info = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID and C_SkillInfo.GetSkillLineInfoByID(RIDING_SKILL)
+	local rank = info and info.rank
+	return rank ~= nil and not secret(rank) and rank > 0
+end
+
 -- Every ride counts as either in town or out of it.
 function M.Rides(mount)
 	local counts = data().counts

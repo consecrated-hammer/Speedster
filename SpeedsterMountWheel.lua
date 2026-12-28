@@ -223,7 +223,7 @@ local function build()
 	idle.scope.scroll:SetPoint("TOP", 0, -50)
 	T.Text(idle.scope.scroll, "accent")
 
-	cogButton = createButton(1, -13, "Mount settings", function() W.Close(); HC.Settings:Show("Mounts") end)
+	cogButton = createButton(1, -13, "Mount settings", function() W.Close(); HC.Settings:Show("Mounts", "Riding") end)
 	closeButton = createButton(0, 13, "Close", function() W.Close() end)
 
 	frame:SetScript("OnUpdate", function(_, elapsed) W.Update(elapsed) end)

@@ -47,7 +47,8 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 
 ## Mounts page (1.8.0)
 
-Third in the rail, after Key Bindings. Everything is under `mounts` in the
+First in the rail, with the Stable as its first tab. Settings open there once
+the character has learned to ride, and on Speed before that. Everything is under `mounts` in the
 per-character saved settings, and rows dim when the first switch is off.
 
 | Tab | Control | Persistence and default |

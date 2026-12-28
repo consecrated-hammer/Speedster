@@ -257,6 +257,8 @@ local function buildItems(panel, y)
     return finish()
 end
 
+ns.addMountSettings()
+
 HC.Settings:NewPage({ name = "Speed", description = "Choose your movement preferences, then set a key on Key Bindings.",
     tabs = { { name = "Speed", build = buildSpeed }, { name = "Items", build = buildItems } } })
 
@@ -331,8 +333,6 @@ HC.Settings:NewPage({ name = "Key Bindings", columns = 1, description = "Set you
         end,
     })
 end)
-
-ns.addMountSettings()
 
 HC.Settings:AddVisibility()
 HC.spec.visibility = function(panel, y)

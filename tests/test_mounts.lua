@@ -808,15 +808,15 @@ close.scripts.OnClick(close)
 eq(W.IsOpen(), false, "the X closes the wheel")
 local opened
 local show = HC.Settings.Show
-HC.Settings.Show = function(_, page) opened = page end
+HC.Settings.Show = function(_, page, tab) opened = page .. " " .. tostring(tab) end
 W.Open(false); cog.scripts.OnClick(cog)
-eq(opened, "Mounts", "the cog opens the Mounts page")
+eq(opened, "Mounts Riding", "the cog opens the mount settings")
 eq(W.IsOpen(), false, "and closes the wheel")
 opened = nil
 W.Open(true); W.Point(0, 0); close.scripts.OnEnter(close); W.Release(true)
 eq(W.IsOpen(), false, "letting go of the key on the X closes it too")
 W.Open(true); W.Point(0, 0); cog.scripts.OnEnter(cog); W.Release(true)
-eq(opened, "Mounts", "and on the cog opens settings")
+eq(opened, "Mounts Riding", "and on the cog opens settings")
 W.Open(true); W.Point(0, 0); W.Release(true)
 eq(W.IsOpen(), true, "a button left behind isn't pressed next time")
 W.Close()
@@ -905,5 +905,37 @@ eq(summoned[1], 20, "then rides")
 contains(S.primary():GetAttribute("macrotext"), "Spell 2645", "then the class macro is back")
 state.moving = true
 contains(tap(), "Spell 2645", "on the move it's Ghost Wolf")
+
+-- Settings open on the Stable once riding is learned, and on Speed before.
+do
+    local ns, HC, world = load()
+    local settings = HC.Settings
+    local rank
+    C_SkillInfo = { GetSkillLineInfoByID = function(id) return id == 762 and rank and { rank = rank } or nil end }
+    settings:Show()
+    eq(settings.selected, "Speed", "before riding, settings open on Speed")
+    eq(settings.order[1].name, "Mounts", "with Mounts at the top of the list")
+    settings:Hide(); settings:Show("Key Bindings"); settings:Hide(); settings:Show()
+    eq(settings.selected, "Key Bindings", "and come back to the page you left")
+    settings:Hide(); rank = 0; settings:Show()
+    eq(settings.selected, "Key Bindings", "an empty skill isn't riding")
+    settings:Hide(); rank = 75; settings:Show()
+    eq(settings.selected, "Mounts", "learning to ride opens Mounts")
+    eq(settings.pages.Mounts.selectedTab, "Stable", "on the Stable")
+    settings:Hide(); settings:Show("Speed"); settings:Hide(); settings:Show()
+    eq(settings.selected, "Speed", "just the once")
+    for _, spell in ipairs({ 33388, 33391 }) do
+        ns, HC, world = load()
+        C_SkillInfo = nil
+        local known = ns.isSpellKnownSafe
+        ns.isSpellKnownSafe = function(id) return id == spell or known(id) end
+        HC.Settings:Show()
+        eq(HC.Settings.selected, "Mounts", "a rider starts on Mounts")
+        eq(HC.Settings.pages.Mounts.selectedTab, "Stable", "on the Stable")
+    end
+    ns, HC = load(); C_SkillInfo = nil
+    HC.Settings:Show("Visibility")
+    eq(HC.Settings.selected, "Visibility", "a link still opens its own page")
+end
 
 print("test_mounts: ok")
