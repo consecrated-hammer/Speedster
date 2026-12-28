@@ -18,6 +18,7 @@ Speedster builds a movement macro for your class from the spells you know, and p
 - **Picks the right form for druids.** Aquatic Form while swimming, Cat Form indoors, and Travel Form outdoors (or Flight Form where you can fly, once you have it).
 - **Cats get a second gear.** In Cat Form outdoors, attempt Dash once, then press again for Travel Form (or Flight Form where allowed). Outside combat, an unavailable Dash is skipped immediately; during combat, a failed Dash still lets the next press advance. The key and floating button share the step, which resets when you leave Cat. Requires learned/enabled travel and Dash; indoors or without travel, the existing Cat/Dash action remains. Swimming and falling priorities stay intact. Turn Use Dash in Cat Form off for ordinary form selection.
 - **Covers the other speed classes too:** Shaman Ghost Wolf, Hunter Aspect of the Cheetah, Rogue Sprint and Mage Blink.
+- **Rides your mounts.** Tap the key while standing outdoors to mount, and tap again to get off. Hold it to open the mount wheel. Speedster learns which mount you like where.
 - **Extra movement keys.** Spells you know from the list below each get their own key, so they don't fight with the main one:
   - Druid Dash
   - Hunter Aspect of the Pack (with a daze warning)
@@ -47,6 +48,18 @@ the direction, icon size and grip visibility.
 With Masque enabled, **Visibility** can skin the floating button and the
 movement reminders independently. Choose their skins in `/msq`.
 
+## Mounts
+
+Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water or in combat the key does your class movement as before.
+
+- **The wheel.** Point at a family, such as horses or sabers, and its mounts fan out. The one you're pointing at turns in the middle. Let go of the key to ride it, or let go in the centre and use the mouse. With eight mounts or fewer they all sit on the ring. Right-clicking the floating button opens it too.
+- **Remember it.** Choose **Just now**, **This zone**, **In a group** or **Everywhere** under the wheel, or scroll to switch. A group's mount comes first, then the zone's, then the one for everywhere. Picking a mount while you're moving remembers it without stopping you.
+- **Learning.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Until then Speedster picks from where, when and with whom you've ridden each one. It learns from your action bars and mount journal too.
+- **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
+- **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
+
+The **Mounts** page has it all: what a tap does in a new place, how fast it learns, hold time, wheel size, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
+
 ## Commands
 
 | Command | What it does |
@@ -55,6 +68,9 @@ movement reminders independently. Choose their skins in `/msq`.
 | `/speedster bind [KEY]` | Bind the speed key (leave the key blank for `NUMPADMINUS`) |
 | `/speedster macro` | Print the current speed macro |
 | `/speedster toggle` | Show or hide the floating button |
+| `/speedster mount` | Say which mount the speed key rides here, and why |
+| `/speedster wheel` | Open the mount wheel |
+| `/speedster practice` | Turn sample mounts on or off |
 | `/speedster reset position` | Move the floating button back |
 | `/speedster whatsnew` | Show what's new in recent releases |
 | `/speedster whatsnew reset` | Bring back the What's new popup and "!" (for testing) |
@@ -67,7 +83,7 @@ Right-click the minimap button for a quick menu: settings, the speed key on or o
 
 ## Settings worth knowing
 
-Settings stay on three pages: **Speed**, **Key Bindings**, then **Visibility**.
+Settings are on four pages: **Speed**, **Key Bindings**, **Mounts**, then **Visibility**.
 The **Speed key** row shows your binding or **Not set**. **Set key** or **Change** opens Key Bindings. Class and
 racial preferences belong to the primary speed key; **Optional utility keys**
 cast their named spell independently, even with the primary macro disabled.

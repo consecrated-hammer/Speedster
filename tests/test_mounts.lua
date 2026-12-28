@@ -1,0 +1,319 @@
+-- Mounts on the speed key: tap, hold, the wheel, what's remembered and learned.
+local S = dofile("tests/support.lua")
+local wow, eq, contains = S.wow, S.equal, S.contains
+
+local state, timers, summoned, zone
+local MOUNTS -- id = { name, type, owned, favourite, faction }
+
+local function client()
+    state = { moving = false, mounted = false, group = false, swimming = false, form = 0, active = nil, usable = {} }
+    timers, summoned, zone = {}, {}, 1426
+    MOUNTS = {
+        [10] = { "Brown Horse", 469, true }, [11] = { "Pinto Horse", 469, true },
+        [20] = { "Black Ram", 459, true, true }, [21] = { "White Ram", 459, true },
+        [30] = { "Palomino", 470, false }, [40] = { "Black Wolf", 455, false, false, 0 },
+        [50] = { "Test [PH]", 469, true },
+    }
+end
+
+local function load(class, saved)
+    client()
+    C_MountJournal = {
+        GetMountIDs = function()
+            local ids = {}
+            for id in pairs(MOUNTS) do ids[#ids + 1] = id end
+            table.sort(ids)
+            return ids
+        end,
+        GetMountInfoByID = function(id)
+            local m = MOUNTS[id]
+            return m[1], id * 100, 1, state.active == id, state.usable[id] ~= false, 0, m[4] or false,
+                m[5] ~= nil, m[5], false, m[3], id, false
+        end,
+        GetMountInfoExtraByID = function(id) return id + 5000, "", "", false, MOUNTS[id][2], 1 end,
+        GetMountUsabilityByID = function(id) return state.usable[id] ~= false and state.form == 0, nil end,
+        SummonByID = function(id) summoned[#summoned + 1] = id end,
+        Dismiss = function() state.dismissed = true end,
+    }
+    C_Map = {
+        GetBestMapForUnit = function() return zone end,
+        GetMapInfo = function(id)
+            return ({ [1426] = { name = "Dun Morogh", mapType = 3, parentMapID = 1415 },
+                [1427] = { name = "Searing Gorge", mapType = 3, parentMapID = 1415 },
+                [99] = { name = "Cave", mapType = 4, parentMapID = 1426 },
+                [1415] = { name = "Eastern Kingdoms", mapType = 2, parentMapID = 0 } })[id]
+        end,
+    }
+    UnitFactionGroup = function() return "Alliance" end
+    IsPlayerMoving = function() return state.moving end
+    IsSwimming = function() return state.swimming end
+    IsInGroup = function() return state.group end
+    IsResting = function() return false end
+    GetGameTime = function() return 12, 0 end
+    GetShapeshiftForm = function() return state.form end
+    UnitIsDeadOrGhost = function() return false end
+    local ns, HC, world = S.load({ class = class or "WARRIOR", known = class == "SHAMAN" and { [2645] = true } or {}, saved = saved })
+    IsMounted = function() return state.mounted end
+    IsInGroup = function() return state.group end
+    C_Timer.After = function(seconds, fn) timers[#timers + 1] = { seconds = seconds, fn = fn } end
+    UIParent:SetSize(1920, 1080)
+    return ns, HC, world, ns.Mounts
+end
+
+local function edge(button, mouse, down)
+    button.scripts.PreClick(button, mouse, down)
+    local macro = button:GetAttribute("macrotext")
+    if button.scripts.PostClick then button.scripts.PostClick(button, mouse, down) end
+    return macro
+end
+local function tap(button, mouse)
+    button = button or S.primary()
+    edge(button, mouse or "LeftButton", true)
+    return edge(button, mouse or "LeftButton", false)
+end
+local function mountUp(ns, id)
+    state.mounted, state.active = true, id
+    ns.Mounts.events.scripts.OnEvent(ns.Mounts.events, "PLAYER_MOUNT_DISPLAY_CHANGED")
+end
+local function getOff(ns)
+    state.mounted, state.active = false, nil
+    ns.Mounts.events.scripts.OnEvent(ns.Mounts.events, "PLAYER_MOUNT_DISPLAY_CHANGED")
+end
+local function ride(ns, world)
+    tap()
+    local id = summoned[#summoned]
+    mountUp(ns, id); getOff(ns)
+    world.clock = world.clock + 60
+    return id
+end
+
+-- Reading the journal
+local ns, HC, world, M = load()
+local names = {}
+for _, mount in ipairs(M.Collected()) do names[#names + 1] = mount.name end
+eq(table.concat(names, ","), "Black Ram,Brown Horse,Pinto Horse,White Ram", "owned mounts only, no placeholders")
+eq(M.Find(20).family, "ram", "family comes from the mount type")
+
+-- Tap rides the favourite first, then learns.
+tap()
+eq(summoned[1], 20, "with nothing learned, a favourite leads")
+eq(ns.MountCard.IsShown(), true, "a new place shows the card")
+eq(SpeedsterMountCard.title:GetText(), "Black Ram", "the card names the mount")
+tap()
+eq(summoned[2], 20, "pressing again mid-cast keeps the same mount")
+mountUp(ns, 20)
+eq(ns.db.mounts.counts["zone:1426"][20], 1, "a ride is learned once")
+eq(ns.MountCard.IsShown(), true, "the card outlasts the cast")
+world.clock = world.clock + 7.9
+SpeedsterMountCard.scripts.OnUpdate(SpeedsterMountCard, 0.1)
+eq(ns.MountCard.IsShown(), true, "the card is still up just before its time")
+world.clock = world.clock + 0.2
+SpeedsterMountCard.scripts.OnUpdate(SpeedsterMountCard, 0.1)
+eq(ns.MountCard.IsShown(), false, "the card goes after its time")
+
+-- Tap while mounted dismounts, and says nothing to the class macro.
+tap()
+eq(state.dismissed, true, "a tap while mounted dismounts")
+eq(#summoned, 2, "and summons nothing")
+getOff(ns)
+world.clock = world.clock + 60
+
+-- Three in a row makes it the zone's mount.
+ride(ns, world)
+local from = #wow.printed
+ride(ns, world)
+eq(ns.db.mounts.rules["zone:1426"], 20, "three rides in a row are remembered")
+contains(S.printedSince(from), "Black Ram is now your mount in Dun Morogh", "and it says so")
+tap()
+eq(ns.MountCard.IsShown(), false, "a remembered zone stays quiet")
+world.clock = world.clock + 60
+zone = 99
+eq(M.Decide(M.Usable()).id, 20, "a cave belongs to the zone around it")
+
+-- Rules: group, then zone, then everywhere; unusable ones step aside.
+zone = 1427
+M.SetRule("all", 11); M.SetRule("group", 21)
+eq(M.Decide(M.Usable()).id, 11, "everywhere covers a new zone")
+zone = 1426
+eq(M.Decide(M.Usable()).id, 20, "the zone comes before everywhere")
+state.group = true
+eq(M.Decide(M.Usable()).id, 21, "the group comes before the zone")
+state.usable[21] = false
+eq(M.Decide(M.Usable()).id, 20, "an unusable mount falls to the next rule")
+state.usable[21], state.group = nil, false
+
+-- When class movement keeps the key.
+local before = #summoned
+state.moving = true
+edge(S.primary(), "LeftButton", true)
+state.moving = false
+edge(S.primary(), "LeftButton", false)
+eq(#summoned, before, "stopping before letting go doesn't mount")
+for _, key in ipairs({ "moving", "swimming" }) do
+    state[key] = true; tap(); state[key] = false
+    eq(#summoned, before, key .. " leaves the key to class movement")
+end
+IsOutdoors = function() return false end; tap()
+IsOutdoors = function() return true end
+world.falling = true; tap(); world.falling = false
+world.combat = true; tap(); world.combat = false
+ns.db.mounts.enabled = false; tap(); ns.db.mounts.enabled = true
+eq(#summoned, before, "indoors, falling, combat and switched off all leave the key alone")
+tap()
+eq(#summoned, before + 1, "and the next tap rides")
+world.clock = world.clock + 60
+
+-- Combat between down and up drops the press.
+edge(S.primary(), "LeftButton", true)
+M.events.scripts.OnEvent(M.events, "PLAYER_REGEN_DISABLED")
+world.combat = true
+edge(S.primary(), "LeftButton", false)
+world.combat = false
+eq(#summoned, before + 1, "combat cancels a press")
+
+-- Hold opens the wheel; pointing and letting go rides and remembers.
+local W = ns.MountWheel
+timers = {}
+edge(S.primary(), "LeftButton", true)
+eq(#timers, 1, "a press starts the hold timer")
+eq(timers[1].seconds, 0.25, "at the chosen hold time")
+timers[1].fn()
+eq(W.IsOpen(), true, "holding opens the wheel")
+eq(#W.Entries(), 6, "few mounts sit on the ring with both random picks")
+local white
+for _, entry in ipairs(W.Entries()) do if entry.name == "White Ram" then white = entry end end
+W.Point(112, white.angle)
+eq(W.Selected(), white, "pointing selects by angle")
+edge(S.primary(), "LeftButton", false)
+eq(summoned[#summoned], 21, "letting go rides it")
+eq(W.IsOpen(), false, "and closes the wheel")
+eq(ns.db.mounts.rules["zone:1426"], 21, "and remembers it for this zone")
+eq(ns.MountCard.IsShown(), false, "no card after a choice")
+mountUp(ns, 21); getOff(ns); world.clock = world.clock + 60
+
+-- A quick tap never opens it, even when its timer fires late.
+timers = {}
+tap(); timers[1].fn()
+eq(W.IsOpen(), false, "a finished press can't open the wheel")
+world.clock = world.clock + 60
+
+-- Letting go in the middle leaves it open; the next press closes it.
+timers = {}
+edge(S.primary(), "LeftButton", true); timers[1].fn(); W.Point(0, 0)
+edge(S.primary(), "LeftButton", false)
+eq(W.IsOpen(), true, "letting go in the middle leaves the wheel for the mouse")
+tap()
+eq(W.IsOpen(), false, "the next press closes it")
+
+-- Right-click opens it; clicking works; on the move it only remembers.
+tap(S.floating(), "RightButton")
+eq(W.IsOpen(), true, "right-click on the floating button opens the wheel")
+before = #summoned
+ns.db.mounts.scope = "all"
+state.moving = true
+for _, entry in ipairs(W.Entries()) do if entry.choice == "random" then W.Point(112, entry.angle) end end
+local hit
+for _, frame in ipairs(wow.frames) do
+    if frame.parent == SpeedsterMountWheel and frame.scripts.OnMouseWheel then hit = frame end
+end
+hit.scripts.PostClick(hit, "LeftButton")
+state.moving = false
+eq(ns.db.mounts.rules.all, "random", "random can be remembered too")
+eq(#summoned, before, "choosing on the move doesn't stop you")
+ns.db.mounts.scope = "zone"
+tap(S.floating(), "RightButton")
+SpeedsterMountWheel.scripts.OnEvent(SpeedsterMountWheel, "PLAYER_STARTED_MOVING")
+eq(W.IsOpen(), false, "walking off closes the wheel")
+tap(S.floating(), "RightButton")
+M.events.scripts.OnEvent(M.events, "PLAYER_REGEN_DISABLED")
+eq(W.IsOpen(), false, "combat closes the wheel")
+IsShiftKeyDown = function() return true end
+tap(S.floating())
+IsShiftKeyDown = function() return false end
+eq(#summoned, before, "Shift-drag still only moves the button")
+
+-- Families fan out once there are more than eight mounts.
+for id = 1060, 1070 do MOUNTS[id] = { "Horse " .. id, 469, true } end
+M.Forget()
+W.Open(false)
+local horses, wolves
+for _, entry in ipairs(W.Entries()) do if entry.kind == "family" and entry.name == "Horses" then horses = entry end end
+eq(horses ~= nil and #horses.mounts, 13, "horses share one family")
+W.Point(112, horses.angle)
+eq(W.Selected(), horses, "the family itself can be picked")
+W.Point(192, horses.angle)
+eq(W.Selected().kind, "mount", "moving outwards picks one of its mounts")
+eq(W.Selected().mount.family, "horse", "from the open family")
+W.Update(0.016)
+W.Point(300, 0)
+eq(W.Selected(), nil, "past the edge nothing is picked")
+W.Close()
+
+-- Faster mounts replace slower ones, unless asked not to.
+MOUNTS[30][3] = true; M.Forget()
+eq(#M.Usable(), 1, "a fast mount hides the slower ones")
+M.SetRule("all", nil)
+eq(select(2, M.Decide(M.Usable())), "only", "and a remembered slow mount gives way to it")
+ns.db.mounts.fastest = false
+eq(#M.Usable(), 16, "all speeds when asked")
+M.SetHidden(M.Find(30), true)
+eq(#M.Usable(), 15, "a hidden mount is left out")
+M.SetHidden(M.Find(30), false)
+
+-- Mounting some other way still teaches; switched off it doesn't.
+mountUp(ns, 30); getOff(ns)
+eq(ns.db.mounts.counts["zone:1426"][30], 1, "mounting from an action bar is learned")
+ns.db.mounts.learn_own = false
+mountUp(ns, 30); getOff(ns)
+eq(ns.db.mounts.counts["zone:1426"][30], 1, "unless that's off")
+
+-- Practice: every mount of the faction, nothing ridden, nothing saved.
+before = #summoned
+local rules = ns.db.mounts.rules["zone:1426"]
+M.SetPractice(true)
+eq(M.Find(40), nil, "practice leaves out the other faction's mounts")
+from = #wow.printed
+tap()
+contains(S.printedSince(from), "practice: you'd ride", "practice says what it would do")
+W.Open(false); W.Point(112, W.Entries()[1].angle)
+hit.scripts.PostClick(hit, "LeftButton")
+eq(#summoned, before, "practice summons nothing")
+eq(ns.db.mounts.rules["zone:1426"], rules, "practice saves nothing")
+M.SetPractice(false)
+
+-- Settings build with mounts, and commands answer.
+HC.Settings:Show("Mounts")
+eq(S.pageErrors(HC), "", "the Mounts page builds")
+for _, tab in ipairs({ "Riding", "Remembered", "Stable" }) do HC.Settings:Show("Mounts", tab) end
+eq(S.pageErrors(HC), "", "every tab builds")
+from = #wow.printed
+SlashCmdList.SPEEDSTER("mount")
+contains(S.printedSince(from), "the speed key rides", "/speedster mount explains itself")
+contains(ns.BuildDiagnosticReport(), "Mount decision: ", "the report includes the decision")
+
+-- No mounts: the key stays as it was, and the wheel says so.
+ns, HC, world, M = load()
+MOUNTS = {}; M.Forget()
+tap()
+eq(#summoned, 0, "no mounts, no summon")
+eq(ns.MountWheel.Open(false), false, "no mounts, no wheel")
+eq(M.Explain(), "no mount you can ride here; the speed key uses class movement", "and it explains why")
+
+-- Ask mode opens the wheel from a tap.
+ns, HC, world, M = load(nil, { enabled = true, mounts = { new_place = "WHEEL", hold = 9, scope = "nonsense" } })
+eq(ns.db.mounts.hold, 0.6, "saved numbers are kept in range")
+eq(ns.db.mounts.scope, "zone", "saved choices are checked")
+tap()
+eq(ns.MountWheel.IsOpen(), true, "a tap opens the wheel when asked to")
+
+-- A shaman leaves Ghost Wolf with the same press.
+ns, HC, world, M = load("SHAMAN")
+M.Usable()
+state.form = 1
+eq(tap(), "/cancelform", "the press leaves the form")
+eq(summoned[1], 20, "then rides")
+contains(S.primary():GetAttribute("macrotext"), "Spell 2645", "then the class macro is back")
+state.moving = true
+contains(tap(), "Spell 2645", "on the move it's Ghost Wolf")
+
+print("test_mounts: ok")

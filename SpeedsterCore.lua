@@ -240,6 +240,8 @@ local BANK_SELECT = [[
 local useDown = self:GetAttribute("useOnKeyDown") and true or false
 if (down and true or false) ~= useDown then return end
 local macro = control:GetAttribute("dash-macro") or self:GetAttribute("macrotext") or ""
+local ride = control:GetAttribute("ride-macro")
+if ride then self:SetAttribute("macrotext", ride) return end
 local suppressed = self:GetAttribute("speedster-floating") and button == "LeftButton" and IsShiftKeyDown()
 local outOfCombat = SecureCmdOptionParse("[nocombat] yes; no") == "yes"
 local racial = control:GetAttribute("falling-racial") and outOfCombat
@@ -347,11 +349,15 @@ local function refreshPrimaryMacro()
 	if not speedButton or InCombatLockdown() then return end
 	local useStopwatch = stopwatchReady()
 	local macro = buildMacro(false, not movementBank and useStopwatch)
+	-- While a press belongs to a mount, the buttons only leave a form.
+	local ride = ns.Mounts.Payload()
 	if not movementBank then
+		macro = ride or macro
 		if speedButton:GetAttribute("macrotext") ~= macro then speedButton:SetAttribute("macrotext", macro) end
 		if floatingButton and floatingButton:GetAttribute("macrotext") ~= macro then floatingButton:SetAttribute("macrotext", macro) end
 		return
 	end
+	movementBank:SetAttribute("ride-macro", ride)
 	local _, class = UnitClass("player")
 	local cat = class == "DRUID" and getSpellNameIfKnown(768)
 	local index = cat and catFormIndex(cat)
@@ -384,7 +390,15 @@ local function refreshPrimaryMacro()
 	end
 end
 
+ns.refreshPrimaryMacro = refreshPrimaryMacro
+
 local function preparePrimaryClick(self, button, down)
+	-- Mounts decide on key down and act on key up, whichever edge the secure
+	-- button uses.
+	if not InCombatLockdown() then
+		ns.Mounts.Begin(self == floatingButton, button, down)
+		if movementBank then movementBank:SetAttribute("ride-macro", ns.Mounts.Payload()) end
+	end
 	if movementBank and not InCombatLockdown() then
 		local useDown = type(GetCVarBool) == "function" and GetCVarBool("ActionButtonUseKeyDown") == true
 		if self:GetAttribute("useOnKeyDown") ~= useDown then self:SetAttribute("useOnKeyDown", useDown) end
@@ -400,6 +414,13 @@ local function installPrimaryPreparation(button, floating)
 	button:SetScript("PreClick", function(self, inputButton, down, ...)
 		if previous then previous(self, inputButton, down, ...) end
 		preparePrimaryClick(self, inputButton, down)
+	end)
+	local after = button:GetScript("PostClick")
+	button:SetScript("PostClick", function(self, inputButton, down, ...)
+		if after then after(self, inputButton, down, ...) end
+		if down then return end
+		ns.Mounts.Finish()
+		refreshPrimaryMacro()
 	end)
 	attachMovementBank(button, floating)
 end
@@ -494,6 +515,7 @@ local function createFloatingButton()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Speedster")
 		GameTooltip:AddLine("Left-click: use speed key", 0.85, 0.85, 0.85)
+		if ns.db.mounts.enabled and #ns.Mounts.Collected() > 0 then GameTooltip:AddLine("Right-click: mount wheel", 0.85, 0.85, 0.85) end
 		GameTooltip:AddLine("Shift + left-drag: move button", 0.85, 0.85, 0.85)
 		GameTooltip:Show()
 	end)
@@ -642,6 +664,7 @@ core:SetScript("OnEvent", function(_, event, ...)
 		if db.shaman_use_ghost_wolf == nil then
 			db.shaman_use_ghost_wolf = true
 		end
+		ns.Mounts.InitDB(db)
 		if type(db.druid_dash_in_cat) ~= "boolean" then db.druid_dash_in_cat = true end
 		if type(db.use_nifty_stopwatch) ~= "boolean" then db.use_nifty_stopwatch = false end
 		if type(db.show_movement_reminders) ~= "boolean" then db.show_movement_reminders = false end

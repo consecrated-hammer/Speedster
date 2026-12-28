@@ -64,7 +64,7 @@ for _, toc in ipairs({ "Speedster_Camelot.toc" }) do
     equal(HC.Settings:IsShown(), true, toc .. ": the bare command opens settings")
     local names = {}
     for _, spec in ipairs(HC.Settings.order) do names[#names + 1] = spec.name end
-    equal(table.concat(names, ","), "Speed,Key Bindings,Visibility,What's new,Commands,Troubleshooting,About,More addons",
+    equal(table.concat(names, ","), "Speed,Key Bindings,Mounts,Visibility,What's new,Commands,Troubleshooting,About,More addons",
         toc .. ": rail order")
     local failures = {}
     for name, err in pairs(HC.Settings.errors) do failures[#failures + 1] = name .. ": " .. err end
@@ -252,7 +252,7 @@ do
     equal(W.frame ~= nil and W.frame.shown, true, "What's new shows after the update")
     assert(wow.FindText("Speedster 1.7.0"), "it lists 1.7.0")
     assert(wow.FindButton("Open Visibility"), "a button opens Visibility")
-    equal(saved.hammerCore.whatsNewSeen, "1.7.0", "showing records the version")
+    equal(saved.hammerCore.whatsNewSeen, "1.8.0", "showing records the version")
     assert(HC.Commands.byName.whatsnew, "/speedster whatsnew is registered")
 
     local fresh = {}

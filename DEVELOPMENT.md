@@ -67,3 +67,32 @@ Tests execute the actual snippet with a restricted whitelist, full down/up
 click lifecycle, failed-cast model, shared buttons and combat write guards.
 Forever acceptance still needs both input paths/CVar settings, combat, rapid
 Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
+
+## Mounts
+
+`SpeedsterMounts.lua` decides, `SpeedsterMountWheel.lua` draws the wheel and
+card, and `SpeedsterMountOptions.lua` is the settings page.
+
+One press of the speed key runs like this:
+
+1. `Begin` settles what the press does on key down. No plan means class
+   movement, and stopping before letting go doesn't change that.
+2. `Payload` gives the secure button an empty macro, or `/cancelform` for a
+   shifted druid or shaman, so the class spell doesn't fire as well.
+3. If the key is still down after the hold time, the wheel opens.
+4. `Finish` runs on key up, after the secure button. It summons, dismounts or
+   passes the release to the wheel, then the class macro goes back.
+
+`PLAYER_REGEN_DISABLED` drops any press, closes the wheel and card, and
+restores the class macro before lockdown. Remembered mounts are checked group
+first, then zone, then everywhere; one that can't be ridden here gives way to
+the next. Practice uses its own copy of the lists, which is never saved.
+
+`tests/client_setup.lua` gives `client_check.py` a stable of mounts and drives
+taps, holds and the wheel. It can't prove that a summon works straight after
+`/cancelform`, how models sit in the hub, or how the hold feels. Check those in
+game.
+
+The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
+made with OpenAI's image generator, then cut out and resized. The pointer, glow
+and icon ring were drawn by script.

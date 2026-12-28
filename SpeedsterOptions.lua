@@ -332,6 +332,8 @@ HC.Settings:NewPage({ name = "Key Bindings", columns = 1, description = "Set you
     })
 end)
 
+ns.addMountSettings()
+
 HC.Settings:AddVisibility()
 HC.spec.visibility = function(panel, y)
     _, y = UI.Header(panel, "Floating button", y, ADDON_ICON)

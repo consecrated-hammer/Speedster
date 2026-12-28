@@ -54,6 +54,12 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "1.8.0", date = "2026-12-28", items = {
+        { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts" },
+        { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts" },
+        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new", page = "Mounts", tab = "Remembered" },
+        { title = "Try before you buy", text = "No mount yet? Try the wheel shows every one your faction can own. Window shopping, with hooves.", kind = "new", page = "Mounts" },
+    } },
     { version = "1.7.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new icon styles for the floating button and the Dash and Stopwatch reminders. Soft has rounded corners and a gentle shadow. No effect on speed, sadly.", kind = "new", page = "Visibility" },
         { title = "Meet the family", text = "Everything else from the same forge, on one page. Point at a card to flip it over, click it for the CurseForge link.", kind = "new", page = "More addons" },
@@ -180,6 +186,18 @@ HC.Commands:Add({ name = "macro", section = "Speed", help = "Print the current s
             HC.Print("next Cat step: "..(bank:GetAttribute("dash-spent") and "outdoor form" or "Dash attempt; skipped on cooldown outside combat"))
         end
 	end })
-HC.Commands:AddAction({ section = "Speed", usage = "Press your speed key", help = "Use the fastest known movement" })
+HC.Commands:Add({ name = "mount", section = "Mounts", help = "Say which mount the speed key rides here, and why",
+	run = function() HC.Print(ns.Mounts.Explain()) end })
+HC.Commands:Add({ name = "wheel", section = "Mounts", help = "Open the mount wheel",
+	run = function() ns.MountWheel.Open(false) end })
+HC.Commands:Add({ name = "practice", section = "Mounts", help = "Turn sample mounts on or off",
+	run = function()
+		ns.Mounts.SetPractice(not ns.Mounts.InPractice())
+		HC.Print("practice " .. (ns.Mounts.InPractice() and "on: tap or hold your speed key. Nothing is ridden or saved" or "off"))
+		ns.refreshOptions()
+	end })
+HC.Commands:AddAction({ section = "Speed", usage = "Press your speed key", help = "Ride, or use the fastest known movement" })
+HC.Commands:AddAction({ section = "Mounts", usage = "Hold your speed key", help = "Open the mount wheel" })
+HC.Commands:AddAction({ section = "Mounts", usage = "Right-click the floating button", help = "Open the mount wheel" })
 HC.Commands:AddAction({ section = "Speed", usage = "Click the floating button", help = "Use the speed key" })
 HC.Commands:AddAction({ section = "Speed", usage = "Shift-drag the floating button", help = "Move it" })

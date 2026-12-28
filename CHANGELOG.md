@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Saddle up.** Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down. On the move, indoors, in water or in combat it's the same speed key as ever.
+- **Wheel of steeds.** Hold the speed key, or right-click the floating button, to open the mount wheel. Point at a family and its mounts fan out, with the one you're pointing at turning in the middle. Let go to ride.
+- **It learns.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Or pick one yourself for a zone, for groups or for everywhere. A small card with Keep and Change shows up in new places, then leaves you alone.
+- **Your stable, your rules.** Set favourites, hide the ones you'd rather not be seen on, or go random. It's all on the new **Mounts** page.
+- **Try before you buy.** No mount yet? **Try the wheel** shows every one your faction can own. Window shopping, with hooves.
+
 ## [1.7.0] - 2026-12-28
 
 - **Soft launch.** Six new icon styles: Soft, Thin, Pixel, Dark, Class colour and Bold. Dress the floating button under **Button outline**, and the Dash and Stopwatch icons under **Reminder style**. No effect on speed, sadly.

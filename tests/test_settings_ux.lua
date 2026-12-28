@@ -52,9 +52,10 @@ for _, scale in ipairs({ 0.7, 1.3 }) do
         HC.Settings:Show("Speed")
         eq(S.pageErrors(HC), "", class .. " every page builds at " .. scale)
         for _, spec in ipairs(HC.Settings.order) do
-            local body = HC.Settings.pages[spec.name].bodies[spec.name]
-            for label in pairs(body.hcRows or {}) do
-                if match(HC, label, label) then assert(HC.Settings:Focus(spec.name, label), "focus " .. label) end
+            for _, body in pairs(HC.Settings.pages[spec.name].bodies) do
+                for label in pairs(body.hcRows or {}) do
+                    if match(HC, label, label) then assert(HC.Settings:Focus(spec.name, label), "focus " .. label) end
+                end
             end
         end
         for _, label in ipairs({ "Enable speed key", "Speed key", "Set or change speed key", "Current macro",

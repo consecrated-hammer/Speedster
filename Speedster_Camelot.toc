@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Speedster (WoW Forever)
 ## Author: consecrated-hammer
-## Version: 1.7.0
+## Version: 1.8.0-dev1
 ## X-ReleaseDate: 2026-12-28
 ## IconTexture: Interface\AddOns\Speedster\textures\Speedster.tga
 ## Notes: WoW Forever (Camelot) build using Speedster's Mainline backend.
@@ -19,7 +19,10 @@
 # implementation.
 Libs\HammerCore\HammerCore.xml
 SpeedsterReminders.lua
+SpeedsterMounts.lua
+SpeedsterMountWheel.lua
 SpeedsterCore.lua
 Setup.lua
 SpeedsterDiagnostics.lua
+SpeedsterMountOptions.lua
 SpeedsterOptions.lua

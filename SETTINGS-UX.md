@@ -45,6 +45,26 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 | Commands, Troubleshooting report, About/quiz/support links | Shared reference pages/footer | A | Existing commands and diagnostics retained; no gameplay settings moved there |
 | Reset all settings | Existing confirmed command | A | Existing full-reset/reload behaviour; no new page reset or schema |
 
+## Mounts page (1.8.0)
+
+Third in the rail, after Key Bindings. Everything is under `mounts` in the
+per-character saved settings, and rows dim when the first switch is off.
+
+| Tab | Control | Persistence and default |
+| --- | --- | --- |
+| Riding | Ride mounts with the speed key | `enabled`, on |
+| Riding | In a new place | `new_place`, Learned pick |
+| Riding | Press again to dismount | `dismount`, on |
+| Riding | Fastest mounts only | `fastest`, on |
+| Riding | Remember after | `learn_after`, 3 rides |
+| Riding | Learn from other buttons | `learn_own`, on |
+| Riding | Hold time | `hold`, 0.25 s |
+| Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
+| Riding | Practise with sample mounts, Try the wheel | Not saved; ends at a reload |
+| Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
+| Remembered | Zone, group and everywhere mounts | `rules` |
+| Stable | Favourite and hidden, per mount | `favourites`, `hidden` |
+
 ## Findings and implementation priorities
 
 **P1: search and lifecycle.** Current macro was not indexed; shared binding

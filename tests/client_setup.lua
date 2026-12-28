@@ -1,0 +1,104 @@
+-- Gives client_check.py a stable of mounts and a rider who uses it: taps,
+-- holds, points, clicks and scrolls, so the wheel and card run in a client
+-- that has only Blizzard's real functions and widget methods.
+local wow, client = ...
+local world = client.world
+local TYPES = { 469, 459, 455, 460, 463, 470, 466, 468, 474 }
+local mounts, active, pointer = {}, nil, { 960, 540 }
+for id = 1, 24 do mounts[id] = { "Sample Mount " .. id, TYPES[id % #TYPES + 1] } end
+
+C_MountJournal.GetMountIDs = function()
+    local ids = {}
+    for id in ipairs(mounts) do ids[id] = id end
+    return ids
+end
+C_MountJournal.GetMountInfoByID = function(id)
+    return mounts[id][1], id, 1, active == id, true, 0, id % 7 == 0, false, nil, false, true, id, false
+end
+C_MountJournal.GetMountInfoExtraByID = function(id) return 1000 + id, "", "", false, mounts[id][2], 1 end
+C_MountJournal.GetMountUsabilityByID = function() return not world.combat, nil end
+C_MountJournal.SummonByID = function(id) active, world.mounted = id, true end
+C_MountJournal.Dismiss = function() active, world.mounted = nil, false end
+GetCursorPosition = function() return pointer[1], pointer[2] end
+
+local function edge(button, mouse, down)
+    for _, script in ipairs({ "PreClick", "PostClick" }) do
+        if button.scripts[script] then client.Try(button.scripts[script], button, mouse, down) end
+    end
+end
+local function press(button, mouse, seconds)
+    edge(button, mouse, true)
+    client.Advance(seconds or 0.05)
+    edge(button, mouse, false)
+    client.Advance(0.1)
+end
+local function changed() client.Fire("PLAYER_MOUNT_DISPLAY_CHANGED"); client.Advance(0.5) end
+local function touch(name)
+    for index = 1, #wow.frames do
+        local frame = wow.frames[index]
+        local node, inside = frame, false
+        while node do inside = inside or node == _G[name]; node = rawget(node, "parent") end
+        if inside and wow.Visible(frame) then
+            for _, script in ipairs({ "OnEnter", "OnLeave" }) do
+                if frame.scripts[script] then client.Try(frame.scripts[script], frame) end
+            end
+            if frame.scripts.OnMouseWheel then client.Try(frame.scripts.OnMouseWheel, frame, 1) end
+            if frame.scripts.OnDragStart then
+                client.Try(frame.scripts.OnDragStart, frame)
+                client.Try(frame.scripts.OnDragStop, frame)
+            end
+        end
+    end
+end
+
+local function ride()
+    client.step = "Riding"
+    local key, floating = _G.Speedster_SpeedButton, _G.SpeedsterFloatingButton
+    world.moving, world.mounted, active = false, false, nil
+    client.Advance(5)
+    for _ = 1, 4 do
+        press(key, "LeftButton"); changed()
+        if _G.SpeedsterMountCard then touch("SpeedsterMountCard") end
+        client.Advance(10)
+        press(key, "LeftButton"); changed()
+        client.Advance(5)
+    end
+    client.step = "Mount wheel"
+    press(floating, "RightButton")
+    local wheel = _G.SpeedsterMountWheel
+    if not (wheel and wheel:IsShown()) then client.Report("error", "the mount wheel didn't open", "") return end
+    for _, distance in ipairs({ 0, 112, 192, 400 }) do
+        for step = 0, 11 do
+            local x, y = wheel:GetCenter()
+            local angle = step * math.pi / 6
+            pointer = { (x or 0) + distance * math.sin(angle), (y or 0) + distance * math.cos(angle) }
+            client.Advance(0.05)
+        end
+    end
+    touch("SpeedsterMountWheel")
+    local x, y = wheel:GetCenter()
+    pointer = { x or 0, (y or 0) + 112 }
+    client.Advance(0.1)
+    for index = 1, #wow.frames do
+        local frame = wow.frames[index]
+        if rawget(frame, "parent") == wheel and frame.scripts.PostClick then
+            client.Try(frame.scripts.PostClick, frame, "LeftButton", false)
+        end
+    end
+    changed()
+    press(key, "LeftButton"); changed()
+    client.Advance(5)
+    press(key, "LeftButton", 0.6) -- a hold
+    if wheel:IsShown() then press(key, "LeftButton") end
+    client.Try(SlashCmdList.SPEEDSTER, "practice", {})
+    press(key, "LeftButton"); press(key, "LeftButton", 0.6); press(key, "LeftButton")
+    client.Try(SlashCmdList.SPEEDSTER, "practice", {})
+    C_MountJournal.Dismiss(); changed()
+    client.step = nil
+end
+
+local lifecycle = client.Lifecycle
+client.Lifecycle = function(...)
+    ride()
+    return lifecycle(...)
+end
