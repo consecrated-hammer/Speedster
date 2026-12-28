@@ -88,9 +88,9 @@ restores the class macro before lockdown. Remembered mounts are checked group
 first, then zone, then everywhere; one that can't be ridden here gives way to
 the next. A mounted player as your target comes before all of that: `M.Copy` reads
 their mount from its buff, and a copied ride isn't learned from. Practice uses its own copy of the lists, which is never saved.
-It takes the speed key everywhere out of combat, including on a flight or on
-the move, and never cancels a form.
-In a `-dev` build, **Practice mounts** can limit it to the mounts the character
+It never cancels a form.
+In a `-dev` build, practice also works on a flight, on the move or as a ghost,
+and **Practice mounts** can limit it to the mounts the character
 owns, starting from copies of their favourites and rules. Releases hide the
 setting and ignore it.
 

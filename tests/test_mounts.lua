@@ -330,7 +330,10 @@ eq(#summoned, before, "practice summons nothing")
 eq(ns.db.mounts.rules["zone:1426"], rules, "practice saves nothing")
 M.SetPractice(false)
 
--- It works on a flight, on the move and in a form, and touches none of them.
+-- In a dev build it works on a flight, on the move and in a form, and touches
+-- none of them. A release leaves the key alone there.
+local release = HC.VERSION_TEXT
+HC.VERSION_TEXT = "1.8.0-dev1"
 M.SetPractice(true)
 local taxi = UnitOnTaxi
 UnitOnTaxi = function() return true end
@@ -340,6 +343,12 @@ eq(tap(), "", "practice leaves flight and form alone")
 contains(S.printedSince(from), "practice: you'd ride", "and works in the air")
 eq(#summoned, before, "still riding nothing"); eq(state.dismissed, nil, "or getting you off")
 W.Open(false); eq(W.IsOpen(), true, "the wheel opens there too"); W.Close()
+HC.VERSION_TEXT = "1.8.0"
+eq(M.Plan(false, "LeftButton"), nil, "a release's practice waits until you land")
+UnitOnTaxi = function() return false end
+eq(M.Plan(false, "LeftButton"), nil, "and leaves class movement alone on the move")
+UnitOnTaxi = function() return true end
+HC.VERSION_TEXT = release
 M.SetPractice(false)
 eq(M.Plan(false, "LeftButton"), nil, "outside practice a flight is left alone")
 UnitOnTaxi = taxi
