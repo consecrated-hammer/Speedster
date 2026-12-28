@@ -598,7 +598,17 @@ do
     local kind = MOUNTS[11][2]
     MOUNTS[11][2] = 470; M.Forget()
     ns.db.mounts.stable_sort = "FASTEST"; eq(names():match("^%d+"), "11", "fastest first")
-    MOUNTS[11][2] = kind; M.Forget()
+    HC.Settings:Show("Mounts", "Stable")
+    eq(S.pageErrors(HC), "", "the page takes mixed speeds")
+    local slow, fast = part("bar").speeds[1], part("bar").speeds[2]
+    eq(slow:IsShown() and fast:IsShown(), true, "both speeds are offered when you own both")
+    ns.db.mounts.stable_sort = "NAME"
+    click(fast); eq(names(), "11", "100% shows the fast ones")
+    click(slow); eq(names(), "20 10 21", "60% shows the others instead")
+    click(slow); eq(names(), "20 10 11 21", "clicking it again turns it off")
+    click(fast); click(part("bar").all); eq(names(), "20 10 11 21", "and All clears it")
+    MOUNTS[11][2] = kind; M.Forget(); ns.MountStable.ClearFilters()
+    eq(slow:IsShown() or fast:IsShown(), false, "one speed leaves nothing to choose")
 
     -- Filters.
     ns.db.mounts.stable_sort = "NAME"
@@ -630,6 +640,17 @@ do
     eq(card.text:GetWidth() + 66 + 31 <= card:GetWidth(), true, "names stay clear of the star")
     contains(card.meta:GetText(), "Rams\n", "family and rides have a line each")
     eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
+end
+-- Every family and both speeds still leave room to search.
+do
+    for id, kind in ipairs({ 455, 457, 461, 463, 465, 467, 241, 470 }) do MOUNTS[600 + id] = { "Mount " .. id, kind, true } end
+    MOUNTS[620] = { "Strider", 471, true }; MOUNTS[621] = { "Oddity", 1, true }
+    M.Forget(); ns.MountStable.ClearFilters()
+    local _, bar = ns.MountStable.Parts()
+    local count = 0
+    for _, button in ipairs(bar.families) do if button:IsShown() then count = count + 1 end end
+    eq(count >= 10, true, "a full row of families")
+    eq(bar.search:GetWidth() >= 80, true, "leaves room to search")
 end
 local odd = load({ mounts = { stable_sort = "RARITY" } })
 eq(odd.db.mounts.stable_sort, "FAVOURITE", "an unknown order falls back")

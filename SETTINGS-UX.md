@@ -68,7 +68,7 @@ per-character saved settings, and rows dim when the first switch is off.
 | Remembered | Zone, group and everywhere else mounts | `rules` |
 | Stable | Favourite (star) and hidden (eye), per mount | `favourites`, `hidden` |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
-| Stable | Family, favourites and search filters | Not saved; clear at a reload |
+| Stable | Family, speed (60%/100%), favourites and search filters | Not saved; clear at a reload |
 
 ## Findings and implementation priorities
 

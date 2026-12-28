@@ -22,7 +22,7 @@ for _, entry in ipairs(M.families) do family[entry.id] = entry end
 
 -- Filters last until you log out. Only the order is saved, so mounts never
 -- seem to go missing because of something picked last week.
-local filter = { family = nil, starred = false, text = "" }
+local filter = { family = nil, speed = nil, starred = false, text = "" }
 local cards, shown = {}, {}
 local pinned, body, stage, bar, empty, chosen
 
@@ -37,6 +37,7 @@ function Stable.List()
 	local text = filter.text:lower()
 	for _, mount in ipairs(M.Collected()) do
 		if (not filter.family or mount.family == filter.family)
+			and (not filter.speed or M.Speed(mount) == filter.speed)
 			and (not filter.starred or M.IsFavourite(mount))
 			and (text == "" or mount.name:lower():find(text, 1, true)
 				or family[mount.family].name:lower():find(text, 1, true)) then
@@ -165,11 +166,19 @@ local function buildCard(index)
 	return card
 end
 
-local function filtering() return filter.family ~= nil or filter.starred or filter.text ~= "" end
+local function filtering() return filter.family ~= nil or filter.speed ~= nil or filter.starred or filter.text ~= "" end
+
+local function paintSwitch(button, on)
+	button:SetBackdropColor(T.Unpack(on and "menuActive" or "raised"))
+	T.Border(button, on and "accent" or "edge")
+end
 
 local function paintBar()
-	local owned, x = {}, 38
-	for _, mount in ipairs(M.Collected()) do owned[mount.family] = (owned[mount.family] or 0) + 1 end
+	local owned, speeds, x = {}, {}, 37
+	for _, mount in ipairs(M.Collected()) do
+		owned[mount.family] = (owned[mount.family] or 0) + 1
+		speeds[M.Speed(mount)] = (speeds[M.Speed(mount)] or 0) + 1
+	end
 	-- Only families you own. With just one there's nothing to choose between.
 	local kinds = 0
 	for _ in pairs(owned) do kinds = kinds + 1 end
@@ -179,17 +188,28 @@ local function paintBar()
 		if button:IsShown() then
 			button.count = count
 			button:SetPoint("LEFT", bar, "LEFT", x, 0)
-			x = x + 34
+			x = x + 30
 			local on = filter.family == button.id
 			button.lit:SetShown(on)
 			button.art:SetAlpha((on or not filter.family) and 1 or 0.45)
 		end
 	end
-	bar.star:SetPoint("LEFT", bar, "LEFT", x + 2, 0)
+	bar.star:SetPoint("LEFT", bar, "LEFT", x, 0)
+	x = x + 32
+	-- The same goes for speeds: with only one there's nothing to choose.
+	for _, button in ipairs(bar.speeds) do
+		button.count = speeds[button.speed]
+		button:SetShown(speeds[60] ~= nil and speeds[100] ~= nil)
+		if button:IsShown() then
+			button:SetPoint("LEFT", bar, "LEFT", x, 0)
+			x = x + button:GetWidth() + 4
+			paintSwitch(button, filter.speed == button.speed)
+		end
+	end
+	-- Search takes what's left, up to a sensible width.
+	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 132 - 6 - x - 4))
 	mark(bar.star.art, filter.starred and STAR_ON or STAR_OFF)
-	local all = not filtering()
-	bar.all:SetBackdropColor(T.Unpack(all and "menuActive" or "raised"))
-	T.Border(bar.all, all and "accent" or "edge")
+	paintSwitch(bar.all, not filtering())
 	bar.search.prompt:SetShown(filter.text == "" and not bar.search:HasFocus())
 end
 
@@ -231,7 +251,7 @@ function Stable.SetFilter(key, value)
 end
 
 function Stable.ClearFilters()
-	filter.family, filter.starred, filter.text = nil, false, ""
+	filter.family, filter.speed, filter.starred, filter.text = nil, nil, false, ""
 	bar.search:SetText("")
 	bar.search:ClearFocus()
 	refilter()
@@ -323,7 +343,7 @@ end
 
 local function iconButton(size, press)
 	local button = CreateFrame("Button", nil, bar)
-	button:SetSize(32, BAR_H)
+	button:SetSize(30, BAR_H)
 	button.art = button:CreateTexture(nil, "ARTWORK")
 	button.art:SetPoint("CENTER")
 	button.art:SetSize(size, size)
@@ -345,7 +365,7 @@ local function buildBar()
 	UI.AttachHint(bar.all, "All", "Clear the filters and show every mount.")
 	bar.families = {}
 	for index, entry in ipairs(M.families) do
-		local button = iconButton(32, function(self)
+		local button = iconButton(29, function(self)
 			Stable.SetFilter("family", filter.family ~= self.id and self.id or nil)
 		end)
 		button.id = entry.id
@@ -362,6 +382,20 @@ local function buildBar()
 	end
 	bar.star = iconButton(24, function() Stable.SetFilter("starred", not filter.starred) end)
 	UI.AttachHint(bar.star, "Favourites only", "Show only your favourites.")
+	bar.speeds = {}
+	for index, speed in ipairs({ 60, 100 }) do
+		local button = UI.Button(bar, speed == 60 and 40 or 46, BAR_H)
+		button.speed = speed
+		button:SetText(speed .. "%")
+		button:SetScript("OnClick", function()
+			Stable.SetFilter("speed", filter.speed ~= speed and speed or nil)
+		end)
+		button:HookScript("OnLeave", paintBar)
+		UI.AttachHint(button, ("+%d%% speed"):format(speed), function()
+			return ("%d mount%s"):format(button.count or 0, button.count == 1 and "" or "s")
+		end)
+		bar.speeds[index] = button
+	end
 
 	local sort = UI.CompactSelect(bar, "Sort mounts", "Rides are counted since you started using Speedster's mounts.", 0, 0, 132,
 		SORTS, SORT_NAMES, function() return M.cfg().stable_sort end,
