@@ -56,7 +56,9 @@ local practice        -- session-only sandbox: sample mounts, nothing summoned o
 local press           -- the speed-key press in progress
 local sawDown         -- its key-down has been handled
 local waiting         -- a summon whose mount hasn't appeared yet
-local wasMounted
+local UNKNOWN = -1    -- already mounted after a loading screen, on what we can't tell yet
+local riding          -- the mount being ridden, by id
+local rechecking
 local lastRandom
 
 local function secret(value) return issecretvalue and issecretvalue(value) or false end
@@ -454,27 +456,43 @@ local function learn(mount, source)
 	end
 end
 
-function M.OnMountChanged()
-	local mounted = ask(IsMounted, false)
-	if mounted == wasMounted then return end
-	wasMounted = mounted
-	if not mounted then return end
-	local summon, active = waiting, nil
-	waiting = nil
+local function activeMount()
 	for _, mount in ipairs(M.Collected()) do
-		local _, _, _, on = C_MountJournal.GetMountInfoByID(mount.id)
-		if not secret(on) and on then active = mount; break end
+		local _, _, _, active = C_MountJournal.GetMountInfoByID(mount.id)
+		if not secret(active) and active then return mount end
 	end
+end
+
+-- Which mount is being ridden, however it was called: the speed key, an
+-- action bar, a macro or the journal. Swapping mounts without getting off is
+-- a new ride. The journal can lag behind the event, so when it has nothing
+-- new to say it's asked once more, half a second later.
+local function notice(again)
+	if not ask(IsMounted, false) then riding = nil; return end
+	local summon, active = waiting, activeMount()
+	if summon and GetTime() - summon.at >= 10 then summon, waiting = nil, nil end
+	if not active and not riding and summon then active = summon.mount end
+	if not active or active.id == riding then
+		if not again and not rechecking then
+			rechecking = true
+			C_Timer.After(0.5, function() rechecking = false; notice(true) end)
+		end
+		return
+	end
+	local known = riding ~= UNKNOWN
+	riding, waiting = active.id, nil
+	if not known then return end
 	-- A cast cut short may be followed by another mount, so what turned up
-	-- has to match what was asked for. If the journal can't say, trust it.
-	if summon and GetTime() - summon.at < 10 and (not active or active.id == summon.mount.id) then
+	-- has to match what was asked for.
+	if summon and active.id == summon.mount.id then
 		learn(summon.mount, summon.source)
 		if ns.MountCard then ns.MountCard.Mounted() end
 		return
 	end
 	if summon and ns.MountCard then ns.MountCard.Hide() end
-	if active and M.cfg().learn_own and M.cfg().enabled and not practice then learn(active, "own") end
+	if M.cfg().learn_own and M.cfg().enabled and not practice then learn(active, "own") end
 end
+function M.OnMountChanged() notice(false) end
 
 -- Riding ---------------------------------------------------------------
 
@@ -662,7 +680,9 @@ events:SetScript("OnEvent", function(_, event)
 		ns.refreshPrimaryMacro()
 	else
 		collected = nil
-		wasMounted = ask(IsMounted, false)
+		-- A ride carried through a loading screen has been counted already.
+		local active = ask(IsMounted, false) and (activeMount() or { id = UNKNOWN })
+		riding = active and active.id or nil
 	end
 end)
 M.events = events

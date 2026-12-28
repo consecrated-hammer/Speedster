@@ -540,6 +540,49 @@ eq(total(21) > 0, true, "the mount you got on is")
 state.mounted, state.active = false, nil
 M.OnMountChanged()
 
+-- Rides from the action bars: swapping without getting off, a journal that's
+-- slow to answer, and nothing counted twice.
+ns, HC, world, M = load()
+local function display() M.events.scripts.OnEvent(M.events, "PLAYER_MOUNT_DISPLAY_CHANGED") end
+local function later()
+    local due = timers
+    timers = {}
+    for _, timer in ipairs(due) do timer.fn() end
+end
+local function here(id) return (ns.db.mounts.counts["zone:1426"] or {})[id] or 0 end
+later()
+mountUp(ns, 20); later()
+eq(here(20), 1, "a ride from the bars counts")
+display(); later()
+eq(here(20), 1, "once, however often its look changes")
+mountUp(ns, 21)
+eq(here(21), 1, "swapping straight to another counts too")
+display(); later()
+eq(here(20) + here(21), 2, "and once")
+display(); state.active = 20; later()
+eq(here(20), 2, "a swap the journal was slow to show still counts")
+getOff(ns); later()
+state.mounted, state.active = true, nil
+display()
+state.active = 11
+later()
+eq(here(11), 1, "so does a mount the journal was slow to name")
+M.events.scripts.OnEvent(M.events, "PLAYER_ENTERING_WORLD")
+display(); later()
+eq(here(11), 1, "a loading screen isn't a new ride")
+state.active = nil
+M.events.scripts.OnEvent(M.events, "PLAYER_ENTERING_WORLD")
+state.active = 11
+display(); later()
+eq(here(11), 1, "even if the journal wasn't ready for it")
+getOff(ns); later()
+state.mounted, state.active = true, nil
+display()
+getOff(ns); later()
+mountUp(ns, 11); later()
+eq(here(11), 2, "getting off and on again is one")
+getOff(ns); later()
+
 -- Asking what a tap would do doesn't use up a random pick.
 ns.db.mounts.new_place = "RANDOM"
 local roll, rolls = math.random, 0
