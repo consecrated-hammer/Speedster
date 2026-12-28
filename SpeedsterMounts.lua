@@ -420,7 +420,7 @@ end
 
 function M.ScopeText(key)
 	if key == "group" then return "in a group" end
-	if key == "all" then return "everywhere" end
+	if key == "all" then return "everywhere else" end
 	return "in " .. M.ZoneName(tonumber(key:match("%d+")))
 end
 
@@ -659,7 +659,7 @@ function M.Explain()
 	if rolled then return "the speed key rides a " .. describe(rolled):lower() .. " here (nothing remembered here yet)" end
 	if why == "ask" then return "the speed key opens the mount wheel here" end
 	if rule == RANDOM or rule == FAVOURITE then return "the speed key rides a " .. describe(rule):lower() .. " here" end
-	local reasons = { zone = "remembered for this zone", group = "remembered for groups", all = "remembered for everywhere",
+	local reasons = { zone = "remembered for this zone", group = "remembered for groups", all = "remembered for everywhere else",
 		only = "the only one you can ride", new = "nothing remembered here yet" }
 	return ("the speed key rides %s here (%s)"):format(mount.name, reasons[why])
 end

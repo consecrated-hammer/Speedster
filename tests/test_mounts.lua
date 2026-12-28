@@ -201,12 +201,12 @@ local function noted(text) for _, region in ipairs(wow.regions) do if type(regio
 local function plain(text) for _, region in ipairs(wow.regions) do if region.text == text and region.parent:IsShown() then return true end end return false end
 W.Describe()
 eq(plain("+60% speed"), true, "the note gives a mount's speed")
-eq(plain("Remember for this zone"), true, "and what letting go remembers")
-eq(plain("Which mount?"), false, "the prompt goes once something is picked")
+eq(plain("Always in this zone"), true, "and what letting go remembers")
+eq(plain("Point and let go"), false, "the prompt goes once something is picked")
 eq(noted("idden"), true, "the note has the details")
 ns.db.mounts.details = false
 W.Point(0, 0); W.Describe()
-eq(plain("Which mount?"), true, "the middle asks which mount")
+eq(plain("Point and let go"), true, "the middle says how to pick")
 W.Open(true); W.Point(112, white.angle); W.Describe()
 eq(noted("idden"), false, "details can be turned off")
 eq(plain("+60% speed"), true, "and the note stays")
@@ -583,6 +583,51 @@ mountUp(ns, 11); later()
 eq(here(11), 2, "getting off and on again is one")
 getOff(ns); later()
 
+-- The middle of the wheel always has a way out and a way to the settings, and
+-- each remember choice says what it does.
+ns, HC, world, M = load()
+W = ns.MountWheel
+ns.db.mounts.scope = "zone"
+W.Open(false); W.Point(0, 0); W.Describe()
+eq(W.Texts().why, "In Dun Morogh, from now on", "the zone is named")
+eq(W.Texts().scroll, "Scroll for options", "the middle says to scroll")
+eq(W.Texts().note, "Scroll for options", "and so does the note")
+W.CycleScope(-1)
+eq(W.Texts().scope, "Always in groups", "scrolling moves on")
+eq(W.Texts().why, "In any party or raid, whatever the zone", "groups are explained")
+W.CycleScope(-1)
+eq(W.Texts().scope .. ": " .. W.Texts().why, "Everywhere else: Where no zone or group mount is set", "so is everywhere else")
+W.CycleScope(-1)
+eq(W.Texts().scope .. ": " .. W.Texts().why, "Just this once: Ride it now, change nothing else", "and just this once")
+local close, cog = W.Buttons()
+eq(close:IsShown() and cog:IsShown(), true, "both buttons show with nothing picked")
+W.Point(112, W.Entries()[2].angle); W.Describe()
+eq(close:IsShown() and cog:IsShown(), true, "and while a mount is picked")
+W.Point(0, 0)
+close.scripts.OnEnter(close); W.Describe()
+eq(W.Texts().scroll, "Close", "the X says what it does")
+close.scripts.OnLeave(close); W.Describe()
+eq(W.Texts().scroll, "Scroll for options", "until you leave it")
+before = #summoned
+close.scripts.OnClick(close)
+eq(W.IsOpen(), false, "the X closes the wheel")
+local opened
+local show = HC.Settings.Show
+HC.Settings.Show = function(_, page) opened = page end
+W.Open(false); cog.scripts.OnClick(cog)
+eq(opened, "Mounts", "the cog opens the Mounts page")
+eq(W.IsOpen(), false, "and closes the wheel")
+opened = nil
+W.Open(true); W.Point(0, 0); close.scripts.OnEnter(close); W.Release(true)
+eq(W.IsOpen(), false, "letting go of the key on the X closes it too")
+W.Open(true); W.Point(0, 0); cog.scripts.OnEnter(cog); W.Release(true)
+eq(opened, "Mounts", "and on the cog opens settings")
+W.Open(true); W.Point(0, 0); W.Release(true)
+eq(W.IsOpen(), true, "a button left behind isn't pressed next time")
+W.Close()
+HC.Settings.Show = show
+eq(#summoned, before, "none of it rides anything")
+
 -- Asking what a tap would do doesn't use up a random pick.
 ns.db.mounts.new_place = "RANDOM"
 local roll, rolls = math.random, 0
@@ -596,10 +641,16 @@ ns.db.mounts.new_place = "LEARNED"
 ns.db.mounts.scope = "zone"
 M.SetPractice(true)
 ns.MountWheel.Open(false)
+local scrolls = 0
 for _, frame in ipairs(wow.frames) do
-    if frame.parent == SpeedsterMountWheel and frame.scripts.OnMouseWheel then frame.scripts.OnMouseWheel(frame, 1) end
+    if frame.parent == SpeedsterMountWheel and frame.scripts.OnMouseWheel then
+        M.SetScope("zone")
+        frame.scripts.OnMouseWheel(frame, 1)
+        eq(M.Scope(), "once", "scrolling changes it in practice, wherever the pointer is")
+        scrolls = scrolls + 1
+    end
 end
-eq(M.Scope() ~= "zone", true, "scrolling changes it in practice")
+eq(scrolls, 4, "over the wheel, its middle and both buttons")
 eq(ns.db.mounts.scope, "zone", "and leaves the saved one alone")
 M.SetPractice(false)
 eq(M.Scope(), "zone", "which is back afterwards")

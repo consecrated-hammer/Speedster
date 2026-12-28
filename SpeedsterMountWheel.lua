@@ -16,14 +16,26 @@ local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
 local FAN_STEP = math.rad(14.5)
 local FULL = math.pi * 2
 local TIP_WIDTH = 244
+local FOOT = 50                    -- the remember strip along its bottom
 local FEW = 8                      -- up to this many mounts skip the families
 local SCOPE_ORDER = { "once", "zone", "group", "all" }
 local SCOPE_NAMES = {
-	once = "Just this once", zone = "Remember for this zone",
-	group = "Remember for groups", all = "Remember everywhere",
+	once = "Just this once", zone = "Always in this zone",
+	group = "Always in groups", all = "Everywhere else",
 }
+local SCROLL = "Scroll for options"
 
-local frame, model, tip, hit, idle
+-- What each of those does, in the zone you're standing in.
+local function scopeWhy(scope)
+	if scope == "zone" then
+		local zone = M.Zone()
+		return zone and ("In %s, from now on"):format(M.ZoneName(zone)) or "Nowhere to remember it here"
+	end
+	return scope == "group" and "In any party or raid, whatever the zone"
+		or scope == "all" and "Where no zone or group mount is set" or "Ride it now, change nothing else"
+end
+
+local frame, model, tip, hit, idle, closeButton, cogButton, hovered
 local scopeRows, ringNodes, fanNodes = {}, {}, {}
 local entries, openFamily, fanFrom, selected, held, openedStill, openedAt, shownModel, spin
 
@@ -111,17 +123,16 @@ end
 -- middle of the wheel each have one, and only one of them shows at a time.
 local function createScopeRow(parent)
 	local row = CreateFrame("Frame", nil, parent)
-	row:SetHeight(23)
 	row.text = UI.FontString(row, "GameFontHighlightSmall", "accent")
+	row.why = UI.FontString(row, "GameFontHighlightSmall", "text")
+	row.scroll = UI.FontString(row, "GameFontHighlightSmall", "muted")
+	row.scroll:SetText(SCROLL)
 	row.dots = {}
 	for index = 1, #SCOPE_ORDER do
 		row.dots[index] = row:CreateTexture(nil, "ARTWORK")
 		row.dots[index]:SetTexture(T.Media("Circle"))
 		row.dots[index]:SetSize(5, 5)
 	end
-	row.mouse = row:CreateTexture(nil, "ARTWORK")
-	row.mouse:SetTexture(ART .. "MountScroll")
-	row.mouse:SetSize(15, 15)
 	scopeRows[#scopeRows + 1] = row
 	return row
 end
@@ -130,6 +141,7 @@ local function saveScope(scope)
 	M.SetScope(scope)
 	for _, row in ipairs(scopeRows) do
 		row.text:SetText(SCOPE_NAMES[scope])
+		row.why:SetText(scopeWhy(scope))
 		for index, dot in ipairs(row.dots) do
 			dot:SetVertexColor(T.Unpack(SCOPE_ORDER[index] == scope and "accent" or "edge"))
 		end
@@ -142,6 +154,30 @@ local function cycleScope(delta)
 			return saveScope(SCOPE_ORDER[(index - 1 - delta) % #SCOPE_ORDER + 1])
 		end
 	end
+end
+
+-- A round button in the bottom of the middle, where the pointer picks nothing.
+-- Letting go of the speed key on one presses it, like anything on the wheel.
+local function createButton(cell, x, label, press)
+	local button = CreateFrame("Button", nil, frame)
+	button:SetSize(22, 22)
+	button:SetPoint("CENTER", x, -49)
+	button:SetFrameLevel(frame:GetFrameLevel() + 24)
+	button.label, button.press = label, press
+	local art = button:CreateTexture(nil, "ARTWORK")
+	art:SetTexture(ART .. "MountButtons")
+	art:SetTexCoord(cell / 2, (cell + 1) / 2, 0, 1)
+	art:SetPoint("CENTER")
+	art:SetSize(22, 22)
+	button:SetScript("OnEnter", function() hovered = button; art:SetSize(26, 26) end)
+	button:SetScript("OnLeave", function()
+		if hovered == button then hovered = nil end
+		art:SetSize(22, 22)
+	end)
+	button:SetScript("OnClick", press)
+	button:EnableMouseWheel(true)
+	button:SetScript("OnMouseWheel", function(_, delta) cycleScope(delta) end)
+	return button
 end
 
 local function commit()
@@ -221,7 +257,7 @@ local function build()
 	-- With nothing picked the pointer is in the middle, so the prompt is too.
 	-- A click there switches what's remembered, for anyone without a wheel.
 	idle = CreateFrame("Button", nil, frame)
-	idle:SetSize(100, 100)
+	idle:SetSize(124, 104)
 	idle:SetPoint("CENTER")
 	idle:SetFrameLevel(base + 21)
 	idle:RegisterForClicks("AnyUp")
@@ -231,22 +267,26 @@ local function build()
 	idle:EnableMouseWheel(true)
 	idle:SetScript("OnMouseWheel", function(_, delta) cycleScope(delta) end)
 	idle.title = UI.FontString(idle, "GameFontNormal", "accent")
-	idle.title:SetPoint("TOP", 0, -14)
-	idle.title:SetText("Which mount?")
-	idle.hint = UI.FontString(idle, "GameFontHighlightSmall", "text")
-	idle.hint:SetPoint("TOP", idle.title, "BOTTOM", 0, -4)
-	idle.hint:SetWidth(116)
+	idle.title:SetPoint("TOP", 0, -1)
 	idle.scope = createScopeRow(idle)
-	idle.scope:SetSize(104, 38)
-	idle.scope:SetPoint("BOTTOM", 0, 2)
+	idle.scope:SetSize(124, 68)
+	idle.scope:SetPoint("TOP", 0, -20)
 	idle.scope.text:SetPoint("TOP")
-	idle.scope.text:SetWidth(100)
-	idle.scope.mouse:Hide()
-	for index, dot in ipairs(idle.scope.dots) do dot:SetPoint("BOTTOM", (index - 2.5) * 9, 2) end
+	T.Text(idle.scope.text, "text")
+	idle.scope.why:SetPoint("TOP", 0, -14)
+	idle.scope.why:SetWidth(122)
+	T.Text(idle.scope.why, "muted")
+	for index, dot in ipairs(idle.scope.dots) do dot:SetPoint("TOP", (index - 2.5) * 9, -42) end
+	idle.scope.scroll:SetPoint("TOP", 0, -50)
+	T.Text(idle.scope.scroll, "accent")
+
+	cogButton = createButton(1, -13, "Mount settings", function() W.Close(); HC.Settings:Show("Mounts") end)
+	closeButton = createButton(0, 13, "Close", function() W.Close() end)
 
 	frame:SetScript("OnUpdate", function(_, elapsed) W.Update(elapsed) end)
 	frame:SetScript("OnHide", function()
 		held, selected, openFamily = false, nil, nil
+		if hovered then hovered:GetScript("OnLeave")(hovered) end
 	end)
 	frame:RegisterEvent("PLAYER_STARTED_MOVING")
 	frame:SetScript("OnEvent", function()
@@ -419,14 +459,19 @@ local function buildTip()
 	tip.body:SetJustifyH("LEFT")
 	tip.body:SetSpacing(3)
 	tip.scope = createScopeRow(tip)
+	tip.scope:SetHeight(FOOT)
 	tip.scope:SetPoint("BOTTOMLEFT", 16, 14)
 	tip.scope:SetPoint("BOTTOMRIGHT", -16, 14)
 	local strip = tip.scope:CreateTexture(nil, "BACKGROUND")
 	strip:SetAllPoints()
 	strip:SetColorTexture(0.05, 0.045, 0.04, 0.8)
-	tip.scope.text:SetPoint("LEFT", 8, 0)
-	tip.scope.mouse:SetPoint("RIGHT", -5, 0)
-	for index, dot in ipairs(tip.scope.dots) do dot:SetPoint("RIGHT", (index - 4) * 9 - 26, 0) end
+	tip.scope.text:SetPoint("TOPLEFT", 8, -5)
+	tip.scope.why:SetPoint("TOPLEFT", 8, -19)
+	tip.scope.why:SetPoint("RIGHT", -4, 0)
+	tip.scope.why:SetJustifyH("LEFT")
+	tip.scope.why:SetWordWrap(false)
+	tip.scope.scroll:SetPoint("TOPLEFT", 8, -33)
+	for index, dot in ipairs(tip.scope.dots) do dot:SetPoint("TOPRIGHT", (index - 4) * 9 - 10, -8) end
 	tip:Hide()
 end
 
@@ -450,7 +495,7 @@ local function fillTip(entry)
 	tip.body:SetText(table.concat(lines, "\n"))
 	local head = math.max(42, 5 + tip.title:GetStringHeight() + tip.sub:GetStringHeight())
 	tip.divider:SetPoint("TOPLEFT", 16, -(16 + head + 3))
-	local tall = 16 + head + 3 + 13 + 4 + 23 + 14
+	local tall = 16 + head + 3 + 13 + 4 + FOOT + 14
 	if #lines > 0 then tall = tall + 6 + tip.body:GetStringHeight() end
 	tip:SetHeight(math.ceil(tall))
 end
@@ -525,8 +570,8 @@ function W.Describe()
 		placeTip(selected)
 		emblem(frame.hubEmblem, selected.emblem or mount and familyEmblem[mount.family] or 11)
 	else
-		idle.hint:SetText(M.InPractice() and "Practice: nothing is ridden or saved"
-			or held and "Point and let go" or "Point and click")
+		idle.title:SetText(M.InPractice() and "Practice mode" or held and "Point and let go" or "Point and click")
+		idle.scope.scroll:SetText(hovered and hovered.label or SCROLL)
 	end
 end
 
@@ -581,12 +626,19 @@ end
 function W.Release(wasHold)
 	if not W.IsOpen() then return end
 	if selected then commit()
+	elseif hovered then hovered.press()
 	elseif wasHold and held then held = false; W.Describe()
 	else W.Close() end
 end
 
 function W.Selected() return selected end
 function W.Entries() return entries end
+function W.Buttons() return closeButton, cogButton end
+W.CycleScope = cycleScope
+function W.Texts()
+	local row = idle.scope
+	return { scope = row.text:GetText(), why = row.why:GetText(), scroll = row.scroll:GetText(), note = tip.scope.scroll:GetText() }
+end
 
 -- The card ---------------------------------------------------------------
 
