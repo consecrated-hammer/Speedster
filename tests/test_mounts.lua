@@ -330,6 +330,30 @@ eq(#summoned, before, "practice summons nothing")
 eq(ns.db.mounts.rules["zone:1426"], rules, "practice saves nothing")
 M.SetPractice(false)
 
+-- Dev builds can practise with owned mounts only; releases ignore the setting.
+ns.db.mounts.practice_mounts = "OWN"
+MOUNTS[32] = { "Grey Palomino", 470, false }
+local version = HC.VERSION_TEXT
+HC.VERSION_TEXT = "1.8.0"
+M.SetPractice(true)
+eq(M.Find(32) ~= nil, true, "a release practises with every mount")
+HC.VERSION_TEXT = "1.8.0-dev1"
+M.SetPractice(true)
+eq(M.Find(32), nil, "a dev build can leave out mounts you don't own")
+eq(M.Find(20) ~= nil, true, "and keeps the ones you do")
+eq(M.data().rules["zone:1426"], rules, "with what you've had remembered")
+M.data().rules["zone:1426"] = 11
+M.data().counts["zone:1426"] = nil
+state.usable[20] = false
+local seen; for _, mount in ipairs(M.Usable()) do seen = seen or mount.id == 20 end
+eq(seen, true, "even somewhere you can't ride")
+state.usable[20] = nil
+eq(ns.db.mounts.rules["zone:1426"], rules, "and still saves nothing")
+eq(ns.db.mounts.counts["zone:1426"] ~= nil, true, "in any list")
+M.SetPractice(false)
+MOUNTS[32] = nil; M.Forget()
+HC.VERSION_TEXT = version; ns.db.mounts.practice_mounts = "ALL"
+
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "the Mounts page builds")

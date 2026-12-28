@@ -57,6 +57,16 @@ local function riding(panel, y)
     row, y = UI.Check(panel, "Practise with sample mounts", "Try the wheel and the speed key with every mount your faction can own. Nothing is ridden or saved. Lasts until you turn it off or reload.", y,
         M.InPractice, function(v) M.SetPractice(v); ns.refreshOptions() end)
     needs(row)
+    if M.DevBuild() then
+        row, y = UI.Dropdown(panel, "Practice mounts", "Dev builds only. My mounts shows the wheel with just the ones this character owns, wherever you are.", y,
+            { "ALL", "OWN" }, { "Every mount", "My mounts" },
+            function() return cfg().practice_mounts end, function(v)
+                cfg().practice_mounts = v
+                if M.InPractice() then M.SetPractice(true) end
+                ns.refreshOptions()
+            end)
+        needs(row)
+    end
     local try
     try, y = UI.ActionButton(panel, y, "Try the wheel", function()
         if not M.InPractice() and #M.Usable() == 0 then M.SetPractice(true); ns.refreshOptions() end

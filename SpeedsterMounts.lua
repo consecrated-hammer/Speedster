@@ -13,7 +13,7 @@ M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
 local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
-	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
+	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true, practice_mounts = "ALL",
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
@@ -84,6 +84,7 @@ function M.InitDB(db)
 	end
 	if not NEW_PLACE[cfg.new_place] then cfg.new_place = DEFAULTS.new_place end
 	if not SCOPES[cfg.scope] then cfg.scope = DEFAULTS.scope end
+	if cfg.practice_mounts ~= "OWN" then cfg.practice_mounts = "ALL" end
 	if cfg.wheel_at ~= "SCREEN" then cfg.wheel_at = "CURSOR" end
 	cfg.hold = math.max(0.15, math.min(0.6, cfg.hold))
 	cfg.card_seconds = math.max(3, math.min(20, cfg.card_seconds))
@@ -112,14 +113,19 @@ local function byName(a, b)
 	return a.id < b.id
 end
 
+-- Dev builds can practise with just the mounts this character owns, to see
+-- the wheel as it will be. Releases always practise with every mount.
+function M.DevBuild() return tostring(ns.HammerCore.VERSION_TEXT):find("-dev", 1, true) ~= nil end
+function M.PracticeOwn() return M.DevBuild() and M.cfg().practice_mounts == "OWN" end
+
 -- Every mount this character owns, by name. In practice, every mount its
--- faction could own.
+-- faction could own, unless a dev build is set to owned ones.
 function M.Collected()
 	if not (C_MountJournal and C_MountJournal.GetMountIDs) then return {} end
 	if collected then return collected end
 	local list = {}
 	for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
-		local mount = readMount(id, practice ~= nil)
+		local mount = readMount(id, practice ~= nil and not M.PracticeOwn())
 		if mount then list[#list + 1] = mount end
 	end
 	table.sort(list, byName)
@@ -587,12 +593,21 @@ end
 
 function M.InPractice() return practice ~= nil end
 
+local function copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for key, item in pairs(value) do out[key] = copy(item) end
+	return out
+end
+
 function M.SetPractice(on)
 	press, sawDown, waiting, collected, lastRandom = nil, nil, nil, nil, nil
 	practice = nil
 	if on then
 		practice = {}
-		for _, key in ipairs(LISTS) do practice[key] = {} end
+		-- Your own mounts come with copies of your favourites and what's learned.
+		local own = M.PracticeOwn()
+		for _, key in ipairs(LISTS) do practice[key] = own and copy(M.cfg()[key]) or {} end
 	end
 	if ns.MountWheel then ns.MountWheel.Close() end
 	if ns.MountCard then ns.MountCard.Hide() end

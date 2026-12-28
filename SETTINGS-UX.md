@@ -63,6 +63,7 @@ per-character saved settings, and rows dim when the first switch is off.
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
 | Riding | Mount details | `details`, on |
 | Riding | Practise with sample mounts, Try the wheel | Not saved; ends at a reload |
+| Riding | Practice mounts (dev builds only) | `practice_mounts`, Every mount |
 | Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
 | Remembered | Zone, group and everywhere mounts | `rules` |
 | Stable | Favourite and hidden, per mount | `favourites`, `hidden` |

@@ -511,7 +511,7 @@ function W.IsOpen() return frame ~= nil and frame:IsShown() end
 function W.Open(fromKey)
 	if InCombatLockdown() then return false end
 	if #M.Usable() == 0 then
-		HC.Print("no mount you can ride here.")
+		HC.Print(M.InPractice() and "practice: this character has no mounts yet." or "no mount you can ride here.")
 		return false
 	end
 	if not frame then build(); buildTip() end
