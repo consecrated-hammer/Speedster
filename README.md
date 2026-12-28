@@ -52,13 +52,16 @@ movement reminders independently. Choose their skins in `/msq`.
 
 Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water or in combat the key does your class movement as before.
 
-- **The wheel.** Point at a family, such as horses or sabers, and its mounts fan out. The one you're pointing at turns in the middle, and a note beside it gives its speed, how often you've ridden it and where it's remembered. Let go of the key to ride it, or let go in the centre and use the mouse. The star and die at the top is for random picks, and opens into any mount or favourites only. With eight mounts or fewer they all sit on the ring. Right-clicking the floating button opens it too. The X in the middle or Escape closes it, and the cog opens the Mounts page.
+- **The wheel.** Point at a family, such as horses or sabers, and its mounts fan out. The one you're pointing at turns in the middle, and a note beside it gives its speed, how often you've ridden it and where it's remembered. Let go of the key to ride it, or let go in the centre and use the mouse. The star and die at the top is for random picks, and opens into any mount or favourites only. With eight mounts or fewer they all sit on the ring. Right-clicking the floating button opens it too. The X in the middle or Escape closes it, and the cog opens your Stable.
 - **Remember it.** Scroll to choose what happens to your pick, or click the middle of the wheel: **Just this once**, **Always in this zone**, **Always in groups** or **Everywhere else**. The note and the middle both spell out what each one does. A group's mount comes first, then the zone's, then the one for everywhere. Picking a mount while you're moving remembers it without stopping you.
 - **Learning.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Until then Speedster picks from where, when and with whom you've ridden each one. It learns from every mount you call yourself too, whether from your action bars, a macro or the mount journal, including when you swap straight from one mount to another.
 - **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
-- **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Click a gold icon for a family or the star for favourites, and open **Filters** for speed, zone, not ridden yet and never picked. You can search by name, and sort by favourites, most ridden, fastest or name.
+- **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
+- **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
+- **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get, with the price, the level, riding skill, reputation or rank they need, and who sells them. Anything you haven't met yet is in red. Click the seller for a pin on your map.
+- **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for owned, speed, zone, not ridden yet and never picked. You can search by name, and sort by favourites, most ridden, fastest or name.
 
 The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 
@@ -81,7 +84,7 @@ Every Consecrated Hammer addon also has `help`, `version`, `about`, `debug`, `st
 
 Shift-drag the floating button to move it.
 
-Right-click the minimap button for a quick menu: settings, the speed key on or off, the floating button and **Re-centre button**. **Minimap right-click** on Visibility makes it open settings instead.
+Right-click the minimap button for a quick menu: settings, your mount stable, the speed key on or off, the floating button and **Re-centre button**. **Minimap right-click** on Visibility makes it open settings instead.
 
 ## Settings worth knowing
 

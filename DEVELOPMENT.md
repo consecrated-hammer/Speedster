@@ -99,6 +99,14 @@ taps, holds and the wheel. It can't prove that a summon works straight after
 `/cancelform`, how models sit in the hub, or how the hold feels. Check those in
 game.
 
+`SpeedsterMountLore.lua` holds each mount's price, requirements, seller and map
+spot. Blizzard's own journal supplies the flavour text, and its source text when
+the file has no entry. The data comes from AllTheThings' WoW Forever database
+(MIT, credited in `THIRD-PARTY.md`), not from vanilla guides. After a Forever
+patch, compare it with `.contrib/.db/forever` in their repository and update the
+commit in `THIRD-PARTY.md`. Rank has no API here, so it's shown without saying
+whether you've met it. Mounts with no known source say so.
+
 `SpeedsterMountStable.lua` draws the Stable page and `SpeedsterMountArt.lua` holds
 the round icons, emblems and models it shares with the wheel. Its filters only use
 what Forever or Speedster really records: family and speed from the mount type,

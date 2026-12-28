@@ -53,7 +53,7 @@ local MOUNT_FAMILY = {
 	[108] = "wolf", [3169] = "wolf", [109] = "ram", [110] = "raptor", [116] = "qiraji", [121] = "qiraji",
 }
 
-local collected       -- cached journal rows, dropped when the collection changes
+local collected, everyone -- cached journal rows, dropped when the collection changes
 local practice        -- session-only sandbox: sample mounts, nothing summoned or saved
 local press           -- the speed-key press in progress
 local sawDown         -- its key-down has been handled
@@ -104,12 +104,15 @@ local function readMount(id, sample)
 	if not sample and not owned then return end
 	local side = UnitFactionGroup and UnitFactionGroup("player")
 	if faction ~= nil and ((faction == 0 and side == "Alliance") or (faction == 1 and side == "Horde")) then return end
-	local display, _, _, _, typeID, scene = C_MountJournal.GetMountInfoExtraByID(id)
+	local display, description, source, _, typeID, scene = C_MountJournal.GetMountInfoExtraByID(id)
 	if not display and C_MountJournal.GetMountAllCreatureDisplayInfoByID then
 		local all = C_MountJournal.GetMountAllCreatureDisplayInfoByID(id)
 		display = all and all[1] and all[1].creatureDisplayID
 	end
-	return { id = id, name = name, icon = icon, usable = usable, journalFavourite = favourite and true or false,
+	-- Forever leaves these blank so far.
+	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
+	return { id = id, name = name, icon = icon, missing = not owned or nil,
+		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = usable, journalFavourite = favourite and true or false,
 		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
 end
 
@@ -139,7 +142,24 @@ function M.Collected()
 	return list
 end
 
-function M.Forget() collected = nil end
+-- For the Stable: the same, then every mount this character could still get.
+-- Those are marked `missing`, and never reach the wheel, a pick or learning.
+function M.Everyone()
+	if everyone then return everyone end
+	local list, have = {}, {}
+	for index, mount in ipairs(M.Collected()) do list[index], have[mount.id] = mount, true end
+	if ns.MountLore and C_MountJournal and C_MountJournal.GetMountIDs and not (practice and not M.PracticeOwn()) then
+		for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
+			local mount = not have[id] and ns.MountLore.Obtainable(id) and readMount(id, true)
+			if mount and mount.missing then list[#list + 1] = mount end
+		end
+		table.sort(list, byName)
+	end
+	if #list > 0 then everyone = list end
+	return list
+end
+
+function M.Forget() collected, everyone = nil, nil end
 
 function M.Find(id)
 	for _, mount in ipairs(M.Collected()) do
@@ -247,6 +267,36 @@ end
 function M.ZoneName(id)
 	local info = id and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
 	return info and info.name or "this zone"
+end
+
+-- Every zone in the world by name, for choosing one you aren't in. Zones you
+-- already have something set for are always there.
+local AZEROTH, ZONE = 947, 3
+function M.Zones()
+	local seen, list = {}, {}
+	local function add(id)
+		if not id or seen[id] then return end
+		seen[id] = true
+		list[#list + 1] = { id = id, name = M.ZoneName(id) }
+	end
+	local all = C_Map and C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(AZEROTH, ZONE, true)
+	for _, info in ipairs(all or {}) do add(info.mapID) end
+	for _, source in ipairs({ data().rules, data().counts }) do
+		for key in pairs(source) do add(tonumber(key:match("^zone:(%d+)$"))) end
+	end
+	add((M.Zone()))
+	table.sort(list, function(a, b)
+		if a.name ~= b.name then return a.name < b.name end
+		return a.id < b.id
+	end)
+	return list
+end
+
+-- How many places a mount is set for.
+function M.Places(mount)
+	local n = 0
+	for _, choice in pairs(data().rules) do if choice == mount.id then n = n + 1 end end
+	return n
 end
 
 local function grouped() return ask(IsInGroup, false) end
@@ -652,7 +702,8 @@ local function copy(value)
 end
 
 function M.SetPractice(on)
-	press, sawDown, waiting, collected, lastRandom = nil, nil, nil, nil, nil
+	press, sawDown, waiting, lastRandom = nil, nil, nil, nil
+	M.Forget()
 	practice = nil
 	if on then
 		practice = { scope = M.cfg().scope }
@@ -700,7 +751,7 @@ events:SetScript("OnEvent", function(_, event)
 		if ns.MountCard then ns.MountCard.Hide() end
 		ns.refreshPrimaryMacro()
 	else
-		collected = nil
+		M.Forget()
 		-- A ride carried through a loading screen has been counted already.
 		local active = ask(IsMounted, false) and (activeMount() or { id = UNKNOWN })
 		riding = active and active.id or nil

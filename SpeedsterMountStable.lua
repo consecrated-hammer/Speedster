@@ -3,14 +3,14 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local M, Art = ns.Mounts, ns.MountArt
 
--- The Stable page: the chosen mount on a stage, and every mount you own as a
--- card below it. It looks like the mount wheel rather than a list of settings.
+-- The Stable page: the chosen mount on a stage with what it costs, where it's
+-- from and where you ride it, and every mount as a card below it. It looks like the mount wheel rather than a list of settings.
 -- Every filter and order goes by something the Forever client or Speedster
 -- records: family and speed from the mount's type, favourites and rides.
 local Stable = {}
 ns.MountStable = Stable
 
-local STAGE_H, BAR_Y, BAR_H = 212, -226, 30
+local STAGE_H, BAR_Y, BAR_H = 276, -288, 30
 local COLUMNS, CARD_H, GAP = 3, 74, 8
 local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF = 0, 1, 2, 3 -- cells in MountMarks
 
@@ -24,7 +24,7 @@ for _, entry in ipairs(M.families) do family[entry.id] = entry end
 -- seem to go missing because of something picked last week.
 local filter = { text = "" }
 local cards, shown = {}, {}
-local pinned, body, stage, bar, panel, empty, chosen
+local pinned, body, stage, bar, panel, places, empty, chosen
 
 local function zoneData(id)
 	local data = M.data()
@@ -59,6 +59,11 @@ end
 -- favourites have icons on the page. Anything with options gets a line of its
 -- own in the Filters panel, so a new filter only needs an entry here.
 local FILTERS = {
+	{ id = "owned", title = "Collection", match = function(mount, value) return value == "every" or (value == "missing") == (mount.missing == true) end,
+		-- With no mount yet there's more to see in the ones you could get.
+		default = function() return #M.Collected() > 0 and "owned" or "every" end,
+		options = function() return { { value = "owned", label = "Owned" }, { value = "missing", label = "Not owned yet" },
+			{ value = "every", label = "Every mount" } } end },
 	{ id = "family", match = function(mount, value) return mount.family == value end },
 	{ id = "starred", match = function(mount) return M.IsFavourite(mount) end },
 	{ id = "speed", title = "Speed", match = function(mount, value) return M.Speed(mount) == value end,
@@ -75,6 +80,12 @@ local FILTERS = {
 		options = function() return { { value = "new", label = "Not ridden yet" }, { value = "hidden", label = "Never picked" } } end },
 }
 
+local function current(entry)
+	local pick = filter[entry.id]
+	if pick == nil and entry.default then return entry.default() end
+	return pick
+end
+
 local function mark(texture, cell)
 	texture:SetTexture(Art.PATH .. "MountMarks")
 	texture:SetTexCoord(cell / 4, (cell + 1) / 4, 0, 1)
@@ -87,7 +98,7 @@ local function passes(mount, with, value)
 	if text ~= "" and not mount.name:lower():find(text, 1, true)
 		and not family[mount.family].name:lower():find(text, 1, true) then return false end
 	for _, entry in ipairs(FILTERS) do
-		local pick = filter[entry.id]
+		local pick = current(entry)
 		if entry.id == with then pick = value end
 		if pick and not entry.match(mount, pick) then return false end
 	end
@@ -96,21 +107,22 @@ end
 
 local function count(id, value)
 	local n = 0
-	for _, mount in ipairs(M.Collected()) do if passes(mount, id, value) then n = n + 1 end end
+	for _, mount in ipairs(M.Everyone()) do if passes(mount, id, value) then n = n + 1 end end
 	return n
 end
 
 local function mounts(n) return ("%d mount%s"):format(n, n == 1 and "" or "s") end
 
--- What the filters leave, in the chosen order. Hidden mounts go last.
+-- What the filters leave, in the chosen order. Mounts you don't have
+-- go after your own, and hidden ones last.
 function Stable.List()
 	local list, sort = {}, M.cfg().stable_sort
-	for _, mount in ipairs(M.Collected()) do
+	for _, mount in ipairs(M.Everyone()) do
 		if passes(mount) then list[#list + 1] = mount end
 	end
 	local rank = {}
 	for index, mount in ipairs(list) do
-		rank[mount] = { M.IsHidden(mount) and 0 or 1,
+		rank[mount] = { M.IsHidden(mount) and 0 or mount.missing and 1 or 2,
 			sort == "FAVOURITE" and (M.IsFavourite(mount) and 1 or 0)
 				or sort == "RIDDEN" and M.Rides(mount)
 				or sort == "FASTEST" and M.Speed(mount) or 0,
@@ -136,12 +148,16 @@ local function paintCard(card)
 	card:SetBackdropColor(T.Unpack(picked and "menuActive" or card.over and "hover" or "raised"))
 	T.Border(card, picked and "accent" or card.over and "menuEdge" or "edge")
 	card.node.glow:SetShown(picked)
-	card.node:SetAlpha(hidden and 0.4 or 1)
-	card.node.icon:SetDesaturated(hidden)
-	T.Text(card.name, hidden and "muted" or picked and "accent" or "text")
-	local rides = M.Rides(mount)
-	card.meta:SetText(family[mount.family].name .. "\n" .. (hidden and "Never picked"
-		or rides == 0 and "Not ridden yet" or ("%d ride%s"):format(rides, rides == 1 and "" or "s")))
+	local faded = hidden or mount.missing == true
+	card.star:SetShown(not mount.missing)
+	card.node:SetAlpha(faded and 0.4 or 1)
+	card.node.icon:SetDesaturated(faded)
+	T.Text(card.name, faded and not picked and "muted" or picked and "accent" or "text")
+	local rides, set = M.Rides(mount), M.Places(mount)
+	local note = mount.missing and "Not owned yet" or hidden and "Never picked"
+		or rides == 0 and "Not ridden yet" or ("%d ride%s"):format(rides, rides == 1 and "" or "s")
+	if set > 0 and not hidden and not mount.missing then note = ("%s, %d place%s"):format(note, set, set == 1 and "" or "s") end
+	card.meta:SetText(family[mount.family].name .. "\n" .. note)
 	card.text:SetHeight((card.name:GetStringHeight() or 12) + 3 + (card.meta:GetStringHeight() or 22))
 end
 
@@ -150,6 +166,33 @@ local function paintTurn()
 	stage.turn.art:SetTexture(Art.PATH .. "MountMotion")
 	stage.turn.art:SetTexCoord(turning and 0 or 0.5, turning and 0.5 or 1, 0, 1) -- pause, play
 	Art.Still(stage.model, not turning)
+end
+
+-- The stage's notes, one under another: what it takes to get the mount, then
+-- your own history with it, then Blizzard's words if there's room left.
+local NOTES_Y, NOTES_END, NOTE_GAP = -84, -226, 4
+local function paintNotes(mount, usage)
+	local lore, y = ns.MountLore.Get(mount), NOTES_Y
+	stage.at = lore.at
+	local from = lore.from
+	if lore.at then from = ("%s |cffe8c46a(%.1f, %.1f)|r"):format(from, lore.at[2], lore.at[3]) end
+	for _, note in ipairs(stage.notes) do
+		local text = ({ cost = lore.cost, needs = lore.needs, from = from, usage = usage, flavour = lore.flavour })[note.id]
+		local shown = text ~= nil and text ~= ""
+		if shown then
+			note.text:SetText(text)
+			local tall = note.text:GetStringHeight() or 12
+			-- Whole or not at all: half a quote is worse than none.
+			shown = note.id ~= "flavour" or y - tall >= NOTES_END
+			if shown then
+				note:SetPoint("TOPLEFT", 0, y)
+				note:SetHeight(tall)
+				y = y - tall - NOTE_GAP
+			end
+		end
+		note:SetShown(shown)
+	end
+	return lore
 end
 
 local function paintStage()
@@ -161,15 +204,33 @@ local function paintStage()
 	if not mount then return end
 	local speed, lines = M.Details(mount)
 	if M.IsFavourite(mount) then table.remove(lines, 1) end -- the star says so
+	local lore = paintNotes(mount, not mount.missing and table.concat(lines, "\n") or nil)
 	Art.Emblem(stage.emblem, family[mount.family].emblem)
 	stage.name:SetText(mount.name)
-	stage.kind:SetText(family[mount.family].name .. "  \194\183  " .. speed)
-	stage.lines:SetText(table.concat(lines, "\n"))
+	stage.kind:SetText(table.concat({ family[mount.family].name, speed, lore.side and lore.side .. " only" }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
 	stage.favourite.text:SetText(favourite and "Favourite" or "Make favourite")
 	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
 	stage.hide.text:SetText(hidden and "Never picked" or "Can be picked")
+	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
+	stage.map:SetShown(mount.missing == true and lore.at ~= nil)
+	T.Border(stage.where, places:IsShown() and "accent" or "edge")
+end
+
+-- A pin on the seller, with the map open on it. The map opens behind the
+-- settings window, so that steps aside.
+local function showOnMap()
+	local at = stage.at
+	if not at then return end
+	if InCombatLockdown() then return HC.Print("the map can wait until after combat.") end
+	if not (C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap(at[1])) then
+		return HC.Print("that map doesn't take pins.")
+	end
+	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(at[1], at[2] / 100, at[3] / 100))
+	if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+	HC.Settings:Hide()
+	if C_Map.OpenWorldMap then C_Map.OpenWorldMap(at[1]) end
 end
 
 local function paint()
@@ -249,9 +310,11 @@ local function paintSwitch(button, on, over)
 end
 
 local function paintBar()
-	local owned, x = {}, 37
-	for _, mount in ipairs(M.Collected()) do owned[mount.family] = true end
-	-- Only families you own. With just one there's nothing to choose between.
+	local owned, x, collection = {}, 37, FILTERS[1]
+	for _, mount in ipairs(M.Everyone()) do
+		if collection.match(mount, current(collection)) then owned[mount.family] = true end
+	end
+	-- Only families there's something in. With just one there's nothing to choose between.
 	local several = next(owned) ~= nil and next(owned, (next(owned))) ~= nil
 	for _, button in ipairs(bar.families) do
 		button:SetShown(several and owned[button.id] == true)
@@ -280,7 +343,7 @@ end
 local PANEL_W, EDGE = 330, 18
 
 local function paintChip(chip)
-	local on = chip.more == nil and filter[chip.group.id] == chip.value
+	local on = chip.more == nil and current(chip.group) == chip.value
 	paintSwitch(chip, on, chip.over)
 	T.Text(chip.label, on and "accent" or "text")
 	chip:SetAlpha((on or chip.more or chip.count > 0) and 1 or 0.45)
@@ -300,8 +363,9 @@ local function buildChip(index)
 			panel.all = true
 			return Stable.PaintPanel()
 		end
-		local id = self.group.id
-		Stable.SetFilter(id, filter[id] ~= self.value and self.value or nil)
+		local group = self.group
+		local clear = current(group) == self.value or (group.default and group.default() == self.value)
+		Stable.SetFilter(group.id, not clear and self.value or nil)
 	end)
 	UI.AttachHint(chip, function() return chip.more and "More" or chip.name end, function()
 		return chip.more and "Show every zone you've ridden in." or mounts(chip.count)
@@ -355,24 +419,189 @@ function Stable.PaintPanel()
 	panel:SetSize(PANEL_W, -y + EDGE - 12)
 end
 
--- Click anywhere else to close it, like the menus.
-local function buildPanel()
+-- A panel over the page. Click anywhere else to close it, like the menus.
+local function popup(name, closed)
 	local dismiss = CreateFrame("Button", nil, pinned)
 	dismiss:SetFrameStrata("FULLSCREEN_DIALOG")
 	dismiss:SetFrameLevel(100)
 	dismiss:SetAllPoints(UIParent)
 	dismiss:Hide()
-	panel = CreateFrame("Frame", "SpeedsterMountFilters", pinned)
-	panel:SetFrameStrata("FULLSCREEN_DIALOG")
-	panel:SetFrameLevel(110)
-	panel:SetClampedToScreen(true)
-	panel:EnableMouse(true)
+	local frame = CreateFrame("Frame", name, pinned)
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
+	frame:SetFrameLevel(110)
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:Hide()
+	Art.Plaque(frame)
+	frame.dismiss = dismiss
+	dismiss:SetScript("OnClick", function() frame:Hide() end)
+	frame:SetScript("OnShow", function() dismiss:Show() end)
+	frame:SetScript("OnHide", function(self) self:Hide(); dismiss:Hide(); closed(self) end)
+	return frame
+end
+
+local function buildPanel()
+	panel = popup("SpeedsterMountFilters", function(self) self.all = nil; paintBar() end)
 	panel:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
-	panel:Hide()
-	Art.Plaque(panel)
-	panel.chips, panel.titles, panel.dismiss = {}, {}, dismiss
-	dismiss:SetScript("OnClick", function() panel:Hide() end)
-	panel:SetScript("OnHide", function(self) self:Hide(); self.all = nil; dismiss:Hide(); paintBar() end)
+	panel.chips, panel.titles = {}, {}
+end
+
+-- Where to ride: the places the mount on the stage is yours, each a switch.
+-- Here, in a group and everywhere come first, then every zone in the world.
+local ROW_H, LIST_ROWS = 24, 9
+
+local function paintPlace(row)
+	local set = M.data().rules[row.key]
+	local on = chosen ~= nil and set == chosen.id
+	row:SetBackdropColor(T.Unpack(on and "menuActive" or row.over and "hover" or "raised"))
+	T.Border(row, on and "accent" or row.over and "menuEdge" or "edge")
+	row.tick:SetShown(on)
+	T.Text(row.label, on and "accent" or "text")
+	row.now:SetText(on and "This mount" or set and M.Describe(set) or "")
+end
+
+local function paintPlaces()
+	if not places:IsShown() then return end
+	for _, row in ipairs(places.top) do if row:IsShown() then paintPlace(row) end end
+	for _, row in ipairs(places.rows) do if row:IsShown() then paintPlace(row) end end
+end
+
+local function placeHint(row)
+	local set = M.data().rules[row.key]
+	if chosen and set == chosen.id then return "Click to stop riding it here." end
+	local text = row.key == "all" and "Your mount wherever a zone or group has none of its own."
+		or row.key == "group" and "Your mount in any party or raid, whatever the zone." or "Your mount in this zone."
+	return set and ("%s Takes over from %s."):format(text, M.Describe(set)) or text
+end
+
+local function buildPlace(parent, width)
+	local row = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	row:SetSize(width, ROW_H - 2)
+	T.Surface(row, "raised", "edge")
+	row.tick = row:CreateTexture(nil, "ARTWORK")
+	row.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+	row.tick:SetSize(18, 18)
+	row.tick:SetPoint("LEFT", 5, 0)
+	row.now = UI.FontString(row, "GameFontHighlightSmall", "muted")
+	row.now:SetPoint("RIGHT", -8, 0)
+	row.now:SetWidth(math.floor(width * 0.4))
+	row.now:SetJustifyH("RIGHT")
+	row.label = UI.FontString(row, "GameFontHighlightSmall")
+	row.label:SetPoint("LEFT", 26, 0)
+	row.label:SetPoint("RIGHT", row.now, "LEFT", -6, 0)
+	row.label:SetJustifyH("LEFT")
+	for _, text in ipairs({ row.now, row.label }) do if text.SetWordWrap then text:SetWordWrap(false) end end
+	row:SetScript("OnEnter", function(self) self.over = true; paintPlace(self) end)
+	row:SetScript("OnLeave", function(self) self.over = false; paintPlace(self) end)
+	row:SetScript("OnClick", function(self)
+		if not chosen then return end
+		local on = M.data().rules[self.key] == chosen.id
+		-- A mount kept out of every pick couldn't be ridden there.
+		if not on then M.SetHidden(chosen, false) end
+		M.SetRule(self.key, not on and chosen.id or nil)
+		paintPlaces()
+		paint()
+	end)
+	UI.AttachHint(row, function() return row.name end, function() return placeHint(row) end)
+	return row
+end
+
+local function setPlace(row, key, name)
+	row.key, row.name = key, name
+	row.label:SetText(name)
+	row:Show()
+end
+
+-- The mount's own zones lead, as they were when the panel opened, so nothing
+-- moves while you click.
+local function listPlaces()
+	local query, used, width = strtrim(places.search:GetText() or ""):lower(), 0, places.width - 24
+	for pass = 1, 2 do
+		for _, zone in ipairs(places.zones) do
+			if (places.first[zone.id] == true) == (pass == 1) and (query == "" or zone.name:lower():find(query, 1, true)) then
+				used = used + 1
+				local row = places.rows[used]
+				if not row then
+					row = buildPlace(places.content, width)
+					row:SetPoint("TOPLEFT", 0, -(used - 1) * ROW_H)
+					places.rows[used] = row
+				end
+				setPlace(row, "zone:" .. zone.id, zone.name)
+			end
+		end
+	end
+	for index = used + 1, #places.rows do places.rows[index]:Hide() end
+	places.content:SetHeight(math.max(1, used * ROW_H))
+	places.scroll:SetVerticalScroll(0)
+	places.nothing:SetShown(used == 0)
+	places.search.prompt:SetShown(query == "" and not places.search:HasFocus())
+	paintPlaces()
+end
+
+local function openPlaces()
+	local here = M.Zone()
+	places.title:SetText("Ride " .. chosen.name)
+	places.zones, places.first = M.Zones(), {}
+	for _, zone in ipairs(places.zones) do places.first[zone.id] = M.data().rules["zone:" .. zone.id] == chosen.id or nil end
+	places:Show()
+	local y = -44
+	for index, entry in ipairs({ { here and "zone:" .. here, here and "Here, in " .. M.ZoneName(here) }, { "group", "In a group" }, { "all", "Everywhere else" } }) do
+		local row = places.top[index]
+		row:SetShown(entry[1] ~= nil and entry[1] ~= false)
+		if entry[1] then
+			setPlace(row, entry[1], entry[2])
+			row:SetPoint("TOPLEFT", EDGE, y)
+			y = y - ROW_H - 2
+		end
+	end
+	places.search:SetPoint("TOPLEFT", EDGE, y - 8)
+	places:SetHeight(-y + 8 + 28 + 8 + LIST_ROWS * ROW_H + EDGE)
+	places.search:SetText("")
+	listPlaces()
+	paintStage()
+end
+
+local function searchBox(parent, height, hint)
+	local search = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
+	search:SetHeight(height)
+	search:SetAutoFocus(false)
+	search:SetFontObject(ChatFontNormal)
+	search:SetTextInsets(10, 8, 0, 0)
+	T.Surface(search, "field", "edge")
+	search.prompt = UI.FontString(search, "GameFontHighlightSmall", "muted")
+	search.prompt:SetPoint("LEFT", 10, 0)
+	search.prompt:SetText(hint)
+	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+	return search
+end
+
+local function buildPlaces()
+	places = popup("SpeedsterMountPlaces", function() if stage then paintStage() end end)
+	places:SetPoint("TOPLEFT", stage.where, "BOTTOMLEFT", 0, -4)
+	places:SetWidth(PANEL_W)
+	places.width, places.top, places.rows = PANEL_W - EDGE * 2, {}, {}
+	places.title = UI.FontString(places, "GameFontNormal", "accent")
+	places.title:SetPoint("TOPLEFT", EDGE, -EDGE)
+	places.title:SetWidth(places.width)
+	places.title:SetJustifyH("LEFT")
+	if places.title.SetWordWrap then places.title:SetWordWrap(false) end
+	for index = 1, 3 do places.top[index] = buildPlace(places, places.width) end
+	places.search = searchBox(places, 28, "Find a zone")
+	places.search:SetWidth(places.width)
+	for script, run in pairs({ OnTextChanged = listPlaces, OnEditFocusGained = function(self) self.prompt:Hide() end,
+		OnEditFocusLost = function(self) self.prompt:SetShown((self:GetText() or "") == "") end }) do
+		places.search:SetScript(script, function(self) if places:IsShown() then run(self) end end)
+	end
+	places.scroll = CreateFrame("ScrollFrame", nil, places, "UIPanelScrollFrameTemplate")
+	places.scroll:SetPoint("TOPLEFT", places.search, "BOTTOMLEFT", 0, -8)
+	places.scroll:SetSize(places.width - 24, LIST_ROWS * ROW_H)
+	places.content = CreateFrame("Frame", nil, places.scroll)
+	places.content:SetSize(places.width - 24, 1)
+	places.scroll:SetScrollChild(places.content)
+	places.nothing = UI.FontString(places, "GameFontHighlightSmall", "muted")
+	places.nothing:SetPoint("TOPLEFT", places.scroll, "TOPLEFT", 4, -6)
+	places.nothing:SetText("No zone by that name.")
 end
 
 -- Sort and lay the cards out again.
@@ -390,12 +619,14 @@ local function arrange()
 		if chosen and mount.id == chosen.id then still = mount end
 	end
 	for index = #shown + 1, #cards do cards[index]:Hide() end
-	-- Keep the mount on the stage while it's in the list.
-	chosen = still or shown[1] or chosen and M.Find(chosen.id) or nil
-	empty:SetShown(#shown == 0 and #M.Collected() > 0)
+	-- Keep the mount on the stage while it's in the list, or while you're
+	-- choosing where to ride it.
+	chosen = still or places:IsShown() and chosen or shown[1] or chosen and M.Find(chosen.id) or M.Everyone()[1]
+	empty:SetShown(#shown == 0 and #M.Everyone() > 0)
 	paintBar()
 	Stable.PaintPanel()
 	paint()
+	paintPlaces()
 	local bottom = -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CARD_H + GAP)
 	if body.hcSetBottom then body.hcSetBottom(bottom) end
 	return bottom
@@ -423,7 +654,7 @@ end
 
 local function stageButton(parent, x, width, press)
 	local button = UI.Button(parent, width, 28)
-	button:SetPoint("BOTTOMLEFT", x, 18)
+	button:SetPoint("BOTTOMLEFT", x, 14)
 	button.art = button:CreateTexture(nil, "ARTWORK")
 	button.art:SetSize(20, 20)
 	button.art:SetPoint("LEFT", 8, 0)
@@ -433,6 +664,7 @@ local function stageButton(parent, x, width, press)
 	return button
 end
 
+local INFO_X = 322
 local function buildStage()
 	stage = CreateFrame("Frame", "SpeedsterMountStage", pinned)
 	stage:SetPoint("TOPLEFT", UI.PAD, 0)
@@ -443,10 +675,10 @@ local function buildStage()
 	stage.shadow = stage:CreateTexture(nil, "BORDER")
 	stage.shadow:SetTexture(Art.PATH .. "MountGlow")
 	stage.shadow:SetVertexColor(0, 0, 0, 0.8)
-	stage.shadow:SetSize(210, 40)
-	stage.shadow:SetPoint("CENTER", stage, "TOPLEFT", 172, -190)
-	stage.model = Art.Model(stage, 200, true)
-	stage.model:SetPoint("TOPLEFT", 72, -2)
+	stage.shadow:SetSize(262, 50)
+	stage.shadow:SetPoint("CENTER", stage, "TOPLEFT", 166, -247)
+	stage.model = Art.Model(stage, 250, true)
+	stage.model:SetPoint("TOPLEFT", 41, -12)
 	stage.model:SetFrameLevel(stage:GetFrameLevel() + 1)
 
 	-- It turns by itself unless paused, or with the mouse while you drag it.
@@ -469,50 +701,85 @@ local function buildStage()
 	stage.turner = turner
 
 	local info = CreateFrame("Frame", nil, stage)
-	info:SetPoint("TOPLEFT", 334, 0)
+	info:SetPoint("TOPLEFT", INFO_X, 0)
 	info:SetPoint("BOTTOMRIGHT", -14, 0)
 	info:SetFrameLevel(stage:GetFrameLevel() + 2)
 	stage.info = info
-	local wide = UI.CONTENT_WIDTH - 334 - 24
+	local wide = UI.CONTENT_WIDTH - INFO_X - 24
 	stage.name = UI.FontString(info, "GameFontNormalLarge", "accent")
-	stage.name:SetPoint("TOPLEFT", 0, -26)
-	stage.name:SetWidth(wide)
+	stage.name:SetPoint("TOPLEFT", 0, -16)
+	stage.name:SetWidth(wide - 24) -- clear of the pause button
 	stage.name:SetJustifyH("LEFT")
 	if stage.name.SetWordWrap then stage.name:SetWordWrap(false) end
 	stage.emblem = info:CreateTexture(nil, "ARTWORK")
 	stage.emblem:SetSize(32, 32)
-	stage.emblem:SetPoint("TOPLEFT", -3, -48)
+	stage.emblem:SetPoint("TOPLEFT", -3, -34)
 	stage.kind = UI.FontString(info, "GameFontHighlight")
 	stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 	local rule = info:CreateTexture(nil, "ARTWORK")
 	rule:SetTexture(Art.PATH .. "MountDivider")
 	rule:SetSize(wide, 14)
-	rule:SetPoint("TOPLEFT", 0, -84)
-	stage.lines = UI.FontString(info, "GameFontHighlightSmall")
-	stage.lines:SetPoint("TOPLEFT", 0, -106)
-	stage.lines:SetWidth(wide)
-	stage.lines:SetJustifyH("LEFT")
-	if stage.lines.SetSpacing then stage.lines:SetSpacing(4) end
-	stage.turn = stageButton(info, -36, 28, function()
+	rule:SetPoint("TOPLEFT", 0, -66)
+	stage.notes = {}
+	for index, spec in ipairs({ { "cost", "Cost" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Yours" }, { "flavour" } }) do
+		local note = CreateFrame("Button", nil, info)
+		note.id = spec[1]
+		note:SetSize(wide, 12)
+		note:EnableMouse(spec[1] == "from")
+		if spec[2] then
+			note.title = UI.FontString(note, "GameFontNormalSmall", "accent")
+			note.title:SetPoint("TOPLEFT")
+			note.title:SetText(spec[2])
+		end
+		local inset = spec[2] and 46 or 0
+		note.text = UI.FontString(note, "GameFontHighlightSmall", not spec[2] and "muted" or nil)
+		note.text:SetPoint("TOPLEFT", inset, 0)
+		note.text:SetWidth(wide - inset)
+		note.text:SetJustifyH("LEFT")
+		if note.text.SetSpacing then note.text:SetSpacing(2) end
+		stage.notes[index], stage.notes[spec[1]] = note, note
+	end
+	stage.notes.from:SetScript("OnClick", showOnMap)
+	UI.AttachHint(stage.notes.from, "Where to get it", function()
+		return stage.at and "Click for a pin on your map." or "No exact spot for this one."
+	end)
+	-- Out of the way in the corner until you point at it.
+	stage.turn = CreateFrame("Button", nil, info)
+	stage.turn:SetSize(24, 24)
+	stage.turn:SetPoint("TOPRIGHT", 2, -10)
+	stage.turn.art = stage.turn:CreateTexture(nil, "ARTWORK")
+	stage.turn.art:SetPoint("CENTER")
+	stage.turn.art:SetSize(16, 16)
+	stage.turn:SetAlpha(0.4)
+	stage.turn:SetScript("OnEnter", function(self) self:SetAlpha(1) end)
+	stage.turn:SetScript("OnLeave", function(self) self:SetAlpha(0.4) end)
+	stage.turn:SetScript("OnClick", function()
 		M.cfg().stable_turn = not M.cfg().stable_turn
 		paintTurn()
 	end)
-	stage.turn.art:ClearAllPoints()
-	stage.turn.art:SetPoint("CENTER")
 	UI.AttachHint(stage.turn, function() return M.cfg().stable_turn and "Pause" or "Turn around" end,
 		"Turn slowly, or stand in one spot. Drag a mount to turn it yourself.")
 	UI.RegisterRow(info, stage.turn, "Turn the mount")
 	paintTurn()
-	stage.favourite = stageButton(info, 0, 142, toggleFavourite)
+	stage.favourite = stageButton(info, 0, 128, toggleFavourite)
 	UI.AttachHint(stage.favourite, "Favourite", function() return favouriteHint(chosen) end)
-	stage.hide = stageButton(info, 150, 142, function(mount)
+	stage.hide = stageButton(info, 246, 124, function(mount)
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
 	UI.AttachHint(stage.hide, "Can be picked", "Click to keep a mount off the wheel and out of every pick, or to let it back in.")
+	stage.where = stageButton(info, 134, 106, openPlaces)
+	stage.where.text:SetPoint("LEFT", 12, 0)
+	stage.where.text:SetText("Where to ride")
+	UI.AttachHint(stage.where, "Where to ride", "Make this your mount for a zone, a group or everywhere. Any zone, even one you haven't been to.")
+	UI.RegisterRow(info, stage.where, "Where to ride")
+	stage.map = stageButton(info, 0, 128, showOnMap)
+	stage.map.text:SetPoint("LEFT", 14, 0)
+	stage.map.text:SetText("Show on map")
+	UI.AttachHint(stage.map, "Show on map", "Put a pin on the seller and open the map.")
 
 	stage.none = UI.FontString(stage, "GameFontNormalLarge", "accent")
-	stage.none:SetPoint("LEFT", 334, 0)
+	stage.none:SetPoint("LEFT", INFO_X, 0)
 	stage.none:SetWidth(wide)
 	stage.none:SetJustifyH("LEFT")
 	stage.none:SetText("Your mounts will appear here once you have one.")
@@ -539,7 +806,7 @@ local function buildBar()
 	bar.all:SetText("All")
 	bar.all:SetScript("OnClick", Stable.ClearFilters)
 	bar.all:HookScript("OnLeave", paintBar)
-	UI.AttachHint(bar.all, "All", "Clear the filters and show every mount.")
+	UI.AttachHint(bar.all, "All", "Clear every filter.")
 	bar.families = {}
 	for index, entry in ipairs(M.families) do
 		local button = iconButton(29, function(self)
@@ -572,34 +839,23 @@ local function buildBar()
 	filters:SetPoint("RIGHT", sort, "LEFT", -6, 0)
 	filters:SetScript("OnClick", function()
 		panel:Show()
-		panel.dismiss:Show()
 		paintBar()
 		Stable.PaintPanel()
 	end)
 	filters:HookScript("OnLeave", paintBar)
-	UI.AttachHint(filters, "Filters", "Narrow your mounts by speed, zone and more.")
+	UI.AttachHint(filters, "Filters", "See mounts you don't own yet, or narrow the list by speed, zone and more.")
 	UI.RegisterRow(bar, filters, "Filter mounts")
 	bar.filters = filters
 	_G.SpeedsterMountFilterButton = filters
 
-	local search = CreateFrame("EditBox", nil, bar, "BackdropTemplate")
-	search:SetSize(130, BAR_H)
+	local search = searchBox(bar, BAR_H, "Search")
 	search:SetPoint("RIGHT", filters, "LEFT", -6, 0)
-	search:SetAutoFocus(false)
-	search:SetFontObject(ChatFontNormal)
-	search:SetTextInsets(10, 8, 0, 0)
-	T.Surface(search, "field", "edge")
-	search.prompt = UI.FontString(search, "GameFontHighlightSmall", "muted")
-	search.prompt:SetPoint("LEFT", 10, 0)
-	search.prompt:SetText("Search")
 	search:SetScript("OnTextChanged", function(self)
 		local text = strtrim(self:GetText() or "")
 		if text ~= filter.text then Stable.SetFilter("text", text) end
 	end)
 	search:SetScript("OnEditFocusGained", paintBar)
 	search:SetScript("OnEditFocusLost", paintBar)
-	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
 	UI.AttachHint(search, "Search", "A mount's name or its family.")
 	bar.search = search
 end
@@ -612,12 +868,13 @@ function Stable.Build(content)
 	buildStage()
 	buildBar()
 	buildPanel()
+	buildPlaces()
 	empty = UI.FontString(body, "GameFontHighlight", "muted")
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
-	empty:SetText("Nothing matches. All brings every mount back.")
+	empty:SetText("Nothing matches. All clears the filters.")
 	UI.OnRefresh(content, arrange)
 	return arrange()
 end
 
 -- For the tests.
-function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel end
+function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel, places end

@@ -13,6 +13,7 @@ local function client()
         [20] = { "Black Ram", 459, true, true }, [21] = { "White Ram", 459, true },
         [30] = { "Palomino", 470, false }, [40] = { "Black Wolf", 455, false, false, 0 },
         [50] = { "Test [PH]", 469, true },
+        [81] = { "Black War Tiger", 458, false, false, 1 },
     }
 end
 
@@ -45,6 +46,9 @@ local function load(class, saved)
         end,
     }
     UnitFactionGroup = function() return "Alliance" end
+    UnitRace = function() return state.race or "Dwarf", state.race or "Dwarf", 3 end
+    UnitLevel = function() return state.level or 40 end
+    strtrim = function(text) return (text:gsub("^%s+", ""):gsub("%s+$", "")) end
     IsPlayerMoving = function() return state.moving end
     IsSwimming = function() return state.swimming end
     IsInGroup = function() return state.group end
@@ -367,7 +371,7 @@ M.SetPractice(false)
 -- In a dev build it works on a flight, on the move and in a form, and touches
 -- none of them. A release leaves the key alone there.
 local release = HC.VERSION_TEXT
-HC.VERSION_TEXT = "1.8.0-dev1"
+HC.VERSION_TEXT = "2.0.0-dev1"
 M.SetPractice(true)
 local taxi = UnitOnTaxi
 UnitOnTaxi = function() return true end
@@ -377,7 +381,7 @@ eq(tap(), "", "practice leaves flight and form alone")
 contains(S.printedSince(from), "practice: you'd ride", "and works in the air")
 eq(#summoned, before, "still riding nothing"); eq(state.dismissed, nil, "or getting you off")
 W.Open(false); eq(W.IsOpen(), true, "the wheel opens there too"); W.Close()
-HC.VERSION_TEXT = "1.8.0"
+HC.VERSION_TEXT = "2.0.0"
 eq(M.Plan(false, "LeftButton"), nil, "a release's practice waits until you land")
 UnitOnTaxi = function() return false end
 eq(M.Plan(false, "LeftButton"), nil, "and leaves class movement alone on the move")
@@ -392,10 +396,10 @@ state.moving, state.mounted = false, false
 ns.db.mounts.practice_mounts = "OWN"
 MOUNTS[32] = { "Grey Palomino", 470, false }
 local version = HC.VERSION_TEXT
-HC.VERSION_TEXT = "1.8.0"
+HC.VERSION_TEXT = "2.0.0"
 M.SetPractice(true)
 eq(M.Find(32) ~= nil, true, "a release practises with every mount")
-HC.VERSION_TEXT = "1.8.0-dev1"
+HC.VERSION_TEXT = "2.0.0-dev1"
 M.SetPractice(true)
 eq(M.Find(32), nil, "a dev build can leave out mounts you don't own")
 eq(M.Find(20) ~= nil, true, "and keeps the ones you do")
@@ -636,7 +640,7 @@ do
     M.data().counts["zone:1427"] = { [10] = 2 }; M.data().rules["zone:1427"] = 21
     M.data().counts["zone:1426"] = { [20] = 1 }
     click(part("bar").all)
-    eq(part("panel").chips[3].name, "Dun Morogh (here)", "the zone you're in comes first")
+    eq(part("panel").chips[6].name, "Dun Morogh (here)", "the zone you're in comes first")
     click(chip("Searing Gorge")); eq(names(), "10 21", "a zone shows mounts ridden or set there")
     eq(chip("100%").count, 0, "counts allow for the other filters")
     click(part("bar").families[1]); eq(names(), "10", "a gold icon narrows it further")
@@ -682,6 +686,123 @@ do
     local lit = {}
     for _, button in ipairs(part("bar").families) do if button:IsShown() then lit[#lit + 1] = button.id end end
     eq(table.concat(lit, " "), "horse ram", "only families you own are offered")
+
+    -- Mounts you don't have yet, with what they take to get.
+    click(part("bar").filters)
+    local function lit(label) return chip(label).backdropColour[1] == (ns.HammerCore.Theme.Unpack("menuActive")) end
+    eq(lit("Owned"), true, "owned mounts are the usual view")
+    eq(part("bar").filters.text, "Filters", "which doesn't count as a filter")
+    eq(chip("Not owned yet").count, 1, "one to get: not the horse nobody sells, or the other side's wolf")
+    click(chip("Every mount")); eq(names(), "20 10 11 21 81", "every mount lists yours first")
+    eq(part("bar").filters.text, "Filters (1)", "and says so")
+    click(chip("Owned")); eq(names(), "20 10 11 21", "back to yours")
+    eq(part("bar").filters.text, "Filters", "with nothing left on")
+    click(chip("Not owned yet")); eq(names(), "81", "only the ones to get")
+    eq(M.Find(81), nil, "which never reach the wheel or a pick")
+    click(part("panel").dismiss)
+    local stage = part("stage")
+    local function note(id) return stage.notes[id]:IsShown() and stage.notes[id].text:GetText() or nil end
+    state.level = 12
+    HC.Settings:Show("Mounts", "Stable")
+    eq(stage.name:GetText(), "Black War Tiger", "on the stage")
+    contains(stage.kind:GetText(), "Alliance only", "says which side")
+    eq(note("cost"), "100 gold", "what it costs")
+    contains(note("needs"), "|cffff6b5eLevel 40|r", "the level, in red until you're there")
+    contains(note("needs"), "|cffff6b5eTiger Riding|r", "the riding skill")
+    contains(note("needs"), "Commander (PvP rank 11)", "the rank")
+    contains(note("from"), "Lieutenant Karter, Champions' Hall in Stormwind", "the seller")
+    contains(note("from"), "(74.6, 67.6)", "and where they stand")
+    contains(note("flavour"), "scratched behind the ears", "Blizzard's own words")
+    eq(note("usage"), nil, "no rides to report")
+    eq(stage.favourite:IsShown() or stage.where:IsShown() or stage.hide:IsShown(), false, "nothing to choose until you own it")
+    eq(part("cards")[1].star:IsShown(), false, "or star")
+    contains(part("cards")[1].meta:GetText(), "Not owned yet", "and its card says so")
+    local tall = stage.notes.cost.text.GetStringHeight
+    stage.notes.cost.text.GetStringHeight = function() return 110 end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(note("flavour"), nil, "the quote gives way when there's no room")
+    stage.notes.cost.text.GetStringHeight = tall
+
+    -- The seller's pin.
+    local pin, opened
+    UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map, x, y } end }
+    C_Map.CanSetUserWaypointOnMap = function() return true end
+    C_Map.SetUserWaypoint = function(point) pin = point end
+    C_Map.OpenWorldMap = function(map) opened = map end
+    world.combat = true; click(stage.map); eq(pin, nil, "no map in combat"); world.combat = false
+    eq(stage.map:IsShown(), true, "a button for the map")
+    click(stage.map)
+    eq(pin and pin[1], 1453, "the pin is in Stormwind")
+    eq(math.abs(pin[2] - 0.746) < 1e-6 and math.abs(pin[3] - 0.676) < 1e-6, true, "at the seller")
+    eq(opened, 1453, "and the map opens there")
+    eq(HC.Settings:IsShown(), false, "with settings out of its way")
+    HC.Settings:Show("Mounts", "Stable")
+
+    -- Standing and the race's free one.
+    local L = ns.MountLore
+    C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
+    contains(L.Get({ id = 11 }).cost, "20 gold and |cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
+    C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
+    eq(L.Get({ id = 11 }).cost, "20 gold and Exalted with Stormwind", "and plain once you do")
+    state.race = "Human"
+    eq(L.Get({ id = 11 }).cost, "20 gold, or free with Your First Horse", "your own race's needs no standing")
+    state.race = nil
+    contains(L.Get({ id = 9 }).from, "Wetlands", "Black Stallions are only sold in Wetlands")
+    contains(L.Get({ id = 3067 }).from, "Huey Sunnydale", "each side has its own trader")
+    eq(L.Get({ id = 30 }).from, "Not known yet", "an unknown one says so")
+    eq(L.Get({ id = 81, source = "Blizzard's words" }).from:find("Karter") ~= nil, true, "a known seller beats the journal")
+    eq(L.Obtainable(83), false, "no other class's mounts"); eq(L.Obtainable(80), false, "or side's")
+    for id, source in pairs(L.SOURCES) do
+        for _, one in ipairs(source.from and { source } or { source.Alliance, source.Horde }) do
+            local at = one.at
+            eq(at == nil or (#at == 3 and at[1] > 1400 and at[2] > 0 and at[2] < 100 and at[3] > 0 and at[3] < 100), true, "a real spot for " .. id)
+            eq((one.cost or one.gold) ~= nil, true, "a cost for " .. id)
+        end
+    end
+    -- With no mount at all, the ones to get fill the page.
+    for _, id in ipairs({ 10, 11, 20, 21 }) do MOUNTS[id][3] = false end
+    M.Forget(); St.ClearFilters(); eq(names(), "81 11 21", "no mounts yet shows what there is")
+    for _, id in ipairs({ 10, 11, 20, 21 }) do MOUNTS[id][3] = true end
+    M.Forget(); St.ClearFilters(); eq(names(), "20 10 11 21", "then yours once you have some")
+
+    -- Where to ride: here, groups, everywhere and any zone.
+    C_Map.GetMapChildrenInfo = function(map, kind, deep)
+        return map == 947 and kind == 3 and deep and { { mapID = 1427 }, { mapID = 1426 } } or nil
+    end
+    local places = select(8, St.Parts())
+    M.data().rules = { all = 11 }
+    M.SetHidden(M.Find(20), true); M.SetHidden(M.Find(20), false)
+    click(part("cards")[1]); eq(part("chosen").id, 20, "a mount to place")
+    click(stage.where)
+    eq(places:IsShown(), true, "the places open")
+    eq(places.top[1].name, "Here, in Dun Morogh", "this zone first")
+    eq(places.top[3].now:GetText(), "Pinto Horse", "each place says what it has now")
+    click(places.top[1]); eq(M.data().rules["zone:1426"], 20, "set for this zone")
+    contains(part("cards")[1].meta:GetText(), "1 place", "the card counts it")
+    click(places.top[3]); eq(M.data().rules.all, 20, "takes over everywhere else")
+    click(places.top[2]); eq(M.data().rules.group, 20, "and groups")
+    click(places.top[2]); eq(M.data().rules.group, nil, "clicking again clears it")
+    local function listed() local out = {} for _, row in ipairs(places.rows) do if row:IsShown() then out[#out + 1] = row.name end end return table.concat(out, ",") end
+    eq(listed(), "Dun Morogh,Searing Gorge", "every zone by name")
+    places.search:SetText("sear"); places.search:GetScript("OnTextChanged")(places.search)
+    eq(listed(), "Searing Gorge", "found by searching")
+    M.SetHidden(M.Find(20), true)
+    click(places.rows[1]); eq(M.data().rules["zone:1427"], 20, "a zone you aren't in")
+    eq(M.IsHidden(M.Find(20)), false, "a mount you place can be picked again")
+    places.search:SetText("zzz"); places.search:GetScript("OnTextChanged")(places.search)
+    eq(places.nothing:IsShown(), true, "no such zone says so")
+    click(places.dismiss); eq(places:IsShown(), false, "clicking elsewhere closes it")
+    M.data().rules = { ["zone:1427"] = 20 }
+    click(stage.where); eq(listed(), "Searing Gorge,Dun Morogh", "its own zones lead next time")
+    local counted = M.data().counts["zone:1427"]
+    M.data().counts["zone:1427"] = { [11] = 1 }
+    St.SetFilter("zone", 1427); click(places.rows[1])
+    eq(names(), "11", "the filter lets go of it")
+    eq(part("chosen").id, 20, "clearing a place keeps its mount on the stage")
+    click(places.dismiss)
+    M.data().counts["zone:1427"] = counted
+    M.data().rules = {}; St.ClearFilters()
+    eq(stage.favourite:GetWidth() + stage.where:GetWidth() + stage.hide:GetWidth() + 12 <= ns.HammerCore.UI.CONTENT_WIDTH - 322 - 24, true, "the buttons fit")
 
     -- Hidden mounts stay in reach, at the end.
     click(part("cards")[1]); click(part("stage").hide)
@@ -825,13 +946,13 @@ local opened
 local show = HC.Settings.Show
 HC.Settings.Show = function(_, page, tab) opened = page .. " " .. tostring(tab) end
 W.Open(false); cog.scripts.OnClick(cog)
-eq(opened, "Mounts Riding", "the cog opens the mount settings")
+eq(opened, "Mounts Stable", "the cog opens the Stable")
 eq(W.IsOpen(), false, "and closes the wheel")
 opened = nil
 W.Open(true); W.Point(0, 0); close.scripts.OnEnter(close); W.Release(true)
 eq(W.IsOpen(), false, "letting go of the key on the X closes it too")
 W.Open(true); W.Point(0, 0); cog.scripts.OnEnter(cog); W.Release(true)
-eq(opened, "Mounts Riding", "and on the cog opens settings")
+eq(opened, "Mounts Stable", "and on the cog opens settings")
 W.Open(true); W.Point(0, 0); W.Release(true)
 eq(W.IsOpen(), true, "a button left behind isn't pressed next time")
 W.Close()

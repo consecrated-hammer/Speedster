@@ -6,14 +6,15 @@ local world = client.world
 local TYPES = { 469, 459, 455, 460, 463, 470, 466, 468, 474 }
 local mounts, active, pointer = {}, nil, { 960, 540 }
 for id = 1, 24 do mounts[id] = { "Sample Mount " .. id, TYPES[id % #TYPES + 1] } end
+for _, id in ipairs({ 55, 81, 85, 107, 125 }) do mounts[id] = { "Missing Mount " .. id, 458, missing = true } end
 
 C_MountJournal.GetMountIDs = function()
     local ids = {}
-    for id in ipairs(mounts) do ids[id] = id end
+    for id in pairs(mounts) do ids[#ids + 1] = id end
     return ids
 end
 C_MountJournal.GetMountInfoByID = function(id)
-    return mounts[id][1], id, 1, active == id, true, 0, id % 7 == 0, false, nil, false, true, id, false
+    return mounts[id][1], id, 1, active == id, true, 0, id % 7 == 0, false, nil, false, not mounts[id].missing, id, false
 end
 C_MountJournal.GetMountInfoExtraByID = function(id) return 1000 + id, "", "", false, mounts[id][2], 1 end
 C_MountJournal.GetMountUsabilityByID = function() return not world.combat, nil end
@@ -135,6 +136,7 @@ client.Advance = function(...)
                 if frame.scripts[script] then client.Try(frame.scripts[script], frame, 0.05) end
             end
             if frame.scripts.OnClick then client.Try(wow.Click, frame, "LeftButton") end
+            if not wow.Visible(page) then _G.SpeedsterSettingsFrame:Show() end -- a seller's pin closes it
             if frame.scripts.OnTextChanged then
                 for _, text in ipairs({ "zzz", "sample", "" }) do
                     frame:SetText(text)
@@ -145,6 +147,34 @@ client.Advance = function(...)
             if frame.scripts.OnLeave then client.Try(frame.scripts.OnLeave, frame) end
         end
     end
+    -- Where to ride, then a mount that isn't owned.
+    client.step = "Where to ride"
+    local places = _G.SpeedsterMountPlaces
+    local function press(frame) client.Try(wow.Click, frame, "LeftButton") end
+    local function filter(value)
+        press(_G.SpeedsterMountFilterButton)
+        for _, chip in ipairs(_G.SpeedsterMountFilters.chips) do
+            if chip.value == value and chip.group and chip.group.id == "owned" then press(chip) break end
+        end
+        press(_G.SpeedsterMountFilters.dismiss)
+    end
+    filter("owned")
+    press(stage.where)
+    for _, list in ipairs({ places.top, places.rows }) do
+        for index, row in ipairs(list) do
+            if index > 12 then break end
+            if wow.Visible(row) then
+                client.Try(row.scripts.OnEnter, row)
+                press(row); press(row)
+                client.Try(row.scripts.OnLeave, row)
+            end
+        end
+    end
+    press(places.dismiss)
+    filter("missing")
+    press(stage.notes.from)
+    _G.SpeedsterSettingsFrame:Show()
+    filter("owned")
     client.step = step
     return advance(...)
 end
