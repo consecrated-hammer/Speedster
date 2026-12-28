@@ -54,9 +54,10 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
-    { version = "1.7.0", date = "2026-12-26", items = {
+    { version = "1.7.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new icon styles for the floating button and the Dash and Stopwatch reminders. Soft has rounded corners and a gentle shadow. No effect on speed, sadly.", kind = "new", page = "Visibility" },
         { title = "Meet the family", text = "Everything else from the same forge, on one page. Point at a card to flip it over, click it for the CurseForge link.", kind = "new", page = "More addons" },
+        { title = "Mind the gap", text = "Hidden Travel Form and Ghost Wolf settings no longer leave an empty hole on the Speed page.", kind = "fix", page = "Speed" },
     } },
     { version = "1.6.0", date = "2026-12-13", items = {
         { title = "Dress up the button", text = "Pick the floating button's border under Visibility > Button outline: Speedster, Blizzard-style, None, or Masque. With Masque enabled, choose Masque there and pick a skin in /msq.", kind = "new", page = "Visibility" },
