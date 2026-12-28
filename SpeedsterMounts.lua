@@ -13,7 +13,7 @@ M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
 local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
-	scope = "zone", wheel_scale = 1, wheel_at = "CURSOR",
+	scope = "zone", wheel_scale = 1, wheel_at = "CURSOR", preview = true,
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
@@ -98,13 +98,13 @@ local function readMount(id, sample)
 	if not sample and not owned then return end
 	local side = UnitFactionGroup and UnitFactionGroup("player")
 	if faction ~= nil and ((faction == 0 and side == "Alliance") or (faction == 1 and side == "Horde")) then return end
-	local display, _, _, _, typeID = C_MountJournal.GetMountInfoExtraByID(id)
+	local display, _, _, _, typeID, scene = C_MountJournal.GetMountInfoExtraByID(id)
 	if not display and C_MountJournal.GetMountAllCreatureDisplayInfoByID then
 		local all = C_MountJournal.GetMountAllCreatureDisplayInfoByID(id)
 		display = all and all[1] and all[1].creatureDisplayID
 	end
 	return { id = id, name = name, icon = icon, usable = usable, journalFavourite = favourite and true or false,
-		display = display, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
+		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
 end
 
 local function byName(a, b)
@@ -279,6 +279,33 @@ function M.Reason(mount)
 	if grouped() and counts.group and counts.group[mount.id] then return "You ride this in groups" end
 	if M.IsFavourite(mount) then return "One of your favourites" end
 	return ""
+end
+
+-- What Speedster knows about a mount, for the wheel's preview: a line under
+-- its name, then a list.
+function M.Details(mount)
+	local rules, counts, zone = data().rules, data().counts, M.Zone()
+	local sub = mount.type == MATCHES_RIDING and "Speed follows your riding skill" or ("+%d%% speed"):format(speedOf(mount))
+	local lines, places = {}, {}
+	if M.IsFavourite(mount) then lines[1] = "Favourite" end
+	for key, choice in pairs(rules) do
+		if choice == mount.id then places[#places + 1] = M.ScopeText(key) end
+	end
+	table.sort(places)
+	if #places > 3 then places = { places[1], places[2], (#places - 2) .. " more places" } end
+	if #places > 0 then lines[#lines + 1] = "Your mount " .. table.concat(places, ", ") end
+	-- Every ride counts as either in town or out of it.
+	local total = (counts.town and counts.town[mount.id] or 0) + (counts.wild and counts.wild[mount.id] or 0)
+	local key = zone and "zone:" .. zone
+	local here = key and counts[key] and counts[key][mount.id] or 0
+	if total == 0 then lines[#lines + 1] = "Not ridden yet"
+	else lines[#lines + 1] = ("Ridden %d time%s, %d here"):format(total, total == 1 and "" or "s", here) end
+	local streak, after = key and data().streaks[key], M.cfg().learn_after
+	if streak and streak.id == mount.id and not rules[key] and M.cfg().new_place == "LEARNED" and streak.n < after then
+		local left = after - streak.n
+		lines[#lines + 1] = ("%d more ride%s in a row to remember it here"):format(left, left == 1 and "" or "s")
+	end
+	return sub, lines
 end
 
 local function pickRandom(list, favourites)

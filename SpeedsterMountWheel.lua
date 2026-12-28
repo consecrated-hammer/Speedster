@@ -15,6 +15,8 @@ local RING_R, RING_OUT = 112, 150  -- families
 local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
 local FAN_STEP = math.rad(14.5)
 local FULL = math.pi * 2
+local PREVIEW_WIDTH, PREVIEW_MODEL = 220, 180
+local PREVIEW_NAMES = 6            -- a longer family ends in "and 4 more"
 local FEW = 8                      -- up to this many mounts skip the families
 local SCOPE_ORDER = { "once", "zone", "group", "all" }
 local SCOPE_NAMES = { once = "Just now", zone = "This zone", group = "In a group", all = "Everywhere" }
@@ -25,7 +27,7 @@ local SCOPE_HINTS = {
 	all = "Ride it wherever nothing else is remembered.",
 }
 
-local frame, hub, hit, nameText, reasonText, practiceText
+local frame, model, preview, hit, nameText, reasonText, practiceText
 local chips, ringNodes, fanNodes = {}, {}, {}
 local entries, openFamily, fanFrom, selected, held, openedStill, openedAt, shownModel, spin
 
@@ -34,6 +36,9 @@ local function emblem(texture, cell)
 	local column, row = (cell - 1) % 4, math.floor((cell - 1) / 4)
 	texture:SetTexCoord(column / 4, (column + 1) / 4, row / 4, (row + 1) / 4)
 end
+
+local familyEmblem = {}
+for _, family in ipairs(M.families) do familyEmblem[family.id] = family.emblem end
 
 -- Shortest signed way round from one angle to another.
 local function turn(from, to)
@@ -121,12 +126,10 @@ local function build()
 	dark:SetSize(RING_OUT * 1.86, RING_OUT * 1.86)
 	dark:SetPoint("CENTER")
 
-	-- The mount itself, drawn by the game. The ring hides the square corners.
-	hub = CreateFrame("PlayerModel", nil, frame)
-	hub:SetSize(HUB * 2, HUB * 2)
-	hub:SetPoint("CENTER")
-	hub:SetFrameLevel(base + 1)
-	hub:EnableMouse(false)
+	-- The mount itself, drawn the way Blizzard's mount journal draws it. It
+	-- turns in the middle, or in the preview when that's showing.
+	model = CreateFrame("ModelScene", nil, frame, "NonInteractableModelSceneMixinTemplate")
+	model:EnableMouse(false)
 	frame.hubEmblem = frame:CreateTexture(nil, "ARTWORK")
 	frame.hubEmblem:SetSize(110, 110)
 	frame.hubEmblem:SetPoint("CENTER")
@@ -272,22 +275,97 @@ function W.Point(distance, angle)
 	openFan(selected.kind == "family" and selected or nil)
 end
 
-local function showModel(entry)
-	local mount = entry and entry.mount or (not entry and frame.suggestion) or nil
-	local key = mount and mount.display or (entry and entry.emblem) or 0
-	if key == shownModel then return end
-	shownModel = key
-	local drawn = mount and mount.display and true or false
-	hub:SetShown(drawn)
-	frame.hubEmblem:SetShown(not drawn)
-	if drawn then
-		hub:ClearModel()
-		hub:SetDisplayInfo(mount.display)
-		hub:SetPortraitZoom(0)
-		hub:SetCamDistanceScale(1.15)
+local function seatModel(home)
+	if model.home == home then return end
+	model.home = home
+	model:ClearAllPoints()
+	if home == preview then
+		model:SetPoint("TOPLEFT", 6, -6)
+		model:SetPoint("TOPRIGHT", -6, -6)
+		model:SetHeight(PREVIEW_MODEL)
 	else
-		emblem(frame.hubEmblem, entry and entry.emblem or 11)
+		model:SetSize(HUB * 2, HUB * 2)
+		model:SetPoint("CENTER", frame)
 	end
+	model:SetFrameLevel(frame:GetFrameLevel() + (home == preview and 23 or 1))
+end
+
+local function showModel(mount)
+	mount = mount and mount.display and mount.scene and mount or nil
+	model:SetShown(mount ~= nil)
+	if mount == shownModel then return end
+	shownModel, spin = mount, 0
+	if not mount then return end
+	model:TransitionToModelSceneID(mount.scene, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true)
+	local actor = model:GetActorByTag("unwrapped")
+	model.actor, model.yaw = actor, actor and actor:GetYaw() or 0
+	if not actor then return end
+	actor:SetModelByCreatureDisplayID(mount.display, true)
+	actor:SetAnimationBlendOperation(Enum.ModelBlendOperation.None)
+	actor:SetAnimation(0)
+end
+
+local function buildPreview()
+	preview = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+	preview:SetWidth(PREVIEW_WIDTH)
+	preview:SetFrameLevel(frame:GetFrameLevel() + 22)
+	preview:SetClampedToScreen(true)
+	T.Surface(preview, "outer", "menuEdge")
+	preview.title = UI.FontString(preview, "GameFontNormal", "accent")
+	preview.sub = UI.FontString(preview, "GameFontHighlightSmall", "muted")
+	preview.body = UI.FontString(preview, "GameFontHighlightSmall")
+	for _, text in ipairs({ preview.title, preview.sub, preview.body }) do
+		text:SetWidth(PREVIEW_WIDTH - 24)
+		text:SetJustifyH("LEFT")
+	end
+	preview.sub:SetPoint("TOPLEFT", preview.title, "BOTTOMLEFT", 0, -3)
+	preview.body:SetPoint("TOPLEFT", preview.sub, "BOTTOMLEFT", 0, -7)
+	preview:Hide()
+end
+
+-- A family lists its mounts, a mount says what Speedster knows about it.
+local function fillPreview(entry)
+	if preview.entry == entry then return end
+	preview.entry = entry
+	local sub, lines = entry.reason, {}
+	if entry.kind == "mount" then sub, lines = M.Details(entry.mount)
+	elseif entry.kind == "family" then
+		sub = ("%d mounts. Let go here for %s."):format(#entry.mounts, entry.mount.name)
+		-- Tiers of one colour share a name, so list each name once.
+		local seen, names = {}, {}
+		for _, mount in ipairs(entry.mounts) do
+			if not seen[mount.name] then seen[mount.name] = true; names[#names + 1] = mount.name end
+		end
+		for index = 1, math.min(#names, #names == PREVIEW_NAMES + 1 and #names or PREVIEW_NAMES) do lines[index] = names[index] end
+		if #names > #lines then lines[#lines + 1] = ("and %d more"):format(#names - #lines) end
+	end
+	preview.title:SetText(entry.name)
+	preview.sub:SetText(sub)
+	preview.body:SetText(table.concat(lines, "\n"))
+	local top = 10 + (entry.mount and entry.mount.display and PREVIEW_MODEL or 0)
+	preview.title:ClearAllPoints()
+	preview.title:SetPoint("TOPLEFT", 12, -top)
+	local tall = top + preview.title:GetStringHeight() + 3 + preview.sub:GetStringHeight() + 12
+	if #lines > 0 then tall = tall + 7 + preview.body:GetStringHeight() end
+	preview:SetHeight(math.ceil(tall))
+end
+
+-- Beside the pointer, but outside the wheel, so it never hides a mount you
+-- might point at next. Swaps sides rather than leave the screen.
+local function placePreview(dx, dy, cx)
+	local reach = (openFamily and FAN_OUT or RING_OUT) + 8
+	local half = preview:GetHeight() / 2
+	-- No lower than the wheel, where the name plate is.
+	local y = math.max(half - FAN_OUT, dy)
+	local near = math.max(0, math.abs(y) - half)
+	local x = math.sqrt(math.max(0, reach * reach - near * near))
+	-- Straight up and down, stay on the side it's already on.
+	if math.abs(dx) > 20 or not preview.side then preview.side = dx < 0 and -1 or 1 end
+	local side, width = preview.side, UIParent:GetWidth() / frame:GetScale()
+	if side > 0 and cx + x + PREVIEW_WIDTH > width then side = -1
+	elseif side < 0 and cx - x - PREVIEW_WIDTH < 0 then side = 1 end
+	preview:ClearAllPoints()
+	preview:SetPoint(side > 0 and "LEFT" or "RIGHT", frame, "CENTER", side * x, y)
 end
 
 local function place(node, radius, grown, alpha)
@@ -314,6 +392,8 @@ function W.Update(elapsed)
 		local scale = frame:GetEffectiveScale()
 		local dx, dy = x / scale - cx, y / scale - cy
 		W.Point(math.sqrt(dx * dx + dy * dy), math.atan2(dx, dy) % FULL)
+		W.Describe()
+		if preview:IsShown() then placePreview(dx, dy, cx) end
 	end
 	local out, grown = ease(openedAt, 0.18), math.min(1, elapsed * 16)
 	for _, node in ipairs(ringNodes) do
@@ -325,13 +405,20 @@ function W.Update(elapsed)
 	end
 	frame.pointer:SetShown(selected ~= nil)
 	if selected then frame.pointer:SetRotation(-selected.angle) end
-	spin = (spin + elapsed * 0.7) % FULL
-	hub:SetRotation(spin)
-	W.Describe()
+	spin = (spin + elapsed * 0.6) % FULL
+	if shownModel and model.actor then model.actor:SetYaw(model.yaw + spin) end
 end
 
 function W.Describe()
-	showModel(selected)
+	local beside = M.cfg().preview and selected ~= nil
+	preview:SetShown(beside)
+	if beside then fillPreview(selected) end
+	seatModel(beside and preview or frame)
+	local mount = selected and selected.mount or (not selected and frame.suggestion) or nil
+	showModel(mount)
+	-- The middle shows an emblem whenever the mount isn't turning there.
+	frame.hubEmblem:SetShown(beside or not mount or not mount.display)
+	emblem(frame.hubEmblem, selected and selected.emblem or mount and familyEmblem[mount.family] or 11)
 	if selected then
 		nameText:SetText(selected.name)
 		reasonText:SetText(selected.reason or M.Reason(selected.mount))
@@ -349,10 +436,11 @@ function W.Open(fromKey)
 		HC.Print("no mount you can ride here.")
 		return false
 	end
-	if not frame then build() end
+	if not frame then build(); buildPreview() end
 	ns.MountCard.Hide()
 	entries, frame.suggestion = gather()
-	selected, shownModel, openedAt, spin = nil, nil, GetTime(), 0.6
+	selected, shownModel, openedAt, spin = nil, nil, GetTime(), 0
+	preview.entry, preview.side = nil, nil
 	held, openedStill = fromKey and true or false, not M.Moving()
 	openFamily = false
 	openFan(nil)

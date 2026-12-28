@@ -197,6 +197,33 @@ local white
 for _, entry in ipairs(W.Entries()) do if entry.name == "White Ram" then white = entry end end
 W.Point(112, white.angle)
 eq(W.Selected(), white, "pointing selects by angle")
+local function plain(text) for _, region in ipairs(wow.regions) do if region.text == text and region.parent:IsShown() then return true end end return false end
+W.Describe()
+eq(plain("+60% speed"), true, "the preview gives a mount's speed")
+ns.db.mounts.preview = false
+W.Describe()
+eq(plain("+60% speed"), false, "and can be turned off")
+ns.db.mounts.preview = true
+do
+    local mount = M.Find(21)
+    local kept = M.data().counts
+    M.data().counts = { wild = { [21] = 4 }, town = { [21] = 1 }, ["zone:1426"] = { [21] = 2 } }
+    M.data().rules.group, M.data().rules["zone:1427"] = 21, 21
+    local _, lines = M.Details(mount)
+    contains(table.concat(lines, "|"), "Your mount in Searing Gorge, in a group", "details list where it's remembered")
+    contains(table.concat(lines, "|"), "Ridden 5 times, 2 here", "and count rides")
+    M.data().counts = {}
+    M.data().rules.group, M.data().rules["zone:1427"] = nil, nil
+    _, lines = M.Details(mount)
+    eq(lines[#lines], "Not ridden yet", "a new mount says so")
+    local rule = M.data().rules["zone:1426"]
+    M.data().rules["zone:1426"] = nil
+    M.data().streaks["zone:1426"] = { id = 21, n = 1 }
+    _, lines = M.Details(mount)
+    eq(lines[#lines], "2 more rides in a row to remember it here", "and how close it is to being learned")
+    M.data().streaks["zone:1426"], M.data().counts = nil, kept
+    M.data().rules["zone:1426"] = rule
+end
 edge(S.primary(), "LeftButton", false)
 eq(summoned[#summoned], 21, "letting go rides it")
 eq(W.IsOpen(), false, "and closes the wheel")

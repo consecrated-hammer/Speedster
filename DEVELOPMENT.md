@@ -90,7 +90,7 @@ the next. Practice uses its own copy of the lists, which is never saved.
 
 `tests/client_setup.lua` gives `client_check.py` a stable of mounts and drives
 taps, holds and the wheel. It can't prove that a summon works straight after
-`/cancelform`, how models sit in the hub, or how the hold feels. Check those in
+`/cancelform`, how models sit in the preview and hub, or how the hold feels. Check those in
 game.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
