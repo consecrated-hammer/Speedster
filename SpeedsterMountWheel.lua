@@ -651,7 +651,7 @@ local function showPips()
 	local key = M.ScopeKey("zone")
 	local streak = key and M.data().streaks[key]
 	local n = streak and streak.id == card.mount.id and streak.n or 0
-	local learning = M.cfg().new_place == "LEARNED"
+	local learning = M.cfg().new_place == "LEARNED" and not card.copied
 	card.rides = n
 	card.learning:SetWidth(math.max(1, after) * 10 + 8)
 	card.learning:SetShown(learning and after > 0)
@@ -676,12 +676,13 @@ function Card.Update(self)
 	if left <= 0 then self:Hide() else self:SetAlpha(math.min(1, left / 0.4)) end
 end
 
-function Card.Show(mount)
+-- `note` replaces the zone under the name, for a mount copied from somebody.
+function Card.Show(mount, note)
 	if not card then buildCard() end
-	card.mount = mount
+	card.mount, card.copied = mount, note ~= nil
 	emblem(card.icon, familyEmblem[mount.family] or 11)
 	card.title:SetText(mount.name)
-	card.sub:SetText(M.ZoneName((M.Zone())))
+	card.sub:SetText(note or M.ZoneName((M.Zone())))
 	fitCard()
 	card.keep:Show()
 	showPips()

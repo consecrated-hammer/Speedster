@@ -58,6 +58,7 @@ local WHATS_NEW = {
         { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts" },
         { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts" },
         { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new", page = "Mounts", tab = "Remembered" },
+        { title = "I'll have what they're having", text = "Target a mounted player and tap your speed key to ride the same mount, or your closest match.", kind = "new", page = "Mounts" },
         { title = "Try before you buy", text = "No mount yet? Try the wheel shows every one your faction can own. Window shopping, with hooves.", kind = "new", page = "Mounts" },
     } },
     { version = "1.7.0", date = "2026-12-28", items = {

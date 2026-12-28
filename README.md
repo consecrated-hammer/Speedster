@@ -56,9 +56,10 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Remember it.** The same note says what letting go will remember. Scroll to switch between just this once, this zone, groups and everywhere, or click the middle of the wheel. A group's mount comes first, then the zone's, then the one for everywhere. Picking a mount while you're moving remembers it without stopping you.
 - **Learning.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Until then Speedster picks from where, when and with whom you've ridden each one. It learns from your action bars and mount journal too.
 - **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
+- **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
 
-The **Mounts** page has it all: what a tap does in a new place, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
+The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 
 ## Commands
 

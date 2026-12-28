@@ -13,7 +13,7 @@ M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
 local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
-	scope = "zone", wheel_scale = 1, wheel_at = "CURSOR", details = true,
+	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
@@ -332,6 +332,48 @@ function M.Resolve(choice, list)
 	end
 end
 
+-- The mount the targeted player is riding: its id, name, family and the
+-- player's name. Nothing when there's no such player or the client won't say.
+local function targetMount()
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex and C_MountJournal and C_MountJournal.GetMountFromSpell) then return end
+	if not ask(UnitIsPlayer, false, "target") or ask(UnitIsUnit, true, "target", "player") then return end
+	for index = 1, 60 do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "target", index, "HELPFUL")
+		if not ok or secret(aura) or not aura then return end
+		local spell = aura.spellId
+		local id = not secret(spell) and spell and C_MountJournal.GetMountFromSpell(spell)
+		if id and not secret(id) then
+			local name = C_MountJournal.GetMountInfoByID(id)
+			local _, _, _, _, typeID = C_MountJournal.GetMountInfoExtraByID(id)
+			local rider = UnitName("target")
+			if secret(name) or not name then return end
+			return id, name, MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other", not secret(rider) and rider or "your target"
+		end
+	end
+end
+
+-- Ride what the target rides: the same mount, or your likeliest from its
+-- family. Rare breeds have nothing in common, so those only match exactly.
+-- Nothing close means nil, and the tap picks as it always does.
+function M.Copy()
+	if not M.cfg().copy then return end
+	local id, name, family, rider = targetMount()
+	if not id then return end
+	local all, twin = M.Usable(true), nil
+	for _, mount in ipairs(all) do
+		if mount.id == id then return mount, "Same as " .. rider end
+		-- The slow and fast versions of one mount can share a name.
+		if mount.name == name then twin = twin or mount end
+	end
+	if twin then return twin, "Same as " .. rider end
+	if family == "other" then return end
+	for _, list in ipairs({ M.Usable(), all }) do
+		for _, mount in ipairs((M.Rank(list))) do
+			if mount.family == family then return mount, "Closest to " .. rider .. "'s mount" end
+		end
+	end
+end
+
 -- What a tap does here. Returns the mount and why: "group", "zone" or "all"
 -- (remembered), "only", "new" (picked for you) or "ask" (open the wheel).
 function M.Decide(list)
@@ -380,8 +422,10 @@ function M.SetRule(key, choice)
 end
 
 -- A mount appeared. Every ride teaches the order; the same unremembered
--- mount several rides running becomes the zone's mount, and says so.
+-- mount several rides running becomes the zone's mount, and says so. A copied
+-- mount was somebody else's taste, so it teaches nothing.
 local function learn(mount, source)
+	if source == "copy" then return end
 	local where, zone = contexts()
 	local counts = data().counts
 	for _, context in ipairs(where) do
@@ -472,6 +516,8 @@ local function plan(floating, button)
 		local list = M.Usable()
 		if #list == 0 or (moving() and button ~= "RightButton") then return end
 		if button == "RightButton" then return { action = "ask" } end
+		local copied, note = M.Copy()
+		if copied then return { action = "ride", mount = copied, why = "copy", note = note } end
 		local mount, why = M.Decide(list)
 		return { action = mount and "ride" or "ask", mount = mount, why = why }
 	end
@@ -482,8 +528,10 @@ local function plan(floating, button)
 	if #list == 0 then return end
 	-- Pressed again while the cast runs: same mount, not another roll.
 	if waiting and GetTime() - waiting.at < 4 then
-		return { action = "ride", mount = waiting.mount, why = waiting.source }
+		return { action = "ride", mount = waiting.mount, why = waiting.source, note = waiting.note }
 	end
+	local copied, note = M.Copy()
+	if copied then return { action = "ride", mount = copied, why = "copy", note = note } end
 	local mount, why, rule = M.Decide(list)
 	if rule == RANDOM or rule == FAVOURITE then why = "random" end
 	return { action = mount and "ride" or "ask", mount = mount, why = why }
@@ -524,7 +572,10 @@ function M.Finish()
 	elseif done.action == "dismount" then
 		if C_MountJournal and C_MountJournal.Dismiss then C_MountJournal.Dismiss() else Dismount() end
 	elseif practice or not moving() then
-		if done.mount and M.Summon(done.mount, done.why) and done.why == "new" and M.cfg().card then
+		if not done.mount or not M.Summon(done.mount, done.why) then return end
+		if waiting then waiting.note = done.note end
+		if done.why == "copy" and M.cfg().card then ns.MountCard.Show(done.mount, done.note)
+		elseif done.why == "new" and M.cfg().card then
 			local key = M.ScopeKey("zone")
 			-- The ride that settles the zone has said so in chat already.
 			if not (key and data().rules[key]) then ns.MountCard.Show(done.mount) end
@@ -554,6 +605,8 @@ function M.Explain()
 	if not cfg or not cfg.enabled then return "mounts on the speed key are off" end
 	local list = M.Usable()
 	if #list == 0 then return "no mount you can ride here; the speed key uses class movement" end
+	local copied, note = M.Copy()
+	if copied then return ("the speed key rides %s (%s)"):format(copied.name, note:sub(1, 1):lower() .. note:sub(2)) end
 	local mount, why, rule = M.Decide(list)
 	if why == "ask" then return "the speed key opens the mount wheel here" end
 	if rule == RANDOM or rule == FAVOURITE then return "the speed key rides a " .. describe(rule):lower() .. " here" end

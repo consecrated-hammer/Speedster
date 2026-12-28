@@ -63,6 +63,19 @@ local function ride()
         press(key, "LeftButton"); changed()
         client.Advance(5)
     end
+    client.step = "Copy a mount"
+    local isPlayer, isUnit, auras, fromSpell = UnitIsPlayer, UnitIsUnit, C_UnitAuras.GetAuraDataByIndex, C_MountJournal.GetMountFromSpell
+    UnitIsPlayer = function() return true end
+    UnitIsUnit = function() return false end
+    C_MountJournal.GetMountFromSpell = function(id) return mounts[id] and id or nil end
+    for _, spell in ipairs({ 3, 9999 }) do
+        C_UnitAuras.GetAuraDataByIndex = function(_, index) return index == 1 and { spellId = spell } or nil end
+        press(key, "LeftButton"); changed()
+        client.Advance(10)
+        press(key, "LeftButton"); changed()
+        client.Advance(5)
+    end
+    UnitIsPlayer, UnitIsUnit, C_UnitAuras.GetAuraDataByIndex, C_MountJournal.GetMountFromSpell = isPlayer, isUnit, auras, fromSpell
     client.step = "Mount wheel"
     press(floating, "RightButton")
     local wheel = _G.SpeedsterMountWheel

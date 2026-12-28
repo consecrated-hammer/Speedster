@@ -54,6 +54,7 @@ per-character saved settings, and rows dim when the first switch is off.
 | --- | --- | --- |
 | Riding | Ride mounts with the speed key | `enabled`, on |
 | Riding | In a new place | `new_place`, Learned pick |
+| Riding | Copy your target's mount | `copy`, on |
 | Riding | Press again to dismount | `dismount`, on |
 | Riding | Fastest mounts only | `fastest`, on |
 | Riding | Remember after | `learn_after`, 3 rides |

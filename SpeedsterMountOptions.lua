@@ -20,6 +20,9 @@ local function riding(panel, y)
         { "LEARNED", "FAVOURITE", "RANDOM", "WHEEL" }, { "Learned pick", "Random favourite", "Random mount", "Open the wheel" },
         function() return cfg().new_place end, function(v) cfg().new_place = v end)
     needs(row)
+    row, y = UI.Check(panel, "Copy your target's mount", "Target a mounted player and tap to ride the same mount. If you don't have it, you get one from the same family, or your usual mount.", y,
+        function() return cfg().copy end, function(v) cfg().copy = v end)
+    needs(row)
     row, y = UI.Check(panel, "Press again to dismount", "Tap the speed key while mounted to get off.", y,
         function() return cfg().dismount end, function(v) cfg().dismount = v end)
     needs(row)

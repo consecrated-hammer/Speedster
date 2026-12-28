@@ -348,6 +348,56 @@ eq(#summoned, 0, "no mounts, no summon")
 eq(ns.MountWheel.Open(false), false, "no mounts, no wheel")
 eq(M.Explain(), "no mount you can ride here; the speed key uses class movement", "and it explains why")
 
+-- A mounted player as the target: same mount, then family, then the usual one.
+ns, HC, world, M = load()
+local targetSpell, targetIsPlayer, isMe = 2100, true, false
+UnitIsPlayer = function(unit) return unit == "target" and targetIsPlayer end
+UnitIsUnit = function() return isMe end
+local unitName = UnitName
+UnitName = function(unit) if unit == "target" then return "Bianca" end return unitName(unit) end
+C_UnitAuras = C_UnitAuras or {}
+C_UnitAuras.GetAuraDataByIndex = function(unit, index)
+    if unit ~= "target" then return end
+    return ({ { spellId = 1 }, targetSpell and { spellId = targetSpell } or nil })[index]
+end
+C_MountJournal.GetMountFromSpell = function(spell) return MOUNTS[spell / 100] and spell / 100 or nil end
+M.data().rules["zone:1426"] = 10
+local function copied(spell)
+    targetSpell = spell
+    local plan = M.Plan(false, "LeftButton")
+    return plan.mount.id, plan.why, plan.note
+end
+local id, why, note = copied(2100)
+eq(id, 21, "you own the target's mount, so you ride it"); eq(why, "copy", "as a copy"); eq(note, "Same as Bianca", "and it says so")
+id, why, note = copied(3000)
+eq(id == 10 or id == 11, true, "without it, one from the same family"); eq(note, "Closest to Bianca's mount", "and it says so")
+eq(select(2, copied(4000)), "zone", "nothing in that family, your usual mount")
+eq(select(2, copied(nil)), "zone", "a target on foot changes nothing")
+MOUNTS[60] = { "Odd Beast", 9999, false }; MOUNTS[61] = { "Other Beast", 9999, true }; M.Forget()
+eq(select(2, copied(6000)), "zone", "rare breeds aren't a family")
+MOUNTS[31] = { "White Ram", 460, false }; M.Forget()
+eq(copied(3100), 21, "the other speed of the same mount still matches")
+M.SetHidden(M.Find(21), true)
+eq(copied(2100), 20, "a hidden mount stays hidden, so its family is next")
+M.SetHidden(M.Find(21), false)
+targetIsPlayer = false; eq(select(2, copied(2100)), "zone", "creatures aren't copied"); targetIsPlayer = true
+isMe = true; eq(select(2, copied(2100)), "zone", "nor are you"); isMe = false
+local readable = C_UnitAuras.GetAuraDataByIndex
+C_UnitAuras.GetAuraDataByIndex = function() error("restricted") end
+eq(select(2, copied(2100)), "zone", "buffs the client won't show are left alone")
+C_UnitAuras.GetAuraDataByIndex = readable
+ns.db.mounts.copy = false; eq(select(2, copied(2100)), "zone", "and it can be turned off"); ns.db.mounts.copy = true
+targetSpell = 2100
+contains(M.Explain(), "White Ram (same as Bianca)", "it explains itself")
+tap()
+eq(summoned[#summoned], 21, "a tap rides the copy")
+eq(ns.MountCard.IsShown(), true, "the card says whose it is")
+mountUp(ns, 21)
+eq(next(M.data().counts), nil, "copies teach nothing")
+getOff(ns)
+targetSpell = nil
+UnitName = unitName
+
 -- Ask mode opens the wheel from a tap.
 ns, HC, world, M = load(nil, { enabled = true, mounts = { new_place = "WHEEL", hold = 9, scope = "nonsense" } })
 eq(ns.db.mounts.hold, 0.6, "saved numbers are kept in range")

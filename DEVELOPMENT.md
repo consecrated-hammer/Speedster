@@ -86,7 +86,8 @@ One press of the speed key runs like this:
 `PLAYER_REGEN_DISABLED` drops any press, closes the wheel and card, and
 restores the class macro before lockdown. Remembered mounts are checked group
 first, then zone, then everywhere; one that can't be ridden here gives way to
-the next. Practice uses its own copy of the lists, which is never saved.
+the next. A mounted player as your target comes before all of that: `M.Copy` reads
+their mount from its buff, and a copied ride isn't learned from. Practice uses its own copy of the lists, which is never saved.
 
 `tests/client_setup.lua` gives `client_check.py` a stable of mounts and drives
 taps, holds and the wheel. It can't prove that a summon works straight after
