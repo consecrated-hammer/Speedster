@@ -192,7 +192,7 @@ eq(#timers, 1, "a press starts the hold timer")
 eq(timers[1].seconds, 0.25, "at the chosen hold time")
 timers[1].fn()
 eq(W.IsOpen(), true, "holding opens the wheel")
-eq(#W.Entries(), 6, "few mounts sit on the ring with both random picks")
+eq(#W.Entries(), 5, "few mounts sit on the ring with one random pick")
 local white
 for _, entry in ipairs(W.Entries()) do if entry.name == "White Ram" then white = entry end end
 W.Point(112, white.angle)
@@ -466,7 +466,10 @@ local actor = setmetatable({
     SetModelByCreatureDisplayID = function(self) self.loaded(self) end,
     IsLoaded = function() return true end,
 }, quiet)
+local dip, tilt = true, true -- the journal scene moves its aim as it zooms
 local camera = setmetatable({
+    SetTargetSpline = function(_, value) dip = value end,
+    SetOrientationSpline = function(_, value) tilt = value end,
     SetTarget = function(_, x, y, z) aim = { x, y, z } end,
     SetZoomDistance = function(_, value) far = value end,
 }, quiet)
@@ -494,8 +497,32 @@ for _ = 1, 4 do
 end
 eq(centred, false, "nothing else moves it as well")
 eq(aim[1] == 0 and aim[2] == 0 and aim[3] == 0, true, "the camera looks at the middle")
+eq(dip, nil, "and stays on it when zoomed in"); eq(tilt, nil, "without turning")
 eq(far > 3, true, "from far enough back to see all of it")
 CreateFrame = create
+
+-- Random opens like a family: any mount, or favourites only.
+local function lucky(choice)
+    local W = ns.MountWheel
+    W.Open(false)
+    local luck = W.Entries()[1]
+    eq(luck.choice, "random", "random leads the ring")
+    W.Point(112, luck.angle)
+    for _, pick in ipairs(luck.picks) do if pick.choice == choice then W.Point(192, pick.angle); eq(W.Selected(), pick, "its picks fan out") end end
+    W.Describe(); W.Release(false)
+end
+ns, HC, world, M = load()
+for _, mount in ipairs(M.Usable()) do M.SetFavourite(mount, false) end
+ns.db.mounts.scope = "once"
+local rode, said = #summoned, #wow.printed
+lucky("favourite")
+eq(#summoned, rode, "with no favourites it doesn't ride something else")
+contains(S.printedSince(said), "no favourites yet", "and says why")
+lucky("random")
+eq(#summoned, rode + 1, "any mount still works")
+M.SetFavourite(M.Find(20), true)
+lucky("favourite")
+eq(summoned[#summoned], 20, "favourites only rides a favourite")
 
 -- The only mount of its family wears the family's emblem among other emblems.
 -- With just a few mounts they all keep their own icons.

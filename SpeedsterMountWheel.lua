@@ -9,7 +9,7 @@ local W, Card = {}, {}
 ns.MountWheel, ns.MountCard = W, Card
 
 local ART = "Interface\\AddOns\\Speedster\\textures\\"
-local STAR, DICE = 12, 13          -- cells in the emblem sheet, 4 x 4
+local STAR, DICE, LUCK = 12, 13, 14 -- cells in the emblem sheet, 4 x 4
 local HUB = 70                     -- inside this the pointer picks nothing
 local RING_R, RING_OUT = 112, 150  -- families
 local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
@@ -147,6 +147,10 @@ end
 local function commit()
 	local entry = selected
 	W.Close()
+	if entry and entry.none then
+		HC.Print("no favourites yet. Set some on the Mounts page, or in your mount journal.")
+		return
+	end
 	if entry then M.Choose(entry.choice, M.cfg().scope) end
 end
 
@@ -245,9 +249,10 @@ local function build()
 	UISpecialFrames[#UISpecialFrames + 1] = "SpeedsterMountWheel"
 end
 
--- Inner ring: random favourite, then families in a fixed order so each keeps
--- its place, then random. A few mounts sit on the ring themselves. So does the
--- only one of its family, wearing the family's emblem to match its neighbours.
+-- Inner ring: random at the top, then families in a fixed order so each keeps
+-- its place. Random opens like a family, into any mount or favourites only.
+-- A few mounts sit on the ring themselves. So does the only one of its family,
+-- wearing the family's emblem to match its neighbours.
 local function gather()
 	local list = M.Usable()
 	local ranked = M.Rank(list)
@@ -256,9 +261,13 @@ local function gather()
 		groups[mount.family] = groups[mount.family] or {}
 		table.insert(groups[mount.family], mount)
 	end
-	if M.HasFavourites(list) then
-		out[1] = { kind = "random", choice = M.FAVOURITE, emblem = STAR, name = "Random favourite", reason = "Any of your favourites" }
-	end
+	local starred = 0
+	for _, mount in ipairs(list) do if M.IsFavourite(mount) then starred = starred + 1 end end
+	out[1] = { kind = "random", choice = M.RANDOM, emblem = LUCK, name = "Random", reason = "Any mount you can ride", picks = {
+		{ kind = "random", choice = M.RANDOM, emblem = DICE, name = "Random", reason = "Any mount you can ride" },
+		{ kind = "random", choice = M.FAVOURITE, emblem = STAR, name = "Favourites only", none = starred == 0,
+			reason = starred == 0 and "No favourites yet" or starred == 1 and "Your one favourite" or ("Any of your %d favourites"):format(starred) },
+	} }
 	for _, family in ipairs(M.families) do
 		local mounts = groups[family.id]
 		if mounts and (#list <= FEW or #mounts == 1) then
@@ -275,7 +284,6 @@ local function gather()
 				emblem = family.emblem, name = family.name, reason = best.name }
 		end
 	end
-	out[#out + 1] = { kind = "random", choice = M.RANDOM, emblem = DICE, name = "Random", reason = "Any mount you can ride" }
 	for index, entry in ipairs(out) do entry.angle = (index - 1) * FULL / #out end
 	return out
 end
@@ -283,12 +291,14 @@ end
 local function openFan(entry)
 	if openFamily == entry then return end
 	openFamily, fanFrom = entry, GetTime()
-	local mounts = entry and entry.mounts or {}
+	local picks = entry and entry.picks
+	local mounts = picks or entry and entry.mounts or {}
 	local step = math.min(FAN_STEP, FULL / math.max(1, #mounts))
 	for index, mount in ipairs(mounts) do
 		if not fanNodes[index] then fanNodes[index] = createNode(frame, 42, frame:GetFrameLevel() + 6) end
-		setNode(fanNodes[index], { kind = "mount", mount = mount, choice = mount.id, name = mount.name,
-			angle = entry.angle + (index - (#mounts + 1) / 2) * step, reach = step * 0.6 })
+		local item = picks and mount or { kind = "mount", mount = mount, choice = mount.id, name = mount.name }
+		item.angle, item.reach = entry.angle + (index - (#mounts + 1) / 2) * step, step * 0.6
+		setNode(fanNodes[index], item)
 	end
 	for index = #mounts + 1, #fanNodes do fanNodes[index]:Hide(); fanNodes[index].entry = nil end
 end
@@ -315,7 +325,7 @@ function W.Point(distance, angle)
 		if best then selected = best; return end
 	end
 	selected = ringEntryAt(angle)
-	openFan(selected.kind == "family" and selected or nil)
+	openFan((selected.picks or selected.kind == "family") and selected or nil)
 end
 
 -- Turn the mount about its middle. Models stand on their origin, so without
@@ -341,6 +351,10 @@ local function frameModel(actor)
 	local side = math.max(long, high) * 1.08
 	local distance = side / (math.sqrt(2) * math.tan(model:GetCameraFieldOfView() / 2)) + long * 0.25
 	camera:SetTarget(0, 0, 0)
+	-- The journal's camera also dips and turns as it zooms in, which would
+	-- leave every mount too high in the hub.
+	camera:SetTargetSpline(nil)
+	camera:SetOrientationSpline(nil)
 	camera:SetMinZoomDistance(distance)
 	camera:SetMaxZoomDistance(distance)
 	camera:SetZoomDistance(distance)
@@ -416,6 +430,10 @@ local function fillTip(entry)
 	local mount, sub, lines = entry.kind == "mount" and entry.mount, entry.reason, {}
 	if mount then
 		sub, lines = M.Details(mount)
+	elseif entry.none then
+		lines = { "Set some on the Mounts page" }
+	elseif entry.picks then
+		lines = { "Move out for favourites only" }
 	elseif entry.kind == "family" then
 		sub, lines = #entry.mounts .. " mounts", { "Let go here for " .. entry.mount.name }
 	end

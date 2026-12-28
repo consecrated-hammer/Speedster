@@ -321,11 +321,6 @@ local function pickRandom(list, favourites)
 	return mount
 end
 
-function M.HasFavourites(list)
-	for _, mount in ipairs(list) do if M.IsFavourite(mount) then return true end end
-	return false
-end
-
 -- A rule or wheel choice turned into a mount: an ID, "random" or "favourite".
 -- A remembered mount outside the list (unusable, hidden, or slower once
 -- there's a faster one) gives way to the next rule.

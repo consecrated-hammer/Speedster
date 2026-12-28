@@ -6,7 +6,7 @@
 - **Wheel of steeds.** Hold the speed key, or right-click the floating button, to open the mount wheel. Point at a family and its mounts fan out, with the one you're pointing at turning in the middle and its details beside it. Let go to ride.
 - **It learns.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Or pick one yourself for a zone, for groups or for everywhere. A small card with Keep and Change shows up in new places, then leaves you alone.
 - **I'll have what they're having.** Target a mounted player and tap your speed key to ride the same mount. If it isn't in your stable, you get its closest cousin, or your usual ride.
-- **Your stable, your rules.** Set favourites, hide the ones you'd rather not be seen on, or go random. It's all on the new **Mounts** page.
+- **Your stable, your rules.** Set favourites, hide the ones you'd rather not be seen on, or go random, from the lot or just your favourites. It's all on the new **Mounts** page.
 - **Try before you buy.** No mount yet? **Try the wheel** shows every one your faction can own. Window shopping, with hooves.
 
 ## [1.7.0] - 2026-12-28
