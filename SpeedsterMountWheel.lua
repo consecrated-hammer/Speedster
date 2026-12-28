@@ -451,6 +451,17 @@ local function buildCard()
 	card.change = UI.Button(card, 60, 24)
 	card.change:SetPoint("RIGHT", -8, 0)
 	card.change:SetText("Change")
+	-- The dots are tiny, so the hover area is a little bigger than they are.
+	card.learning = CreateFrame("Frame", nil, card)
+	card.learning:SetPoint("BOTTOMLEFT", 52, 0)
+	card.learning:SetHeight(15)
+	card.learning:EnableMouse(true)
+	UI.AttachHint(card.learning, "Learning", function()
+		local n, after = card.rides or 0, M.cfg().learn_after
+		local place, left = M.ZoneName((M.Zone())), math.max(1, after - n)
+		return ("%d of %d rides in a row. Ride %s %s in %s and Speedster remembers it there."):format(
+			n, after, card.mount.name, left == 1 and "once more" or left .. " more times", place)
+	end)
 	UI.AttachHint(card.keep, "Keep", function() return "Always ride this in " .. M.ZoneName((M.Zone())) .. "." end)
 	UI.AttachHint(card.change, "Change", "Open the mount wheel. Holding the speed key does the same.")
 	card.keep:SetScript("OnClick", function()
@@ -458,12 +469,28 @@ local function buildCard()
 		if key then M.SetRule(key, card.mount.id) end
 		card.sub:SetText("Remembered")
 		for _, pip in ipairs(pips) do pip:Hide() end
+		card.learning:Hide()
 		card.keep:Hide()
 		hideAt = GetTime() + 1.5
 	end)
 	card.change:SetScript("OnClick", function() W.Open(false) end)
 	card:SetScript("OnUpdate", function(self, elapsed) Card.Update(self, elapsed) end)
 	placeCard()
+end
+
+-- Names vary a lot in length, so the card widens to fit rather than cutting
+-- them off beside the buttons.
+local function fitCard()
+	local wide = 134
+	for _, text in ipairs({ card.title, card.sub }) do
+		text:SetWidth(0)
+		wide = math.max(wide, math.ceil(text:GetStringWidth() or 0) + 2)
+	end
+	wide = math.min(wide, 340)
+	card.title:SetWidth(wide)
+	card.sub:SetWidth(wide)
+	-- 58 for the icon, 144 for the buttons and the gap before them.
+	card:SetWidth(58 + wide + 144)
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.
@@ -473,6 +500,9 @@ local function showPips()
 	local streak = key and M.data().streaks[key]
 	local n = streak and streak.id == card.mount.id and streak.n or 0
 	local learning = M.cfg().new_place == "LEARNED"
+	card.rides = n
+	card.learning:SetWidth(math.max(1, after) * 10 + 8)
+	card.learning:SetShown(learning and after > 0)
 	for index = 1, math.max(#pips, after) do
 		if not pips[index] then
 			pips[index] = card:CreateTexture(nil, "OVERLAY")
@@ -500,6 +530,7 @@ function Card.Show(mount)
 	card.icon:SetTexture(mount.icon)
 	card.title:SetText(mount.name)
 	card.sub:SetText(M.ZoneName((M.Zone())))
+	fitCard()
 	card.keep:Show()
 	showPips()
 	-- Up through the cast, then for the full time once mounted.

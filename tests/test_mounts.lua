@@ -99,6 +99,19 @@ tap()
 eq(summoned[1], 20, "with nothing learned, a favourite leads")
 eq(ns.MountCard.IsShown(), true, "a new place shows the card")
 eq(SpeedsterMountCard.title:GetText(), "Black Ram", "the card names the mount")
+local title, measure = SpeedsterMountCard.title, SpeedsterMountCard.title.GetStringWidth
+title.GetStringWidth = function() return 220 end
+ns.MountCard.Show(M.Find(20))
+eq(title:GetWidth() >= 220, true, "a long name gets the room it needs")
+eq(SpeedsterMountCard:GetWidth() - 58 - title:GetWidth() >= 140, true, "and stops short of the buttons")
+title.GetStringWidth = measure
+local hinted
+local add = GameTooltip.AddLine
+GameTooltip.AddLine = function(self, text, ...) hinted = (hinted or "") .. tostring(text); return add(self, text, ...) end
+SpeedsterMountCard.learning.scripts.OnEnter(SpeedsterMountCard.learning)
+GameTooltip.AddLine = add
+contains(hinted or "", "0 of 3 rides in a row. Ride Black Ram 3 more times in Dun Morogh", "the dots explain themselves")
+ns.MountCard.Show(M.Find(20))
 tap()
 eq(summoned[2], 20, "pressing again mid-cast keeps the same mount")
 mountUp(ns, 20)
