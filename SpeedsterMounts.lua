@@ -13,7 +13,7 @@ M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
 local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
-	scope = "zone", wheel_scale = 1, wheel_at = "CURSOR", preview = true,
+	scope = "zone", wheel_scale = 1, wheel_at = "CURSOR", details = true,
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
@@ -267,21 +267,7 @@ function M.Rank(list)
 	return ranked, scores
 end
 
--- Why a mount is where it is, in a few words.
-function M.Reason(mount)
-	local zone = M.Zone()
-	local rules, counts = data().rules, data().counts
-	if grouped() and rules.group == mount.id then return "Your group mount" end
-	if zone and rules["zone:" .. zone] == mount.id then return "Your mount for " .. M.ZoneName(zone) end
-	if rules.all == mount.id then return "Your everyday mount" end
-	local n = zone and counts["zone:" .. zone] and counts["zone:" .. zone][mount.id] or 0
-	if n > 0 then return ("Ridden here %d time%s"):format(n, n == 1 and "" or "s") end
-	if grouped() and counts.group and counts.group[mount.id] then return "You ride this in groups" end
-	if M.IsFavourite(mount) then return "One of your favourites" end
-	return ""
-end
-
--- What Speedster knows about a mount, for the wheel's preview: a line under
+-- What Speedster knows about a mount, for the wheel: a line under
 -- its name, then a list.
 function M.Details(mount)
 	local rules, counts, zone = data().rules, data().counts, M.Zone()

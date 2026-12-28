@@ -197,13 +197,22 @@ local white
 for _, entry in ipairs(W.Entries()) do if entry.name == "White Ram" then white = entry end end
 W.Point(112, white.angle)
 eq(W.Selected(), white, "pointing selects by angle")
+local function noted(text) for _, region in ipairs(wow.regions) do if type(region.text) == "string" and region.text:find(text, 1, true) and region.parent:IsShown() then return true end end return false end
 local function plain(text) for _, region in ipairs(wow.regions) do if region.text == text and region.parent:IsShown() then return true end end return false end
 W.Describe()
-eq(plain("+60% speed"), true, "the preview gives a mount's speed")
-ns.db.mounts.preview = false
-W.Describe()
-eq(plain("+60% speed"), false, "and can be turned off")
-ns.db.mounts.preview = true
+eq(plain("+60% speed"), true, "the note gives a mount's speed")
+eq(plain("Remember for this zone"), true, "and what letting go remembers")
+eq(plain("Which mount?"), false, "the prompt goes once something is picked")
+eq(noted("idden"), true, "the note has the details")
+ns.db.mounts.details = false
+W.Point(0, 0); W.Describe()
+eq(plain("Which mount?"), true, "the middle asks which mount")
+W.Open(true); W.Point(112, white.angle); W.Describe()
+eq(noted("idden"), false, "details can be turned off")
+eq(plain("+60% speed"), true, "and the note stays")
+ns.db.mounts.details = true
+for _, entry in ipairs(W.Entries()) do if entry.name == "White Ram" then white = entry end end
+W.Point(112, white.angle)
 do
     local mount = M.Find(21)
     local kept = M.data().counts
@@ -254,7 +263,7 @@ state.moving = true
 for _, entry in ipairs(W.Entries()) do if entry.choice == "random" then W.Point(112, entry.angle) end end
 local hit
 for _, frame in ipairs(wow.frames) do
-    if frame.parent == SpeedsterMountWheel and frame.scripts.OnMouseWheel then hit = frame end
+    if frame.parent == SpeedsterMountWheel and frame.scripts.PostClick then hit = frame end
 end
 hit.scripts.PostClick(hit, "LeftButton")
 state.moving = false

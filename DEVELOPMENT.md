@@ -90,9 +90,10 @@ the next. Practice uses its own copy of the lists, which is never saved.
 
 `tests/client_setup.lua` gives `client_check.py` a stable of mounts and drives
 taps, holds and the wheel. It can't prove that a summon works straight after
-`/cancelform`, how models sit in the preview and hub, or how the hold feels. Check those in
+`/cancelform`, how models sit in the hub, or how the hold feels. Check those in
 game.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
-made with OpenAI's image generator, then cut out and resized. The pointer, glow
-and icon ring were drawn by script.
+made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` and
+`MountDivider.tga` are cut from the ring's leather, trim and stud. The pointer,
+glow, icon ring and scroll mark were drawn by script.

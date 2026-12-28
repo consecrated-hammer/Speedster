@@ -48,8 +48,8 @@ local function riding(panel, y)
         function() return cfg().wheel_scale end, function(v) cfg().wheel_scale = v end,
         function(v) return ("%d%%"):format(math.floor(v * 100 + 0.5)) end)
     needs(row)
-    row, y = UI.Check(panel, "Preview beside the pointer", "Shows the mount in 3D with its speed, where you ride it and what's remembered. When off, the mount turns in the middle of the wheel.", y,
-        function() return cfg().preview end, function(v) cfg().preview = v end)
+    row, y = UI.Check(panel, "Mount details", "The note beside the wheel also shows how often you ride a mount and where it's remembered.", y,
+        function() return cfg().details end, function(v) cfg().details = v end)
     needs(row)
     row, y = UI.Check(panel, "Practise with sample mounts", "Try the wheel and the speed key with every mount your faction can own. Nothing is ridden or saved. Lasts until you turn it off or reload.", y,
         M.InPractice, function(v) M.SetPractice(v); ns.refreshOptions() end)

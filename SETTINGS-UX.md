@@ -60,7 +60,7 @@ per-character saved settings, and rows dim when the first switch is off.
 | Riding | Learn from other buttons | `learn_own`, on |
 | Riding | Hold time | `hold`, 0.25 s |
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
-| Riding | Preview beside the pointer | `preview`, on |
+| Riding | Mount details | `details`, on |
 | Riding | Practise with sample mounts, Try the wheel | Not saved; ends at a reload |
 | Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
 | Remembered | Zone, group and everywhere mounts | `rules` |

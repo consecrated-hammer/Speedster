@@ -15,26 +15,43 @@ local RING_R, RING_OUT = 112, 150  -- families
 local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
 local FAN_STEP = math.rad(14.5)
 local FULL = math.pi * 2
-local PREVIEW_WIDTH, PREVIEW_MODEL = 220, 180
-local PREVIEW_NAMES = 6            -- a longer family ends in "and 4 more"
+local TIP_WIDTH = 244
 local FEW = 8                      -- up to this many mounts skip the families
 local SCOPE_ORDER = { "once", "zone", "group", "all" }
-local SCOPE_NAMES = { once = "Just now", zone = "This zone", group = "In a group", all = "Everywhere" }
-local SCOPE_HINTS = {
-	once = "Ride it this time only.",
-	zone = "Ride it whenever you're in this zone.",
-	group = "Ride it whenever you're in a group, whatever the zone.",
-	all = "Ride it wherever nothing else is remembered.",
+local SCOPE_NAMES = {
+	once = "Just this once", zone = "Remember for this zone",
+	group = "Remember for groups", all = "Remember everywhere",
 }
 
-local frame, model, preview, hit, nameText, reasonText, practiceText
-local chips, ringNodes, fanNodes = {}, {}, {}
+local frame, model, tip, hit, idle
+local scopeRows, ringNodes, fanNodes = {}, {}, {}
 local entries, openFamily, fanFrom, selected, held, openedStill, openedAt, shownModel, spin
 
 local function emblem(texture, cell)
 	texture:SetTexture(ART .. "MountEmblems")
 	local column, row = (cell - 1) % 4, math.floor((cell - 1) / 4)
 	texture:SetTexCoord(column / 4, (column + 1) / 4, row / 4, (row + 1) / 4)
+end
+
+-- The leather and gold of the wheel as a panel of any size: nine pieces of one
+-- texture, so the trim and corner studs never stretch.
+local function plaque(parent)
+	local corner, u, v = 24, 48 / 512, 48 / 256
+	local across = { { 0, u }, { u, 1 - u }, { 1 - u, 1 } }
+	local down = { { 0, v }, { v, 1 - v }, { 1 - v, 1 } }
+	for column, x in ipairs(across) do
+		for row, y in ipairs(down) do
+			local piece = parent:CreateTexture(nil, "BACKGROUND")
+			piece:SetTexture(ART .. "MountPlaque")
+			piece:SetTexCoord(x[1], x[2], y[1], y[2])
+			local left, right = column == 3 and "RIGHT" or "LEFT", column == 1 and "LEFT" or "RIGHT"
+			local top, bottom = row == 3 and "BOTTOM" or "TOP", row == 1 and "TOP" or "BOTTOM"
+			piece:SetPoint("TOPLEFT", parent, top .. left,
+				column == 1 and 0 or column == 2 and corner or -corner, row == 1 and 0 or row == 2 and -corner or corner)
+			piece:SetPoint("BOTTOMRIGHT", parent, bottom .. right,
+				column == 1 and corner or column == 2 and -corner or 0, row == 1 and -corner or row == 2 and corner or 0)
+		end
+	end
 end
 
 local familyEmblem = {}
@@ -90,12 +107,32 @@ local function setNode(node, entry)
 	node:Show()
 end
 
+-- What letting go will remember, with a dot for each choice. The note and the
+-- middle of the wheel each have one, and only one of them shows at a time.
+local function createScopeRow(parent)
+	local row = CreateFrame("Frame", nil, parent)
+	row:SetHeight(23)
+	row.text = UI.FontString(row, "GameFontHighlightSmall", "accent")
+	row.dots = {}
+	for index = 1, #SCOPE_ORDER do
+		row.dots[index] = row:CreateTexture(nil, "ARTWORK")
+		row.dots[index]:SetTexture(T.Media("Circle"))
+		row.dots[index]:SetSize(5, 5)
+	end
+	row.mouse = row:CreateTexture(nil, "ARTWORK")
+	row.mouse:SetTexture(ART .. "MountScroll")
+	row.mouse:SetSize(15, 15)
+	scopeRows[#scopeRows + 1] = row
+	return row
+end
+
 local function saveScope(scope)
 	M.cfg().scope = scope
-	for key, chip in pairs(chips) do
-		local on = key == scope
-		T.Surface(chip, on and "menuActive" or "menu", on and "accent" or "edge")
-		T.Text(chip.label, on and "accent" or "text")
+	for _, row in ipairs(scopeRows) do
+		row.text:SetText(SCOPE_NAMES[scope])
+		for index, dot in ipairs(row.dots) do
+			dot:SetVertexColor(T.Unpack(SCOPE_ORDER[index] == scope and "accent" or "edge"))
+		end
 	end
 end
 
@@ -127,11 +164,14 @@ local function build()
 	dark:SetPoint("CENTER")
 
 	-- The mount itself, drawn the way Blizzard's mount journal draws it. It
-	-- turns in the middle, or in the preview when that's showing.
+	-- turns in the middle, and the ring hides the square corners.
 	model = CreateFrame("ModelScene", nil, frame, "NonInteractableModelSceneMixinTemplate")
+	model:SetSize(HUB * 2, HUB * 2)
+	model:SetPoint("CENTER", frame, "CENTER")
+	model:SetFrameLevel(base + 1)
 	model:EnableMouse(false)
 	frame.hubEmblem = frame:CreateTexture(nil, "ARTWORK")
-	frame.hubEmblem:SetSize(110, 110)
+	frame.hubEmblem:SetSize(104, 104)
 	frame.hubEmblem:SetPoint("CENTER")
 
 	local band = CreateFrame("Frame", nil, frame)
@@ -168,30 +208,31 @@ local function build()
 	hit:EnableMouseWheel(true)
 	hit:SetScript("OnMouseWheel", function(_, delta) cycleScope(delta) end)
 
-	local plate = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-	plate:SetSize(372, 88)
-	plate:SetPoint("TOP", frame, "BOTTOM", 0, -2)
-	plate:SetFrameLevel(base + 21)
-	T.Surface(plate, "outer", "menuEdge")
-	plate:EnableMouse(true)
-	nameText = UI.FontString(plate, "GameFontNormalLarge", "accent")
-	nameText:SetPoint("TOP", 0, -8)
-	reasonText = UI.FontString(plate, "GameFontHighlightSmall", "muted")
-	reasonText:SetPoint("TOP", nameText, "BOTTOM", 0, -3)
-	practiceText = UI.FontString(frame, "GameFontHighlightSmall", "accent")
-	practiceText:SetPoint("TOP", plate, "BOTTOM", 0, -6)
-	practiceText:SetText("Practice: nothing is ridden or saved")
-	for index, scope in ipairs(SCOPE_ORDER) do
-		local chip = CreateFrame("Button", nil, plate, "BackdropTemplate")
-		chip:SetSize(86, 24)
-		chip:SetPoint("BOTTOMLEFT", 9 + (index - 1) * 90, 9)
-		chip.label = UI.FontString(chip, "GameFontHighlightSmall")
-		chip.label:SetPoint("CENTER")
-		chip.label:SetText(SCOPE_NAMES[scope])
-		UI.AttachHint(chip, SCOPE_NAMES[scope], SCOPE_HINTS[scope] .. " Scroll on the wheel to switch.")
-		chip:SetScript("OnClick", function() saveScope(scope) end)
-		chips[scope] = chip
-	end
+	-- With nothing picked the pointer is in the middle, so the prompt is too.
+	-- A click there switches what's remembered, for anyone without a wheel.
+	idle = CreateFrame("Button", nil, frame)
+	idle:SetSize(100, 100)
+	idle:SetPoint("CENTER")
+	idle:SetFrameLevel(base + 21)
+	idle:RegisterForClicks("AnyUp")
+	idle:SetScript("OnClick", function(_, button)
+		if button == "LeftButton" then cycleScope(-1) else W.Close() end
+	end)
+	idle:EnableMouseWheel(true)
+	idle:SetScript("OnMouseWheel", function(_, delta) cycleScope(delta) end)
+	idle.title = UI.FontString(idle, "GameFontNormal", "accent")
+	idle.title:SetPoint("TOP", 0, -14)
+	idle.title:SetText("Which mount?")
+	idle.hint = UI.FontString(idle, "GameFontHighlightSmall", "text")
+	idle.hint:SetPoint("TOP", idle.title, "BOTTOM", 0, -4)
+	idle.hint:SetWidth(116)
+	idle.scope = createScopeRow(idle)
+	idle.scope:SetSize(104, 38)
+	idle.scope:SetPoint("BOTTOM", 0, 2)
+	idle.scope.text:SetPoint("TOP")
+	idle.scope.text:SetWidth(100)
+	idle.scope.mouse:Hide()
+	for index, dot in ipairs(idle.scope.dots) do dot:SetPoint("BOTTOM", (index - 2.5) * 9, 2) end
 
 	frame:SetScript("OnUpdate", function(_, elapsed) W.Update(elapsed) end)
 	frame:SetScript("OnHide", function()
@@ -234,7 +275,7 @@ local function gather()
 	end
 	out[#out + 1] = { kind = "random", choice = M.RANDOM, emblem = DICE, name = "Random", reason = "Any mount you can ride" }
 	for index, entry in ipairs(out) do entry.angle = (index - 1) * FULL / #out end
-	return out, ranked[1]
+	return out
 end
 
 local function openFan(entry)
@@ -275,97 +316,124 @@ function W.Point(distance, angle)
 	openFan(selected.kind == "family" and selected or nil)
 end
 
-local function seatModel(home)
-	if model.home == home then return end
-	model.home = home
-	model:ClearAllPoints()
-	if home == preview then
-		model:SetPoint("TOPLEFT", 6, -6)
-		model:SetPoint("TOPRIGHT", -6, -6)
-		model:SetHeight(PREVIEW_MODEL)
-	else
-		model:SetSize(HUB * 2, HUB * 2)
-		model:SetPoint("CENTER", frame)
-	end
-	model:SetFrameLevel(frame:GetFrameLevel() + (home == preview and 23 or 1))
+-- Fit the camera to the mount. Blizzard's scene is set up for the journal's
+-- much bigger window, where small mounts look small and big ones get cropped.
+local function frameModel(actor)
+	local x1, y1, z1, x2, y2, z2 = actor:GetActiveBoundingBox()
+	local camera = model:GetActiveCamera()
+	if not (x1 and y1 and z1 and x2 and y2 and z2 and camera) then return end
+	local long, high = math.max(x2 - x1, y2 - y1), z2 - z1
+	actor:SetUseCenterForOrigin(true, true, true)
+	actor:SetPosition(0, 0, 0)
+	-- The field of view runs corner to corner, and the frame is square. The
+	-- extra length leaves room for the head as it turns towards the camera.
+	local side = math.max(long, high) * 1.08
+	local distance = side / (math.sqrt(2) * math.tan(model:GetCameraFieldOfView() / 2)) + long * 0.25
+	camera:SetTarget(0, 0, 0)
+	camera:SetMinZoomDistance(distance)
+	camera:SetMaxZoomDistance(distance)
+	camera:SetZoomDistance(distance)
+	camera:SnapAllInterpolatedValues()
+	model.ready = true
+	actor:Show()
 end
 
 local function showModel(mount)
 	mount = mount and mount.display and mount.scene and mount or nil
 	model:SetShown(mount ~= nil)
 	if mount == shownModel then return end
-	shownModel, spin = mount, 0
+	shownModel, spin, model.ready, model.actor = mount, 0, false, nil
 	if not mount then return end
 	model:TransitionToModelSceneID(mount.scene, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true)
 	local actor = model:GetActorByTag("unwrapped")
-	model.actor, model.yaw = actor, actor and actor:GetYaw() or 0
 	if not actor then return end
+	model.actor, model.yaw = actor, actor:GetYaw() or 0
+	actor:Hide()
+	actor:SetNormalizedScaleAggressiveness(0)
+	actor:SetRequestedScale(1)
+	actor:SetOnModelLoadedCallback(function()
+		if shownModel == mount then frameModel(actor) end
+	end)
 	actor:SetModelByCreatureDisplayID(mount.display, true)
 	actor:SetAnimationBlendOperation(Enum.ModelBlendOperation.None)
 	actor:SetAnimation(0)
+	if not model.ready and actor:IsLoaded() then frameModel(actor) end
 end
 
-local function buildPreview()
-	preview = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-	preview:SetWidth(PREVIEW_WIDTH)
-	preview:SetFrameLevel(frame:GetFrameLevel() + 22)
-	preview:SetClampedToScreen(true)
-	T.Surface(preview, "outer", "menuEdge")
-	preview.title = UI.FontString(preview, "GameFontNormal", "accent")
-	preview.sub = UI.FontString(preview, "GameFontHighlightSmall", "muted")
-	preview.body = UI.FontString(preview, "GameFontHighlightSmall")
-	for _, text in ipairs({ preview.title, preview.sub, preview.body }) do
-		text:SetWidth(PREVIEW_WIDTH - 24)
-		text:SetJustifyH("LEFT")
-	end
-	preview.sub:SetPoint("TOPLEFT", preview.title, "BOTTOMLEFT", 0, -3)
-	preview.body:SetPoint("TOPLEFT", preview.sub, "BOTTOMLEFT", 0, -7)
-	preview:Hide()
+local function buildTip()
+	tip = CreateFrame("Frame", nil, frame)
+	tip:SetWidth(TIP_WIDTH)
+	tip:SetFrameLevel(frame:GetFrameLevel() + 22)
+	tip:SetClampedToScreen(true)
+	plaque(tip)
+	tip.emblem = tip:CreateTexture(nil, "ARTWORK")
+	tip.emblem:SetSize(42, 42)
+	tip.emblem:SetPoint("TOPLEFT", 16, -16)
+	tip.title = UI.FontString(tip, "GameFontNormalLarge", "accent")
+	tip.title:SetPoint("TOPLEFT", 66, -18)
+	tip.title:SetWidth(TIP_WIDTH - 82)
+	tip.title:SetJustifyH("LEFT")
+	tip.sub = UI.FontString(tip, "GameFontHighlightSmall", "muted")
+	tip.sub:SetPoint("TOPLEFT", tip.title, "BOTTOMLEFT", 0, -3)
+	tip.sub:SetWidth(TIP_WIDTH - 82)
+	tip.sub:SetJustifyH("LEFT")
+	tip.divider = tip:CreateTexture(nil, "ARTWORK")
+	tip.divider:SetTexture(ART .. "MountDivider")
+	tip.divider:SetSize(212, 13)
+	tip.body = UI.FontString(tip, "GameFontHighlightSmall")
+	tip.body:SetPoint("TOPLEFT", tip.divider, "BOTTOMLEFT", 4, -4)
+	tip.body:SetWidth(TIP_WIDTH - 40)
+	tip.body:SetJustifyH("LEFT")
+	tip.body:SetSpacing(3)
+	tip.scope = createScopeRow(tip)
+	tip.scope:SetPoint("BOTTOMLEFT", 16, 14)
+	tip.scope:SetPoint("BOTTOMRIGHT", -16, 14)
+	local strip = tip.scope:CreateTexture(nil, "BACKGROUND")
+	strip:SetAllPoints()
+	strip:SetColorTexture(0.05, 0.045, 0.04, 0.8)
+	tip.scope.text:SetPoint("LEFT", 8, 0)
+	tip.scope.mouse:SetPoint("RIGHT", -5, 0)
+	for index, dot in ipairs(tip.scope.dots) do dot:SetPoint("RIGHT", (index - 4) * 9 - 26, 0) end
+	tip:Hide()
 end
 
--- A family lists its mounts, a mount says what Speedster knows about it.
-local function fillPreview(entry)
-	if preview.entry == entry then return end
-	preview.entry = entry
-	local sub, lines = entry.reason, {}
-	if entry.kind == "mount" then sub, lines = M.Details(entry.mount)
+local function fillTip(entry)
+	if tip.entry == entry then return end
+	tip.entry = entry
+	local mount, sub, lines = entry.kind == "mount" and entry.mount, entry.reason, {}
+	if mount then
+		sub, lines = M.Details(mount)
 	elseif entry.kind == "family" then
-		sub = ("%d mounts. Let go here for %s."):format(#entry.mounts, entry.mount.name)
-		-- Tiers of one colour share a name, so list each name once.
-		local seen, names = {}, {}
-		for _, mount in ipairs(entry.mounts) do
-			if not seen[mount.name] then seen[mount.name] = true; names[#names + 1] = mount.name end
-		end
-		for index = 1, math.min(#names, #names == PREVIEW_NAMES + 1 and #names or PREVIEW_NAMES) do lines[index] = names[index] end
-		if #names > #lines then lines[#lines + 1] = ("and %d more"):format(#names - #lines) end
+		sub, lines = #entry.mounts .. " mounts", { "Let go here for " .. entry.mount.name }
 	end
-	preview.title:SetText(entry.name)
-	preview.sub:SetText(sub)
-	preview.body:SetText(table.concat(lines, "\n"))
-	local top = 10 + (entry.mount and entry.mount.display and PREVIEW_MODEL or 0)
-	preview.title:ClearAllPoints()
-	preview.title:SetPoint("TOPLEFT", 12, -top)
-	local tall = top + preview.title:GetStringHeight() + 3 + preview.sub:GetStringHeight() + 12
-	if #lines > 0 then tall = tall + 7 + preview.body:GetStringHeight() end
-	preview:SetHeight(math.ceil(tall))
+	if not M.cfg().details then lines = {} end
+	emblem(tip.emblem, entry.emblem or familyEmblem[mount.family] or 11)
+	tip.title:SetText(entry.name)
+	tip.sub:SetText(sub)
+	tip.body:SetText(table.concat(lines, "\n"))
+	local head = math.max(42, 5 + tip.title:GetStringHeight() + tip.sub:GetStringHeight())
+	tip.divider:SetPoint("TOPLEFT", 16, -(16 + head + 3))
+	local tall = 16 + head + 3 + 13 + 4 + 23 + 14
+	if #lines > 0 then tall = tall + 6 + tip.body:GetStringHeight() end
+	tip:SetHeight(math.ceil(tall))
 end
 
--- Beside the pointer, but outside the wheel, so it never hides a mount you
--- might point at next. Swaps sides rather than leave the screen.
-local function placePreview(dx, dy, cx)
-	local reach = (openFamily and FAN_OUT or RING_OUT) + 8
-	local half = preview:GetHeight() / 2
-	-- No lower than the wheel, where the name plate is.
-	local y = math.max(half - FAN_OUT, dy)
+-- Beside the family you're in and outside the wheel, so it never hides a mount
+-- you might point at next. It holds still while you sweep along a fan, and
+-- swaps sides rather than leave the screen.
+local function placeTip(entry)
+	local fan = openFamily and true or false
+	local reach, half = fan and FAN_R + 30 or RING_OUT + 6, tip:GetHeight() / 2
+	local angle = (openFamily or entry).angle
+	local y = math.cos(angle) * (fan and FAN_R or RING_R)
+	y = math.max(half - FAN_OUT, math.min(FAN_OUT - half, y))
 	local near = math.max(0, math.abs(y) - half)
-	local x = math.sqrt(math.max(0, reach * reach - near * near))
-	-- Straight up and down, stay on the side it's already on.
-	if math.abs(dx) > 20 or not preview.side then preview.side = dx < 0 and -1 or 1 end
-	local side, width = preview.side, UIParent:GetWidth() / frame:GetScale()
-	if side > 0 and cx + x + PREVIEW_WIDTH > width then side = -1
-	elseif side < 0 and cx - x - PREVIEW_WIDTH < 0 then side = 1 end
-	preview:ClearAllPoints()
-	preview:SetPoint(side > 0 and "LEFT" or "RIGHT", frame, "CENTER", side * x, y)
+	local away = math.sqrt(math.max(0, reach * reach - near * near))
+	local side, cx = math.sin(angle) < -0.01 and -1 or 1, frame:GetCenter()
+	if side > 0 and cx + away + TIP_WIDTH > UIParent:GetWidth() / frame:GetScale() then side = -1
+	elseif side < 0 and cx - away - TIP_WIDTH < 0 then side = 1 end
+	tip:ClearAllPoints()
+	tip:SetPoint(side > 0 and "LEFT" or "RIGHT", frame, "CENTER", side * away, y)
 end
 
 local function place(node, radius, grown, alpha)
@@ -392,9 +460,8 @@ function W.Update(elapsed)
 		local scale = frame:GetEffectiveScale()
 		local dx, dy = x / scale - cx, y / scale - cy
 		W.Point(math.sqrt(dx * dx + dy * dy), math.atan2(dx, dy) % FULL)
-		W.Describe()
-		if preview:IsShown() then placePreview(dx, dy, cx) end
 	end
+	W.Describe()
 	local out, grown = ease(openedAt, 0.18), math.min(1, elapsed * 16)
 	for _, node in ipairs(ringNodes) do
 		if node.entry then place(node, RING_R * (0.45 + 0.55 * out), grown, out) end
@@ -406,25 +473,23 @@ function W.Update(elapsed)
 	frame.pointer:SetShown(selected ~= nil)
 	if selected then frame.pointer:SetRotation(-selected.angle) end
 	spin = (spin + elapsed * 0.6) % FULL
-	if shownModel and model.actor then model.actor:SetYaw(model.yaw + spin) end
+	if model.ready then model.actor:SetYaw(model.yaw + spin) end
 end
 
 function W.Describe()
-	local beside = M.cfg().preview and selected ~= nil
-	preview:SetShown(beside)
-	if beside then fillPreview(selected) end
-	seatModel(beside and preview or frame)
-	local mount = selected and selected.mount or (not selected and frame.suggestion) or nil
+	local mount = selected and selected.mount or nil
+	tip:SetShown(selected ~= nil)
+	idle:SetShown(selected == nil)
 	showModel(mount)
-	-- The middle shows an emblem whenever the mount isn't turning there.
-	frame.hubEmblem:SetShown(beside or not mount or not mount.display)
-	emblem(frame.hubEmblem, selected and selected.emblem or mount and familyEmblem[mount.family] or 11)
+	-- An emblem fills the middle for random picks and while a model loads.
+	frame.hubEmblem:SetShown(selected ~= nil and not model.ready)
 	if selected then
-		nameText:SetText(selected.name)
-		reasonText:SetText(selected.reason or M.Reason(selected.mount))
+		fillTip(selected)
+		placeTip(selected)
+		emblem(frame.hubEmblem, selected.emblem or mount and familyEmblem[mount.family] or 11)
 	else
-		nameText:SetText("Which mount?")
-		reasonText:SetText(held and "Point and let go" or "Point and click, right-click to close")
+		idle.hint:SetText(M.InPractice() and "Practice: nothing is ridden or saved"
+			or held and "Point and let go" or "Point and click")
 	end
 end
 
@@ -436,11 +501,11 @@ function W.Open(fromKey)
 		HC.Print("no mount you can ride here.")
 		return false
 	end
-	if not frame then build(); buildPreview() end
+	if not frame then build(); buildTip() end
 	ns.MountCard.Hide()
-	entries, frame.suggestion = gather()
+	entries = gather()
 	selected, shownModel, openedAt, spin = nil, nil, GetTime(), 0
-	preview.entry, preview.side = nil, nil
+	tip.entry = nil
 	held, openedStill = fromKey and true or false, not M.Moving()
 	openFamily = false
 	openFan(nil)
@@ -449,7 +514,6 @@ function W.Open(fromKey)
 		setNode(ringNodes[index], entry)
 	end
 	for index = #entries + 1, #ringNodes do ringNodes[index]:Hide(); ringNodes[index].entry = nil end
-	practiceText:SetShown(M.InPractice())
 	saveScope(M.cfg().scope)
 
 	local scale = M.cfg().wheel_scale
@@ -461,9 +525,9 @@ function W.Open(fromKey)
 		local ui = UIParent:GetEffectiveScale() * scale
 		x, y = cursorX / ui, cursorY / ui
 	end
-	-- Keep all of it on screen, name plate included.
+	-- Keep all of it on screen.
 	x = math.max(FAN_OUT, math.min(width - FAN_OUT, x))
-	y = math.max(FAN_OUT + 112, math.min(height - FAN_OUT, y))
+	y = math.max(FAN_OUT, math.min(height - FAN_OUT, y))
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
 	frame:Show()
@@ -510,8 +574,8 @@ function Card.ResetPosition()
 end
 
 local function buildCard()
-	card = CreateFrame("Frame", "SpeedsterMountCard", UIParent, "BackdropTemplate")
-	card:SetSize(330, 58)
+	card = CreateFrame("Frame", "SpeedsterMountCard", UIParent)
+	card:SetSize(350, 72)
 	card:SetFrameStrata("MEDIUM")
 	card:SetClampedToScreen(true)
 	card:SetMovable(true)
@@ -519,29 +583,29 @@ local function buildCard()
 	card:RegisterForDrag("LeftButton")
 	card:SetScript("OnDragStart", card.StartMoving)
 	card:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); saveCardPoint() end)
-	T.Surface(card, "outer", "menuEdge")
+	plaque(card)
 	card.icon = card:CreateTexture(nil, "ARTWORK")
-	card.icon:SetSize(38, 38)
-	card.icon:SetPoint("LEFT", 10, 0)
-	card.title = UI.FontString(card, "GameFontNormal", "accent")
-	card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 10, -2)
+	card.icon:SetSize(44, 44)
+	card.icon:SetPoint("LEFT", 16, 0)
+	card.title = UI.FontString(card, "GameFontNormalLarge", "accent")
+	card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 10, -4)
 	card.title:SetWidth(134)
 	card.title:SetJustifyH("LEFT")
 	card.title:SetWordWrap(false)
 	card.sub = UI.FontString(card, "GameFontHighlightSmall", "muted")
-	card.sub:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 10, 3)
+	card.sub:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 10, 7)
 	card.sub:SetWidth(134)
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetWordWrap(false)
 	card.keep = UI.Button(card, 60, 24)
-	card.keep:SetPoint("RIGHT", -72, 0)
+	card.keep:SetPoint("RIGHT", -82, 0)
 	card.keep:SetText("Keep")
 	card.change = UI.Button(card, 60, 24)
-	card.change:SetPoint("RIGHT", -8, 0)
+	card.change:SetPoint("RIGHT", -18, 0)
 	card.change:SetText("Change")
 	-- The dots are tiny, so the hover area is a little bigger than they are.
 	card.learning = CreateFrame("Frame", nil, card)
-	card.learning:SetPoint("BOTTOMLEFT", 52, 0)
+	card.learning:SetPoint("BOTTOMLEFT", 64, 5)
 	card.learning:SetHeight(15)
 	card.learning:EnableMouse(true)
 	UI.AttachHint(card.learning, "Learning", function()
@@ -577,8 +641,8 @@ local function fitCard()
 	wide = math.min(wide, 340)
 	card.title:SetWidth(wide)
 	card.sub:SetWidth(wide)
-	-- 58 for the icon, 144 for the buttons and the gap before them.
-	card:SetWidth(58 + wide + 144)
+	-- 70 for the emblem, 154 for the buttons and the gap before them.
+	card:SetWidth(70 + wide + 154)
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.
@@ -596,7 +660,7 @@ local function showPips()
 			pips[index] = card:CreateTexture(nil, "OVERLAY")
 			pips[index]:SetTexture(T.Media("Circle"))
 			pips[index]:SetSize(6, 6)
-			pips[index]:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 58 + (index - 1) * 10, 4)
+			pips[index]:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 70 + (index - 1) * 10, 10)
 		end
 		pips[index]:SetShown(learning and index <= after)
 		pips[index]:SetVertexColor(T.Unpack(index <= n and "accent" or "edge"))
@@ -615,7 +679,7 @@ end
 function Card.Show(mount)
 	if not card then buildCard() end
 	card.mount = mount
-	card.icon:SetTexture(mount.icon)
+	emblem(card.icon, familyEmblem[mount.family] or 11)
 	card.title:SetText(mount.name)
 	card.sub:SetText(M.ZoneName((M.Zone())))
 	fitCard()
