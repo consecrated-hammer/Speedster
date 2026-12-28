@@ -124,6 +124,7 @@ client.Advance = function(...)
     if visited or not (stage and wow.Visible(stage)) then return advance(...) end
     visited = true
     local step, page = client.step, stage:GetParent():GetParent()
+    client.Try(wow.Click, _G.SpeedsterMountFilterButton, "LeftButton")
     client.step = "Mount stable"
     for index = #wow.frames, 1, -1 do -- cards before the filters above them
         local frame = wow.frames[index]

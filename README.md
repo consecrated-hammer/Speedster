@@ -58,7 +58,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
-- **The Stable.** Every mount you own, with the chosen one turning on a stage. Drag to turn it yourself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Filter by family, speed, favourites or name, and sort by favourites, most ridden, fastest or name.
+- **The Stable.** Every mount you own, with the chosen one turning on a stage. Drag to turn it yourself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Click a gold icon for a family or the star for favourites, and open **Filters** for speed, zone, not ridden yet and never picked. You can search by name, and sort by favourites, most ridden, fastest or name.
 
 The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 

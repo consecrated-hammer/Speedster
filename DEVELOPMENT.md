@@ -103,7 +103,8 @@ game.
 the round icons, emblems and models it shares with the wheel. Its filters only use
 what Forever or Speedster really records: family and speed from the mount type,
 favourites, and rides. Changing a favourite repaints without sorting, so cards
-don't move under the pointer. `MountStage.tga` is a generated scene and
+don't move under the pointer. A new filter is one entry in `FILTERS`; give it
+`options` and it gets its own line in the Filters panel. `MountStage.tga` is a generated scene and
 `MountMarks.tga` holds the stars and eyes, in four 64 px cells.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were

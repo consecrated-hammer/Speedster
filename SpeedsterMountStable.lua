@@ -22,27 +22,91 @@ for _, entry in ipairs(M.families) do family[entry.id] = entry end
 
 -- Filters last until you log out. Only the order is saved, so mounts never
 -- seem to go missing because of something picked last week.
-local filter = { family = nil, speed = nil, starred = false, text = "" }
+local filter = { text = "" }
 local cards, shown = {}, {}
-local pinned, body, stage, bar, empty, chosen
+local pinned, body, stage, bar, panel, empty, chosen
+
+local function zoneData(id)
+	local data = M.data()
+	return data.counts["zone:" .. id] or {}, data.rules["zone:" .. id]
+end
+
+-- The zone you're in, then the rest by how much you've ridden there.
+local function zoneOptions()
+	local here, rides, list = M.Zone(), {}, {}
+	if here then rides[here] = 0 end
+	if filter.zone then rides[filter.zone] = 0 end
+	for _, source in ipairs({ M.data().counts, M.data().rules }) do
+		for key in pairs(source) do
+			local id = tonumber(key:match("^zone:(%d+)$"))
+			if id then rides[id] = 0 end
+		end
+	end
+	for id in pairs(rides) do
+		for _, count in pairs((zoneData(id))) do rides[id] = rides[id] + count end
+		list[#list + 1] = { value = id, label = M.ZoneName(id) .. (id == here and " (here)" or "") }
+	end
+	table.sort(list, function(a, b)
+		if (a.value == here) ~= (b.value == here) then return a.value == here end
+		if rides[a.value] ~= rides[b.value] then return rides[a.value] > rides[b.value] end
+		if a.label ~= b.label then return a.label < b.label end
+		return a.value < b.value
+	end)
+	return list
+end
+
+-- Everything mounts can be filtered by, one choice from each. Family and
+-- favourites have icons on the page. Anything with options gets a line of its
+-- own in the Filters panel, so a new filter only needs an entry here.
+local FILTERS = {
+	{ id = "family", match = function(mount, value) return mount.family == value end },
+	{ id = "starred", match = function(mount) return M.IsFavourite(mount) end },
+	{ id = "speed", title = "Speed", match = function(mount, value) return M.Speed(mount) == value end,
+		options = function() return { { value = 60, label = "60%" }, { value = 100, label = "100%" } } end },
+	{ id = "zone", title = "Ridden or set in", few = 5, options = zoneOptions,
+		match = function(mount, value)
+			local counts, rule = zoneData(value)
+			return (counts[mount.id] or 0) > 0 or rule == mount.id
+		end },
+	{ id = "status", title = "Only", match = function(mount, value)
+			if value == "new" then return M.Rides(mount) == 0 end
+			return M.IsHidden(mount)
+		end,
+		options = function() return { { value = "new", label = "Not ridden yet" }, { value = "hidden", label = "Never picked" } } end },
+}
 
 local function mark(texture, cell)
 	texture:SetTexture(Art.PATH .. "MountMarks")
 	texture:SetTexCoord(cell / 4, (cell + 1) / 4, 0, 1)
 end
 
+-- Whether a mount gets through the filters. `with` swaps in another choice for
+-- one of them, to count what it would show.
+local function passes(mount, with, value)
+	local text = filter.text:lower()
+	if text ~= "" and not mount.name:lower():find(text, 1, true)
+		and not family[mount.family].name:lower():find(text, 1, true) then return false end
+	for _, entry in ipairs(FILTERS) do
+		local pick = filter[entry.id]
+		if entry.id == with then pick = value end
+		if pick and not entry.match(mount, pick) then return false end
+	end
+	return true
+end
+
+local function count(id, value)
+	local n = 0
+	for _, mount in ipairs(M.Collected()) do if passes(mount, id, value) then n = n + 1 end end
+	return n
+end
+
+local function mounts(n) return ("%d mount%s"):format(n, n == 1 and "" or "s") end
+
 -- What the filters leave, in the chosen order. Hidden mounts go last.
 function Stable.List()
 	local list, sort = {}, M.cfg().stable_sort
-	local text = filter.text:lower()
 	for _, mount in ipairs(M.Collected()) do
-		if (not filter.family or mount.family == filter.family)
-			and (not filter.speed or M.Speed(mount) == filter.speed)
-			and (not filter.starred or M.IsFavourite(mount))
-			and (text == "" or mount.name:lower():find(text, 1, true)
-				or family[mount.family].name:lower():find(text, 1, true)) then
-			list[#list + 1] = mount
-		end
+		if passes(mount) then list[#list + 1] = mount end
 	end
 	local rank = {}
 	for index, mount in ipairs(list) do
@@ -166,27 +230,25 @@ local function buildCard(index)
 	return card
 end
 
-local function filtering() return filter.family ~= nil or filter.speed ~= nil or filter.starred or filter.text ~= "" end
+local function filtering()
+	if filter.text ~= "" then return true end
+	for _, entry in ipairs(FILTERS) do if filter[entry.id] then return true end end
+	return false
+end
 
-local function paintSwitch(button, on)
-	button:SetBackdropColor(T.Unpack(on and "menuActive" or "raised"))
-	T.Border(button, on and "accent" or "edge")
+local function paintSwitch(button, on, over)
+	button:SetBackdropColor(T.Unpack(on and "menuActive" or over and "hover" or "raised"))
+	T.Border(button, on and "accent" or over and "menuEdge" or "edge")
 end
 
 local function paintBar()
-	local owned, speeds, x = {}, {}, 37
-	for _, mount in ipairs(M.Collected()) do
-		owned[mount.family] = (owned[mount.family] or 0) + 1
-		speeds[M.Speed(mount)] = (speeds[M.Speed(mount)] or 0) + 1
-	end
+	local owned, x = {}, 37
+	for _, mount in ipairs(M.Collected()) do owned[mount.family] = true end
 	-- Only families you own. With just one there's nothing to choose between.
-	local kinds = 0
-	for _ in pairs(owned) do kinds = kinds + 1 end
+	local several = next(owned) ~= nil and next(owned, (next(owned))) ~= nil
 	for _, button in ipairs(bar.families) do
-		local count = owned[button.id]
-		button:SetShown(count ~= nil and kinds > 1)
+		button:SetShown(several and owned[button.id] == true)
 		if button:IsShown() then
-			button.count = count
 			button:SetPoint("LEFT", bar, "LEFT", x, 0)
 			x = x + 30
 			local on = filter.family == button.id
@@ -195,22 +257,115 @@ local function paintBar()
 		end
 	end
 	bar.star:SetPoint("LEFT", bar, "LEFT", x, 0)
-	x = x + 32
-	-- The same goes for speeds: with only one there's nothing to choose.
-	for _, button in ipairs(bar.speeds) do
-		button.count = speeds[button.speed]
-		button:SetShown(speeds[60] ~= nil and speeds[100] ~= nil)
-		if button:IsShown() then
-			button:SetPoint("LEFT", bar, "LEFT", x, 0)
-			x = x + button:GetWidth() + 4
-			paintSwitch(button, filter.speed == button.speed)
-		end
-	end
-	-- Search takes what's left, up to a sensible width.
-	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 132 - 6 - x - 4))
 	mark(bar.star.art, filter.starred and STAR_ON or STAR_OFF)
+	x = x + 34
+	-- How many of the panel's filters are on shows on its button.
+	local on = 0
+	for _, entry in ipairs(FILTERS) do if entry.options and filter[entry.id] then on = on + 1 end end
+	bar.filters:SetText(on > 0 and ("Filters (%d)"):format(on) or "Filters")
+	T.Border(bar.filters, (on > 0 or panel:IsShown()) and "accent" or "edge")
+	-- Search takes what's left, up to a sensible width.
+	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 132 - 6 - bar.filters:GetWidth() - 6 - x))
 	paintSwitch(bar.all, not filtering())
 	bar.search.prompt:SetShown(filter.text == "" and not bar.search:HasFocus())
+end
+
+local PANEL_W, EDGE = 330, 18
+
+local function paintChip(chip)
+	local on = chip.more == nil and filter[chip.group.id] == chip.value
+	paintSwitch(chip, on, chip.over)
+	T.Text(chip.label, on and "accent" or "text")
+	chip:SetAlpha((on or chip.more or chip.count > 0) and 1 or 0.45)
+end
+
+local function buildChip(index)
+	local chip = CreateFrame("Button", nil, panel, "BackdropTemplate")
+	T.Surface(chip, "raised", "edge")
+	chip.label = UI.FontString(chip, "GameFontHighlightSmall")
+	chip.label:SetPoint("LEFT", 9, 0)
+	chip.label:SetPoint("RIGHT", -9, 0)
+	if chip.label.SetWordWrap then chip.label:SetWordWrap(false) end
+	chip:SetScript("OnEnter", function(self) self.over = true; paintChip(self) end)
+	chip:SetScript("OnLeave", function(self) self.over = false; paintChip(self) end)
+	chip:SetScript("OnClick", function(self)
+		if self.more then
+			panel.all = true
+			return Stable.PaintPanel()
+		end
+		local id = self.group.id
+		Stable.SetFilter(id, filter[id] ~= self.value and self.value or nil)
+	end)
+	UI.AttachHint(chip, function() return chip.more and "More" or chip.name end, function()
+		return chip.more and "Show every zone you've ridden in." or mounts(chip.count)
+	end)
+	panel.chips[index] = chip
+	return chip
+end
+
+-- A heading for each filter, with its choices flowing below it.
+function Stable.PaintPanel()
+	if not panel:IsShown() then return end
+	local used, y = 0, -EDGE
+	for _, entry in ipairs(FILTERS) do
+		if entry.options then
+			local title = panel.titles[entry.id]
+			if not title then
+				title = UI.FontString(panel, "GameFontNormalSmall", "accent")
+				title:SetText(entry.title)
+				panel.titles[entry.id] = title
+			end
+			title:SetPoint("TOPLEFT", EDGE, y)
+			y = y - 18
+			local options, x = entry.options(), EDGE
+			local limit = not panel.all and entry.few and #options > entry.few + 1 and entry.few or #options
+			-- A choice made from the longer list stays in view.
+			for index = limit + 1, #options do
+				if options[index].value == filter[entry.id] then options[limit] = options[index] end
+			end
+			for index = 1, math.min(#options, limit + 1) do
+				used = used + 1
+				local chip, option = panel.chips[used] or buildChip(used), options[index]
+				chip.group, chip.more = entry, index > limit and #options - limit or nil
+				chip.value, chip.name = option.value, option.label
+				chip.count = chip.more and 0 or count(entry.id, option.value)
+				chip.label:SetText(chip.more and ("%d more"):format(chip.more)
+					or ("%s  |cff9a9184%d|r"):format(option.label, chip.count))
+				local text = chip.label.GetUnboundedStringWidth and chip.label:GetUnboundedStringWidth() or chip.label:GetStringWidth()
+				local width = math.min(PANEL_W - EDGE * 2, math.ceil(text or 60) + 20)
+				if x > EDGE and x + width > PANEL_W - EDGE then x, y = EDGE, y - 28 end
+				chip:SetSize(width, 24)
+				chip:ClearAllPoints()
+				chip:SetPoint("TOPLEFT", x, y)
+				chip:Show()
+				paintChip(chip)
+				x = x + width + 5
+			end
+			y = y - 36
+		end
+	end
+	for index = used + 1, #panel.chips do panel.chips[index]:Hide() end
+	panel:SetSize(PANEL_W, -y + EDGE - 12)
+end
+
+-- Click anywhere else to close it, like the menus.
+local function buildPanel()
+	local dismiss = CreateFrame("Button", nil, pinned)
+	dismiss:SetFrameStrata("FULLSCREEN_DIALOG")
+	dismiss:SetFrameLevel(100)
+	dismiss:SetAllPoints(UIParent)
+	dismiss:Hide()
+	panel = CreateFrame("Frame", "SpeedsterMountFilters", pinned)
+	panel:SetFrameStrata("FULLSCREEN_DIALOG")
+	panel:SetFrameLevel(110)
+	panel:SetClampedToScreen(true)
+	panel:EnableMouse(true)
+	panel:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
+	panel:Hide()
+	Art.Plaque(panel)
+	panel.chips, panel.titles, panel.dismiss = {}, {}, dismiss
+	dismiss:SetScript("OnClick", function() panel:Hide() end)
+	panel:SetScript("OnHide", function(self) self:Hide(); self.all = nil; dismiss:Hide(); paintBar() end)
 end
 
 -- Sort and lay the cards out again.
@@ -232,6 +387,7 @@ local function arrange()
 	chosen = still or shown[1] or chosen and M.Find(chosen.id) or nil
 	empty:SetShown(#shown == 0 and #M.Collected() > 0)
 	paintBar()
+	Stable.PaintPanel()
 	paint()
 	local bottom = -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CARD_H + GAP)
 	if body.hcSetBottom then body.hcSetBottom(bottom) end
@@ -251,7 +407,8 @@ function Stable.SetFilter(key, value)
 end
 
 function Stable.ClearFilters()
-	filter.family, filter.speed, filter.starred, filter.text = nil, nil, false, ""
+	for _, entry in ipairs(FILTERS) do filter[entry.id] = nil end
+	filter.text = ""
 	bar.search:SetText("")
 	bar.search:ClearFocus()
 	refilter()
@@ -375,27 +532,11 @@ local function buildBar()
 		button.lit:SetPoint("CENTER")
 		button.lit:SetSize(54, 54)
 		Art.Emblem(button.art, entry.emblem)
-		UI.AttachHint(button, entry.name, function()
-			return ("%d mount%s"):format(button.count or 0, button.count == 1 and "" or "s")
-		end)
+		UI.AttachHint(button, entry.name, function() return mounts(count("family", button.id)) end)
 		bar.families[index] = button
 	end
-	bar.star = iconButton(24, function() Stable.SetFilter("starred", not filter.starred) end)
+	bar.star = iconButton(24, function() Stable.SetFilter("starred", not filter.starred or nil) end)
 	UI.AttachHint(bar.star, "Favourites only", "Show only your favourites.")
-	bar.speeds = {}
-	for index, speed in ipairs({ 60, 100 }) do
-		local button = UI.Button(bar, speed == 60 and 40 or 46, BAR_H)
-		button.speed = speed
-		button:SetText(speed .. "%")
-		button:SetScript("OnClick", function()
-			Stable.SetFilter("speed", filter.speed ~= speed and speed or nil)
-		end)
-		button:HookScript("OnLeave", paintBar)
-		UI.AttachHint(button, ("+%d%% speed"):format(speed), function()
-			return ("%d mount%s"):format(button.count or 0, button.count == 1 and "" or "s")
-		end)
-		bar.speeds[index] = button
-	end
 
 	local sort = UI.CompactSelect(bar, "Sort mounts", "Rides are counted since you started using Speedster's mounts.", 0, 0, 132,
 		SORTS, SORT_NAMES, function() return M.cfg().stable_sort end,
@@ -407,9 +548,23 @@ local function buildBar()
 	UI.RegisterRow(bar, sort, "Sort mounts")
 	bar.sort = sort
 
+	local filters = UI.SelectButton(bar, 98, BAR_H)
+	filters:SetPoint("RIGHT", sort, "LEFT", -6, 0)
+	filters:SetScript("OnClick", function()
+		panel:Show()
+		panel.dismiss:Show()
+		paintBar()
+		Stable.PaintPanel()
+	end)
+	filters:HookScript("OnLeave", paintBar)
+	UI.AttachHint(filters, "Filters", "Narrow your mounts by speed, zone and more.")
+	UI.RegisterRow(bar, filters, "Filter mounts")
+	bar.filters = filters
+	_G.SpeedsterMountFilterButton = filters
+
 	local search = CreateFrame("EditBox", nil, bar, "BackdropTemplate")
 	search:SetSize(130, BAR_H)
-	search:SetPoint("RIGHT", sort, "LEFT", -6, 0)
+	search:SetPoint("RIGHT", filters, "LEFT", -6, 0)
 	search:SetAutoFocus(false)
 	search:SetFontObject(ChatFontNormal)
 	search:SetTextInsets(10, 8, 0, 0)
@@ -430,18 +585,19 @@ local function buildBar()
 end
 
 -- The stage and filters stay put while the cards scroll below them.
-function Stable.Build(panel)
-	body, cards, chosen = panel, {}, nil
-	pinned = panel.hcCreatePinned(-BAR_Y + BAR_H + 8)
+function Stable.Build(content)
+	body, cards, chosen = content, {}, nil
+	pinned = content.hcCreatePinned(-BAR_Y + BAR_H + 8)
 	pinned.hcColumns = 1
 	buildStage()
 	buildBar()
+	buildPanel()
 	empty = UI.FontString(body, "GameFontHighlight", "muted")
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
 	empty:SetText("Nothing matches. All brings every mount back.")
-	UI.OnRefresh(panel, arrange)
+	UI.OnRefresh(content, arrange)
 	return arrange()
 end
 
 -- For the tests.
-function Stable.Parts() return stage, bar, cards, shown, chosen, empty end
+function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel end

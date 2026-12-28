@@ -15,6 +15,27 @@ local function emblem(texture, cell)
 end
 Art.Emblem = emblem
 
+-- The leather and gold of the wheel as a panel of any size: nine pieces of one
+-- texture, so the trim and corner studs never stretch.
+function Art.Plaque(parent)
+	local corner, u, v = 24, 48 / 512, 48 / 256
+	local across = { { 0, u }, { u, 1 - u }, { 1 - u, 1 } }
+	local down = { { 0, v }, { v, 1 - v }, { 1 - v, 1 } }
+	for column, x in ipairs(across) do
+		for row, y in ipairs(down) do
+			local piece = parent:CreateTexture(nil, "BACKGROUND")
+			piece:SetTexture(Art.PATH .. "MountPlaque")
+			piece:SetTexCoord(x[1], x[2], y[1], y[2])
+			local left, right = column == 3 and "RIGHT" or "LEFT", column == 1 and "LEFT" or "RIGHT"
+			local top, bottom = row == 3 and "BOTTOM" or "TOP", row == 1 and "TOP" or "BOTTOM"
+			piece:SetPoint("TOPLEFT", parent, top .. left,
+				column == 1 and 0 or column == 2 and corner or -corner, row == 1 and 0 or row == 2 and -corner or corner)
+			piece:SetPoint("BOTTOMRIGHT", parent, bottom .. right,
+				column == 1 and corner or column == 2 and -corner or 0, row == 1 and -corner or row == 2 and corner or 0)
+		end
+	end
+end
+
 function Art.Node(parent, size, level)
 	local node = CreateFrame("Frame", nil, parent)
 	node:SetSize(size, size)

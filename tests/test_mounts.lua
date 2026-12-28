@@ -571,9 +571,14 @@ do
         for index, mount in ipairs(St.List()) do out[index] = mount.id end
         return table.concat(out, " ")
     end
-    local function part(name) local stage, bar, cards, shown, chosen, empty = St.Parts()
-        return ({ stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen, empty = empty })[name] end
+    local function part(name) local stage, bar, cards, shown, chosen, empty, panel = St.Parts()
+        return ({ stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen, empty = empty, panel = panel })[name] end
     local function click(button) button:GetScript("OnClick")(button, "LeftButton") end
+    local function chip(label)
+        for _, button in ipairs(part("panel").chips) do
+            if button:IsShown() and (button.more and "more" or button.name) == label then return button end
+        end
+    end
     eq(names(), "21 20 10 11", "favourites first, then by name")
     eq(part("chosen").id, 21, "the first mount is on the stage")
     eq(part("stage").name:GetText(), "White Ram", "with its name")
@@ -600,15 +605,51 @@ do
     ns.db.mounts.stable_sort = "FASTEST"; eq(names():match("^%d+"), "11", "fastest first")
     HC.Settings:Show("Mounts", "Stable")
     eq(S.pageErrors(HC), "", "the page takes mixed speeds")
-    local slow, fast = part("bar").speeds[1], part("bar").speeds[2]
-    eq(slow:IsShown() and fast:IsShown(), true, "both speeds are offered when you own both")
     ns.db.mounts.stable_sort = "NAME"
-    click(fast); eq(names(), "11", "100% shows the fast ones")
-    click(slow); eq(names(), "20 10 21", "60% shows the others instead")
-    click(slow); eq(names(), "20 10 11 21", "clicking it again turns it off")
-    click(fast); click(part("bar").all); eq(names(), "20 10 11 21", "and All clears it")
+    eq(part("panel"):IsShown(), false, "the filters are out of the way")
+    click(part("bar").filters)
+    eq(part("panel"):IsShown(), true, "until asked for")
+    click(chip("100%")); eq(names(), "11", "100% shows the fast ones")
+    eq(part("bar").filters.text, "Filters (1)", "the button says a filter is on")
+    eq(chip("60%").count, 3, "each choice counts what it would show")
+    click(chip("60%")); eq(names(), "20 10 21", "60% shows the others instead")
+    click(chip("60%")); eq(names(), "20 10 11 21", "clicking it again turns it off")
+    click(chip("100%")); click(part("bar").all); eq(names(), "20 10 11 21", "and All clears it")
+    eq(part("bar").filters.text, "Filters", "with nothing left on")
+
+    -- By zone: ridden there, or set for it.
+    M.data().counts["zone:1427"] = { [10] = 2 }; M.data().rules["zone:1427"] = 21
+    M.data().counts["zone:1426"] = { [20] = 1 }
+    click(part("bar").all)
+    eq(part("panel").chips[3].name, "Dun Morogh (here)", "the zone you're in comes first")
+    click(chip("Searing Gorge")); eq(names(), "10 21", "a zone shows mounts ridden or set there")
+    eq(chip("100%").count, 0, "counts allow for the other filters")
+    click(part("bar").families[1]); eq(names(), "10", "a gold icon narrows it further")
+    click(part("bar").all)
+    click(chip("Not ridden yet")); eq(names(), "10 21", "not ridden yet")
+    click(chip("Never picked")); eq(names(), "", "one choice from each line")
+    M.SetHidden(M.Find(21), true); eq(names(), "21", "never picked"); M.SetHidden(M.Find(21), false)
+
+    -- A long list of zones folds up, but keeps the one you chose.
+    local info = C_Map.GetMapInfo
+    C_Map.GetMapInfo = function(id) return id >= 2000 and { name = "Zone " .. id, mapType = 3, parentMapID = 1415 } or info(id) end
+    for id = 2001, 2020 do M.data().counts["zone:" .. id] = { [10] = 1 } end
+    click(part("bar").all)
+    eq(chip("Zone 2020"), nil, "twenty zones don't fill the panel")
+    eq(chip("more").more, 17, "the rest are counted")
+    click(chip("more")); click(chip("Zone 2020"))
+    eq(names(), "10", "and can be reached")
+    click(part("panel").dismiss)
+    eq(part("panel"):IsShown(), false, "clicking elsewhere closes it")
+    click(part("bar").filters)
+    eq(chip("Zone 2020") ~= nil and chip("more") ~= nil, true, "folded again, with the chosen zone in view")
+    for _, button in ipairs(part("panel").chips) do
+        if button:IsShown() then eq(button.points[1][2] + button:GetWidth() <= part("panel"):GetWidth() - 10, true, "choices stay inside the panel") end
+    end
+    click(part("panel").dismiss)
+    C_Map.GetMapInfo = info
+    M.data().counts = { town = { [11] = 4, [20] = 1 }, wild = { [20] = 5 } }; M.data().rules = {}
     MOUNTS[11][2] = kind; M.Forget(); ns.MountStable.ClearFilters()
-    eq(slow:IsShown() or fast:IsShown(), false, "one speed leaves nothing to choose")
 
     -- Filters.
     ns.db.mounts.stable_sort = "NAME"
@@ -641,7 +682,7 @@ do
     contains(card.meta:GetText(), "Rams\n", "family and rides have a line each")
     eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
 end
--- Every family and both speeds still leave room to search.
+-- Every family still leaves room to search.
 do
     for id, kind in ipairs({ 455, 457, 461, 463, 465, 467, 241, 470 }) do MOUNTS[600 + id] = { "Mount " .. id, kind, true } end
     MOUNTS[620] = { "Strider", 471, true }; MOUNTS[621] = { "Oddity", 1, true }
@@ -650,7 +691,7 @@ do
     local count = 0
     for _, button in ipairs(bar.families) do if button:IsShown() then count = count + 1 end end
     eq(count >= 10, true, "a full row of families")
-    eq(bar.search:GetWidth() >= 80, true, "leaves room to search")
+    eq(bar.search:GetWidth() >= 72, true, "leaves room to search")
 end
 local odd = load({ mounts = { stable_sort = "RARITY" } })
 eq(odd.db.mounts.stable_sort, "FAVOURITE", "an unknown order falls back")
