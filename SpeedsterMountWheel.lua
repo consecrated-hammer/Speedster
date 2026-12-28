@@ -423,11 +423,15 @@ local function placeTip(entry)
 	tip:SetPoint(side > 0 and "LEFT" or "RIGHT", frame, "CENTER", side * away, y)
 end
 
+-- The ring entry to light: the open family while the pointer is on one of its
+-- mounts, since the end of a fan can sit beside another family.
+local function litEntry() return selected and (openFamily or selected) end
+
 local function place(node, radius, grown, alpha)
 	local entry = node.entry
 	node:ClearAllPoints()
 	node:SetPoint("CENTER", frame, "CENTER", math.sin(entry.angle) * radius, math.cos(entry.angle) * radius)
-	node.grow = node.grow + ((entry == selected and 1 or 0) - node.grow) * grown
+	node.grow = node.grow + (((entry == selected or entry == litEntry()) and 1 or 0) - node.grow) * grown
 	local size = node.size * (1 + 0.28 * node.grow)
 	node:SetSize(size, size)
 	node.emblem:SetSize(size * 1.25, size * 1.25)
@@ -457,8 +461,9 @@ function W.Update(elapsed)
 	for _, node in ipairs(fanNodes) do
 		if node.entry then place(node, RING_R + (FAN_R - RING_R) * fan, grown, fan) end
 	end
-	frame.pointer:SetShown(selected ~= nil)
-	if selected then frame.pointer:SetRotation(-selected.angle) end
+	local lit = litEntry()
+	frame.pointer:SetShown(lit ~= nil)
+	if lit then frame.pointer:SetRotation(-lit.angle) end
 	Art.Turn(model, elapsed * 0.6)
 end
 

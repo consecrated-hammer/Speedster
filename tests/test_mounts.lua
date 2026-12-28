@@ -294,6 +294,40 @@ W.Point(192, horses.angle)
 eq(W.Selected().kind, "mount", "moving outwards picks one of its mounts")
 eq(W.Selected().mount.family, "horse", "from the open family")
 W.Update(0.016)
+-- The family stays lit while the pointer is on any of its mounts, however far
+-- round the fan reaches.
+do
+    local wheel, cursor, beam, family = SpeedsterMountWheel, GetCursorPosition, nil, nil
+    wheel.pointer.SetRotation = function(_, angle) beam = -angle end
+    for _, node in ipairs(wow.frames) do if rawget(node, "entry") == horses then family = node end end
+    local function at(radius, angle)
+        local x, y = wheel:GetCenter()
+        local scale = wheel:GetEffectiveScale()
+        GetCursorPosition = function() return (x + math.sin(angle) * radius) * scale, (y + math.cos(angle) * radius) * scale end
+        W.Update(1)
+    end
+    at(112, horses.angle)
+    local seen, far = {}, 0
+    for step = -90, 90 do
+        at(192, horses.angle + math.rad(step))
+        local entry = W.Selected()
+        if entry.kind ~= "mount" then at(112, horses.angle)
+        else
+            seen[entry.mount.id], far = true, math.max(far, math.abs(entry.angle - horses.angle))
+            eq(beam, horses.angle, "the beam stays on the family")
+            eq(family.grow, 1, "and so does its glow")
+        end
+    end
+    local count = 0
+    for _ in pairs(seen) do count = count + 1 end
+    eq(count, 13, "for every mount in the fan")
+    eq(far > math.rad(30), true, "even those beside another family")
+    at(112, horses.angle + math.pi)
+    eq(family.grow, 0, "it goes out when another family is picked")
+    at(0, 0)
+    eq(wheel.pointer:IsShown(), false, "and the middle lights nothing")
+    GetCursorPosition = cursor
+end
 W.Point(300, 0)
 eq(W.Selected(), nil, "past the edge nothing is picked")
 W.Close()
