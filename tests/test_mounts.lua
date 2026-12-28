@@ -804,6 +804,21 @@ do
     M.data().rules = {}; St.ClearFilters()
     eq(stage.favourite:GetWidth() + stage.where:GetWidth() + stage.hide:GetWidth() + 12 <= ns.HammerCore.UI.CONTENT_WIDTH - 322 - 24, true, "the buttons fit")
 
+    -- Practice lends every mount, so the whole page can be tried without one.
+    local saved = M.cfg().rules
+    M.SetPractice(true); HC.Settings:Show("Mounts", "Stable")
+    contains(names(), "81", "practice mounts count as owned")
+    for _, card in ipairs(part("cards")) do if card:IsShown() and card.mount.id == 81 then click(card) end end
+    eq(part("chosen").id, 81, "a borrowed mount takes the stage")
+    eq(stage.where:IsShown(), true, "with somewhere to ride")
+    eq(note("cost"), "100 gold", "and its price")
+    click(stage.where); click(places.top[1])
+    eq(M.data().rules["zone:1426"], 81, "practice remembers the place")
+    eq(saved["zone:1426"], nil, "without saving it")
+    click(places.dismiss)
+    M.SetPractice(false); eq(M.data().rules["zone:1426"], nil, "and forgets it afterwards")
+    HC.Settings:Show("Mounts", "Stable")
+
     -- Hidden mounts stay in reach, at the end.
     click(part("cards")[1]); click(part("stage").hide)
     eq(M.IsHidden(M.Find(20)), true, "the eye hides the mount")

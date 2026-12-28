@@ -100,8 +100,9 @@ taps, holds and the wheel. It can't prove that a summon works straight after
 game.
 
 `SpeedsterMountLore.lua` holds each mount's price, requirements, seller and map
-spot. Blizzard's own journal supplies the flavour text, and its source text when
-the file has no entry. The data comes from AllTheThings' WoW Forever database
+spot, and its item's flavour text from Forever's game data. The mount journal's
+own description and source are blank on Forever so far; if Blizzard fills them in,
+the description wins and the source covers mounts the file lacks. The seller data comes from AllTheThings' WoW Forever database
 (MIT, credited in `THIRD-PARTY.md`), not from vanilla guides. After a Forever
 patch, compare it with `.contrib/.db/forever` in their repository and update the
 commit in `THIRD-PARTY.md`. Rank has no API here, so it's shown without saying

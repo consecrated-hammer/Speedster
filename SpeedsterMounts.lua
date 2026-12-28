@@ -134,7 +134,10 @@ function M.Collected()
 	local list = {}
 	for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
 		local mount = readMount(id, practice ~= nil and not M.PracticeOwn())
-		if mount then list[#list + 1] = mount end
+		if mount then
+			mount.missing = nil -- practice lends you the ones you don't own
+			list[#list + 1] = mount
+		end
 	end
 	table.sort(list, byName)
 	-- The journal can be empty for a moment after login; don't remember that.
