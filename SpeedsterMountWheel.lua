@@ -8,8 +8,9 @@ local M = ns.Mounts
 local W, Card = {}, {}
 ns.MountWheel, ns.MountCard = W, Card
 
-local ART = "Interface\\AddOns\\Speedster\\textures\\"
-local STAR, DICE, LUCK = 12, 13, 14 -- cells in the emblem sheet, 4 x 4
+local Art = ns.MountArt
+local ART, STAR, DICE, LUCK = Art.PATH, Art.STAR, Art.DICE, Art.LUCK
+local emblem, createNode = Art.Emblem, Art.Node
 local HUB = 70                     -- inside this the pointer picks nothing
 local RING_R, RING_OUT = 112, 150  -- families
 local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
@@ -37,13 +38,7 @@ end
 
 local frame, model, tip, hit, idle, closeButton, cogButton, hovered
 local scopeRows, ringNodes, fanNodes = {}, {}, {}
-local entries, openFamily, fanFrom, selected, held, openedStill, openedAt, shownModel, spin
-
-local function emblem(texture, cell)
-	texture:SetTexture(ART .. "MountEmblems")
-	local column, row = (cell - 1) % 4, math.floor((cell - 1) / 4)
-	texture:SetTexCoord(column / 4, (column + 1) / 4, row / 4, (row + 1) / 4)
-end
+local entries, openFamily, fanFrom, selected, held, openedStill, openedAt
 
 -- The leather and gold of the wheel as a panel of any size: nine pieces of one
 -- texture, so the trim and corner studs never stretch.
@@ -72,35 +67,6 @@ for _, family in ipairs(M.families) do familyEmblem[family.id] = family.emblem e
 -- Shortest signed way round from one angle to another.
 local function turn(from, to)
 	return (to - from + math.pi) % FULL - math.pi
-end
-
-local function createNode(parent, size, level)
-	local node = CreateFrame("Frame", nil, parent)
-	node:SetSize(size, size)
-	node:SetFrameLevel(level)
-	node.size, node.grow = size, 0
-	node.glow = node:CreateTexture(nil, "BACKGROUND")
-	node.glow:SetTexture(ART .. "MountGlow")
-	node.glow:SetBlendMode("ADD")
-	node.glow:SetPoint("CENTER")
-	node.glow:SetSize(size * 2, size * 2)
-	node.icon = node:CreateTexture(nil, "ARTWORK")
-	node.icon:SetPoint("TOPLEFT", 3, -3)
-	node.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-	node.mask = node:CreateMaskTexture()
-	node.mask:SetTexture(T.Media("Circle"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	node.mask:SetAllPoints(node.icon)
-	node.border = node:CreateTexture(nil, "OVERLAY")
-	node.border:SetTexture(ART .. "MountIconRing")
-	node.border:SetAllPoints(node)
-	node.emblem = node:CreateTexture(nil, "ARTWORK")
-	node.emblem:SetPoint("CENTER")
-	node.emblem:SetSize(size * 1.25, size * 1.25)
-	node.star = node:CreateTexture(nil, "OVERLAY", nil, 2)
-	emblem(node.star, STAR)
-	node.star:SetSize(16, 16)
-	node.star:SetPoint("TOPRIGHT", 3, 3)
-	return node
 end
 
 local function setNode(node, entry)
@@ -205,11 +171,9 @@ local function build()
 
 	-- The mount itself, drawn the way Blizzard's mount journal draws it. It
 	-- turns in the middle, and the ring hides the square corners.
-	model = CreateFrame("ModelScene", nil, frame, "NonInteractableModelSceneMixinTemplate")
-	model:SetSize(HUB * 2, HUB * 2)
+	model = Art.Model(frame, HUB * 2)
 	model:SetPoint("CENTER", frame, "CENTER")
 	model:SetFrameLevel(base + 1)
-	model:EnableMouse(false)
 	frame.hubEmblem = frame:CreateTexture(nil, "ARTWORK")
 	frame.hubEmblem:SetSize(104, 104)
 	frame.hubEmblem:SetPoint("CENTER")
@@ -374,65 +338,6 @@ function W.Point(distance, angle)
 	openFan((selected.picks or selected.kind == "family") and selected or nil)
 end
 
--- Turn the mount about its middle. Models stand on their origin, so without
--- the shift the feet sit in the centre and the head leaves the wheel.
-local function turnModel(actor, yaw)
-	local x, y = model.midX, model.midY
-	local cos, sin = math.cos(yaw), math.sin(yaw)
-	actor:SetYaw(yaw)
-	actor:SetPosition(y * sin - x * cos, -x * sin - y * cos, -model.midZ)
-end
-
--- Fit the camera to the mount. Blizzard's scene is set up for the journal's
--- much bigger window, where small mounts look small and big ones get cropped.
-local function frameModel(actor)
-	local x1, y1, z1, x2, y2, z2 = actor:GetActiveBoundingBox()
-	local camera = model:GetActiveCamera()
-	if not (x1 and y1 and z1 and x2 and y2 and z2 and camera) then return end
-	local long, high = math.max(x2 - x1, y2 - y1), z2 - z1
-	model.midX, model.midY, model.midZ = (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2
-	turnModel(actor, model.yaw + spin)
-	-- The field of view runs corner to corner, and the frame is square. The
-	-- extra length leaves room for the head as it turns towards the camera.
-	local side = math.max(long, high) * 1.08
-	local distance = side / (math.sqrt(2) * math.tan(model:GetCameraFieldOfView() / 2)) + long * 0.25
-	camera:SetTarget(0, 0, 0)
-	-- The journal's camera also dips and turns as it zooms in, which would
-	-- leave every mount too high in the hub.
-	camera:SetTargetSpline(nil)
-	camera:SetOrientationSpline(nil)
-	camera:SetMinZoomDistance(distance)
-	camera:SetMaxZoomDistance(distance)
-	camera:SetZoomDistance(distance)
-	camera:SnapAllInterpolatedValues()
-	model.ready = true
-	actor:Show()
-end
-
-local function showModel(mount)
-	mount = mount and mount.display and mount.scene and mount or nil
-	model:SetShown(mount ~= nil)
-	if mount == shownModel then return end
-	shownModel, spin, model.ready, model.actor = mount, 0, false, nil
-	if not mount then return end
-	model:TransitionToModelSceneID(mount.scene, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true)
-	local actor = model:GetActorByTag("unwrapped")
-	if not actor then return end
-	model.actor, model.yaw = actor, actor:GetYaw() or 0
-	actor:Hide()
-	-- The client only centres a model while loading it, so turnModel does it.
-	actor:SetUseCenterForOrigin(false, false, false)
-	actor:SetNormalizedScaleAggressiveness(0)
-	actor:SetRequestedScale(1)
-	actor:SetOnModelLoadedCallback(function()
-		if shownModel == mount then frameModel(actor) end
-	end)
-	actor:SetModelByCreatureDisplayID(mount.display, true)
-	actor:SetAnimationBlendOperation(Enum.ModelBlendOperation.None)
-	actor:SetAnimation(0)
-	if not model.ready and actor:IsLoaded() then frameModel(actor) end
-end
-
 local function buildTip()
 	tip = CreateFrame("Frame", nil, frame)
 	tip:SetWidth(TIP_WIDTH)
@@ -554,15 +459,14 @@ function W.Update(elapsed)
 	end
 	frame.pointer:SetShown(selected ~= nil)
 	if selected then frame.pointer:SetRotation(-selected.angle) end
-	spin = (spin + elapsed * 0.6) % FULL
-	if model.ready then turnModel(model.actor, model.yaw + spin) end
+	Art.Turn(model, elapsed * 0.6)
 end
 
 function W.Describe()
 	local mount = selected and selected.mount or nil
 	tip:SetShown(selected ~= nil)
 	idle:SetShown(selected == nil)
-	showModel(mount)
+	Art.Show(model, mount)
 	-- An emblem fills the middle for random picks and while a model loads.
 	frame.hubEmblem:SetShown(selected ~= nil and not model.ready)
 	if selected then
@@ -586,7 +490,7 @@ function W.Open(fromKey)
 	if not frame then build(); buildTip() end
 	ns.MountCard.Hide()
 	entries = gather()
-	selected, shownModel, openedAt, spin = nil, nil, GetTime(), 0
+	selected, model.mount, openedAt = nil, nil, GetTime()
 	tip.entry = nil
 	held, openedStill = fromKey and true or false, not M.Moving()
 	openFamily = false

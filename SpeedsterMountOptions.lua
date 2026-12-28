@@ -198,38 +198,7 @@ local function remembered(panel, y)
     end, "Zones you ride in will appear here.")
 end
 
-local familyNames = {}
-for _, family in ipairs(M.families) do familyNames[family.id] = family.name end
-
-local function stable(panel, y)
-    _, y = UI.Text(panel, "Favourites are picked more often. Hidden mounts are never picked.", y)
-    y = y - 6
-    return list(panel, y, function(row, render)
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(26, 26)
-        row.icon:SetPoint("LEFT", 6, 0)
-        row.label:SetPoint("LEFT", 42, 0)
-        row.detail:SetPoint("LEFT", 260, 0)
-        row.hide = UI.Button(row, 64, 24)
-        row.hide:SetPoint("RIGHT", -8, 0)
-        row.hide:SetScript("OnClick", function() M.SetHidden(row.item, not M.IsHidden(row.item)); render() end)
-        row.favourite = UI.Button(row, 90, 24)
-        row.favourite:SetPoint("RIGHT", row.hide, "LEFT", -6, 0)
-        row.favourite:SetScript("OnClick", function() M.SetFavourite(row.item, not M.IsFavourite(row.item)); render() end)
-    end, function(row, mount)
-        local hidden, favourite = M.IsHidden(mount), M.IsFavourite(mount)
-        row.icon:SetTexture(mount.icon)
-        row.label:SetText(mount.name)
-        T.Text(row.label, favourite and "accent" or "text")
-        row.detail:SetText(familyNames[mount.family])
-        row.hide:SetText(hidden and "Show" or "Hide")
-        row.favourite:SetText(favourite and "Unfavourite" or "Favourite")
-        row.icon:SetAlpha(hidden and 0.35 or 1)
-        row.label:SetAlpha(hidden and 0.5 or 1)
-    end, M.Collected, "Your mounts will appear here once you have one.")
-end
-
 function ns.addMountSettings()
     HC.Settings:NewPage({ name = "Mounts", description = "Tap your speed key to ride, hold it for the mount wheel.",
-        tabs = { { name = "Riding", build = riding }, { name = "Remembered", build = remembered }, { name = "Stable", build = stable } } })
+        tabs = { { name = "Riding", build = riding }, { name = "Remembered", build = remembered }, { name = "Stable", build = ns.MountStable.Build } } })
 end

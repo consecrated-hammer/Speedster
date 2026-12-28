@@ -66,7 +66,9 @@ per-character saved settings, and rows dim when the first switch is off.
 | Riding | Practice mounts (dev builds only) | `practice_mounts`, Every mount |
 | Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
 | Remembered | Zone, group and everywhere else mounts | `rules` |
-| Stable | Favourite and hidden, per mount | `favourites`, `hidden` |
+| Stable | Favourite (star) and hidden (eye), per mount | `favourites`, `hidden` |
+| Stable | Sort mounts | `stable_sort`, Favourites first |
+| Stable | Family, favourites and search filters | Not saved; clear at a reload |
 
 ## Findings and implementation priorities
 

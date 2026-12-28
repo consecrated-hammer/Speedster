@@ -14,8 +14,10 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true, practice_mounts = "ALL",
+	stable_sort = "FAVOURITE",
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
+local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, NAME = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
 local LISTS = { "rules", "counts", "streaks", "favourites", "hidden", "ridden" }
 
@@ -86,6 +88,7 @@ function M.InitDB(db)
 	end
 	if not NEW_PLACE[cfg.new_place] then cfg.new_place = DEFAULTS.new_place end
 	if not SCOPES[cfg.scope] then cfg.scope = DEFAULTS.scope end
+	if not STABLE_SORT[cfg.stable_sort] then cfg.stable_sort = DEFAULTS.stable_sort end
 	if cfg.practice_mounts ~= "OWN" then cfg.practice_mounts = "ALL" end
 	if cfg.wheel_at ~= "SCREEN" then cfg.wheel_at = "CURSOR" end
 	cfg.hold = math.max(0.15, math.min(0.6, cfg.hold))
@@ -183,6 +186,14 @@ end
 local function speedOf(mount, best)
 	if mount.type == MATCHES_RIDING then return best or 60 end
 	return FAST[mount.type] and 100 or 60
+end
+
+function M.Speed(mount) return speedOf(mount) end
+
+-- Every ride counts as either in town or out of it.
+function M.Rides(mount)
+	local counts = data().counts
+	return (counts.town and counts.town[mount.id] or 0) + (counts.wild and counts.wild[mount.id] or 0)
 end
 
 -- What can be ridden right now. `all` includes slower mounts.
@@ -288,8 +299,7 @@ function M.Details(mount)
 	table.sort(places)
 	if #places > 3 then places = { places[1], places[2], (#places - 2) .. " more places" } end
 	if #places > 0 then lines[#lines + 1] = "Your mount " .. table.concat(places, ", ") end
-	-- Every ride counts as either in town or out of it.
-	local total = (counts.town and counts.town[mount.id] or 0) + (counts.wild and counts.wild[mount.id] or 0)
+	local total = M.Rides(mount)
 	local key = zone and "zone:" .. zone
 	local here = key and counts[key] and counts[key][mount.id] or 0
 	if total == 0 then lines[#lines + 1] = "Not ridden yet"

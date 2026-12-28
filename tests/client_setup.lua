@@ -115,3 +115,35 @@ client.Lifecycle = function(...)
     ride()
     return lifecycle(...)
 end
+
+-- The first time the Stable page is up: point at, click and drag all of it,
+-- and search for something that isn't there.
+local advance, visited = client.Advance, false
+client.Advance = function(...)
+    local stage = _G.SpeedsterMountStage
+    if visited or not (stage and wow.Visible(stage)) then return advance(...) end
+    visited = true
+    local step, page = client.step, stage:GetParent():GetParent()
+    client.step = "Mount stable"
+    for index = #wow.frames, 1, -1 do -- cards before the filters above them
+        local frame = wow.frames[index]
+        local node, inside = frame, false
+        while node do inside = inside or node == page; node = rawget(node, "parent") end
+        if inside and wow.Visible(frame) then
+            for _, script in ipairs({ "OnEnter", "OnMouseDown", "OnUpdate", "OnMouseUp", "OnUpdate" }) do
+                if frame.scripts[script] then client.Try(frame.scripts[script], frame, 0.05) end
+            end
+            if frame.scripts.OnClick then client.Try(wow.Click, frame, "LeftButton") end
+            if frame.scripts.OnTextChanged then
+                for _, text in ipairs({ "zzz", "sample", "" }) do
+                    frame:SetText(text)
+                    client.Try(frame.scripts.OnTextChanged, frame, true)
+                end
+                client.Try(frame.scripts.OnEscapePressed, frame)
+            end
+            if frame.scripts.OnLeave then client.Try(frame.scripts.OnLeave, frame) end
+        end
+    end
+    client.step = step
+    return advance(...)
+end

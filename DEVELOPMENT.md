@@ -99,6 +99,13 @@ taps, holds and the wheel. It can't prove that a summon works straight after
 `/cancelform`, how models sit in the hub, or how the hold feels. Check those in
 game.
 
+`SpeedsterMountStable.lua` draws the Stable page and `SpeedsterMountArt.lua` holds
+the round icons, emblems and models it shares with the wheel. Its filters only use
+what Forever or Speedster really records: family and speed from the mount type,
+favourites, and rides. Changing a favourite repaints without sorting, so cards
+don't move under the pointer. `MountStage.tga` is a generated scene and
+`MountMarks.tga` holds the stars and eyes, in four 64 px cells.
+
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
 made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` and
 `MountDivider.tga` are cut from the ring's leather, trim and stud. The pointer,

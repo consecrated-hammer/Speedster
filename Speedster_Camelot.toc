@@ -20,9 +20,11 @@
 Libs\HammerCore\HammerCore.xml
 SpeedsterReminders.lua
 SpeedsterMounts.lua
+SpeedsterMountArt.lua
 SpeedsterMountWheel.lua
 SpeedsterCore.lua
 Setup.lua
 SpeedsterDiagnostics.lua
+SpeedsterMountStable.lua
 SpeedsterMountOptions.lua
 SpeedsterOptions.lua

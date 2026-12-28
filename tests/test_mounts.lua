@@ -455,13 +455,14 @@ CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD = 1, 1
 Enum = Enum or {}
 Enum.ModelBlendOperation = Enum.ModelBlendOperation or { None = 0 }
 local quiet = { __index = function() return function() end end }
+local tall = 3
 local at, yaw, centred, aim, far = { 0, 0, 0 }, 0.5, true, nil, nil
 local actor = setmetatable({
     GetYaw = function() return 0.5 end,
     SetYaw = function(_, value) yaw = value end,
     SetPosition = function(_, x, y, z) at = { x, y, z } end,
     SetUseCenterForOrigin = function(_, x, y, z) centred = x or y or z end,
-    GetActiveBoundingBox = function() return -1, -0.5, 0, 2, 0.5, 3 end,
+    GetActiveBoundingBox = function() return -1, -0.5, 0, 2, 0.5, tall end,
     SetOnModelLoadedCallback = function(self, fn) self.loaded = fn end,
     SetModelByCreatureDisplayID = function(self) self.loaded(self) end,
     IsLoaded = function() return true end,
@@ -499,7 +500,103 @@ eq(centred, false, "nothing else moves it as well")
 eq(aim[1] == 0 and aim[2] == 0 and aim[3] == 0, true, "the camera looks at the middle")
 eq(dip, nil, "and stays on it when zoomed in"); eq(tilt, nil, "without turning")
 eq(far > 3, true, "from far enough back to see all of it")
+
+-- The Stable's stage draws with the same code, but stands mounts on its floor.
+local floor
+HC.Settings:Show("Mounts", "Stable")
+ns.MountStable.Parts().turner:GetScript("OnUpdate")(ns.MountStable.Parts().turner, 0.1)
+floor = at[3]
+tall = 1; actor.loaded(actor)
+eq(math.abs(at[3] - floor) < 1e-6, true, "a low mount and a tall one stand on the same floor")
+eq(at[3] < -1, true, "with the feet near the bottom, not the middle")
+tall = 3
+do
+    local stage, was = ns.MountStable.Parts(), yaw
+    local x = 100
+    local cursor = GetCursorPosition
+    GetCursorPosition = function() return x, 0 end
+    stage.turner:GetScript("OnMouseDown")(stage.turner)
+    was = yaw; stage.turner:GetScript("OnUpdate")(stage.turner, 1)
+    eq(yaw, was, "holding a mount stops it turning")
+    x = 150; stage.turner:GetScript("OnUpdate")(stage.turner, 0)
+    eq(yaw ~= was, true, "dragging turns it")
+    stage.turner:GetScript("OnMouseUp")(stage.turner)
+    GetCursorPosition = cursor
+end
 CreateFrame = create
+
+-- The Stable page.
+ns, HC, world, M = load()
+do
+    local St = ns.MountStable
+    for _, mount in ipairs(M.Collected()) do M.SetFavourite(mount, mount.id == 21) end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(S.pageErrors(HC), "", "the Stable builds")
+    local function names()
+        local out = {}
+        for index, mount in ipairs(St.List()) do out[index] = mount.id end
+        return table.concat(out, " ")
+    end
+    local function part(name) local stage, bar, cards, shown, chosen, empty = St.Parts()
+        return ({ stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen, empty = empty })[name] end
+    local function click(button) button:GetScript("OnClick")(button, "LeftButton") end
+    eq(names(), "21 20 10 11", "favourites first, then by name")
+    eq(part("chosen").id, 21, "the first mount is on the stage")
+    eq(part("stage").name:GetText(), "White Ram", "with its name")
+    contains(part("stage").kind:GetText(), "Rams", "and family")
+
+    -- The star is the favourite button, and nothing jumps when it's clicked.
+    local third = part("cards")[3]
+    eq(third.mount.id, 10, "third card")
+    click(third.star)
+    eq(M.IsFavourite(M.Find(10)), true, "a card's star makes it a favourite")
+    eq(third.mount.id, 10, "and leaves the card where it was")
+    eq(part("chosen").id, 21, "and the stage alone")
+    click(third)
+    eq(part("chosen").id, 10, "clicking the card puts it on the stage")
+    click(part("stage").favourite)
+    eq(M.IsFavourite(M.Find(10)), false, "the stage's star takes it off again")
+
+    -- Orders.
+    M.data().counts.town = { [11] = 4, [20] = 1 }; M.data().counts.wild = { [20] = 5 }
+    ns.db.mounts.stable_sort = "RIDDEN"; eq(names(), "20 11 10 21", "most ridden counts town and wild")
+    ns.db.mounts.stable_sort = "NAME"; eq(names(), "20 10 11 21", "by name")
+    local kind = MOUNTS[11][2]
+    MOUNTS[11][2] = 470; M.Forget()
+    ns.db.mounts.stable_sort = "FASTEST"; eq(names():match("^%d+"), "11", "fastest first")
+    MOUNTS[11][2] = kind; M.Forget()
+
+    -- Filters.
+    ns.db.mounts.stable_sort = "NAME"
+    St.SetFilter("family", "ram"); eq(names(), "20 21", "one family")
+    eq(part("chosen").family, "ram", "the stage follows the filter")
+    St.SetFilter("starred", true); eq(names(), "21", "and favourites only")
+    St.SetFilter("text", "zzz"); eq(names(), "", "and a search")
+    eq(part("empty"):IsShown(), true, "no match says so")
+    click(part("bar").all)
+    eq(names(), "20 10 11 21", "All clears everything")
+    eq(part("empty"):IsShown(), false, "and the message goes")
+    St.SetFilter("text", "BROWN"); eq(names(), "10", "search ignores capitals")
+    St.SetFilter("text", "rams"); eq(names(), "20 21", "and finds a family")
+    St.ClearFilters()
+    local lit = {}
+    for _, button in ipairs(part("bar").families) do if button:IsShown() then lit[#lit + 1] = button.id end end
+    eq(table.concat(lit, " "), "horse ram", "only families you own are offered")
+
+    -- Hidden mounts stay in reach, at the end.
+    click(part("cards")[1]); click(part("stage").hide)
+    eq(M.IsHidden(M.Find(20)), true, "the eye hides the mount")
+    contains(part("cards")[1].meta:GetText(), "Never picked", "and the card says so")
+    eq(names(), "10 11 21 20", "hidden mounts sort last")
+    click(part("stage").hide)
+    eq(M.IsHidden(M.Find(20)), false, "and the eye brings it back")
+
+    -- A long name has room: it stops before the star.
+    local card = part("cards")[1]
+    eq(card.text:GetWidth() + 66 + 31 <= card:GetWidth(), true, "names stay clear of the star")
+end
+local odd = load({ mounts = { stable_sort = "RARITY" } })
+eq(odd.db.mounts.stable_sort, "FAVOURITE", "an unknown order falls back")
 
 -- Random opens like a family: any mount, or favourites only.
 local function lucky(choice)
