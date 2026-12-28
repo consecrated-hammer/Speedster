@@ -734,16 +734,9 @@ local function buildStage()
 			note.title:SetPoint("TOPLEFT")
 			note.title:SetText(spec[2])
 		end
-		local inset = spec[2] and 46 or 12
+		local inset = spec[2] and 46 or 0
 		note.text = UI.FontString(note, spec[2] and "GameFontHighlightSmall" or "GameFontNormal")
-		if not spec[2] then -- the quote, in gold beside a gold line
-			note.text:SetTextColor(1, 0.82, 0.4)
-			local line = note:CreateTexture(nil, "ARTWORK")
-			line:SetColorTexture(T.Unpack("accent"))
-			line:SetWidth(2)
-			line:SetPoint("TOPLEFT")
-			line:SetPoint("BOTTOMLEFT")
-		end
+		if not spec[2] then note.text:SetTextColor(1, 0.82, 0.4) end -- the quote, in gold
 		note.text:SetPoint("TOPLEFT", inset, 0)
 		note.text:SetWidth(wide - inset)
 		note.text:SetJustifyH("LEFT")
