@@ -127,7 +127,7 @@ local function createScopeRow(parent)
 end
 
 local function saveScope(scope)
-	M.cfg().scope = scope
+	M.SetScope(scope)
 	for _, row in ipairs(scopeRows) do
 		row.text:SetText(SCOPE_NAMES[scope])
 		for index, dot in ipairs(row.dots) do
@@ -138,7 +138,7 @@ end
 
 local function cycleScope(delta)
 	for index, scope in ipairs(SCOPE_ORDER) do
-		if scope == M.cfg().scope then
+		if scope == M.Scope() then
 			return saveScope(SCOPE_ORDER[(index - 1 - delta) % #SCOPE_ORDER + 1])
 		end
 	end
@@ -151,7 +151,7 @@ local function commit()
 		HC.Print("no favourites yet. Set some on the Mounts page, or in your mount journal.")
 		return
 	end
-	if entry then M.Choose(entry.choice, M.cfg().scope) end
+	if entry then M.Choose(entry.choice, M.Scope()) end
 end
 
 local function build()
@@ -204,7 +204,13 @@ local function build()
 	if shifts then
 		hit:SetAttribute("useOnKeyDown", false)
 		hit:SetAttribute("type1", "macro")
-		hit:SetAttribute("macrotext1", "/cancelform")
+		-- Only a click that's about to ride leaves the form: not closing the
+		-- wheel, remembering on the move or practising.
+		hit:SetScript("PreClick", function(self)
+			if InCombatLockdown() then return end
+			local rides = selected and not selected.none and not M.InPractice() and not M.Moving()
+			self:SetAttribute("macrotext1", rides and "/cancelform" or "")
+		end)
 	end
 	hit:SetScript("PostClick", function(_, button)
 		if button == "LeftButton" and selected then commit() else W.Close() end
@@ -545,7 +551,7 @@ function W.Open(fromKey)
 		setNode(ringNodes[index], entry)
 	end
 	for index = #entries + 1, #ringNodes do ringNodes[index]:Hide(); ringNodes[index].entry = nil end
-	saveScope(M.cfg().scope)
+	saveScope(M.Scope())
 
 	local scale = M.cfg().wheel_scale
 	frame:SetScale(scale)

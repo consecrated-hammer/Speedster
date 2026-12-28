@@ -524,6 +524,66 @@ M.SetFavourite(M.Find(20), true)
 lucky("favourite")
 eq(summoned[#summoned], 20, "favourites only rides a favourite")
 
+-- A cast cut short and another mount ridden instead: the ride counts for the
+-- mount that turned up.
+ns, HC, world, M = load()
+local function total(id)
+    local n = 0
+    for _, list in pairs(ns.db.mounts.counts) do n = n + (list[id] or 0) end
+    return n
+end
+M.Summon(M.Find(20), "new")
+state.mounted, state.active = true, 21
+M.OnMountChanged()
+eq(total(20), 0, "a cancelled summon isn't counted")
+eq(total(21) > 0, true, "the mount you got on is")
+state.mounted, state.active = false, nil
+M.OnMountChanged()
+
+-- Asking what a tap would do doesn't use up a random pick.
+ns.db.mounts.new_place = "RANDOM"
+local roll, rolls = math.random, 0
+math.random = function(...) rolls = rolls + 1; return roll(...) end
+contains(M.Explain(), "a random mount here", "a random policy names no mount")
+eq(rolls, 0, "and explaining it rolls nothing")
+math.random = roll
+ns.db.mounts.new_place = "LEARNED"
+
+-- Practice keeps its own scope.
+ns.db.mounts.scope = "zone"
+M.SetPractice(true)
+ns.MountWheel.Open(false)
+for _, frame in ipairs(wow.frames) do
+    if frame.parent == SpeedsterMountWheel and frame.scripts.OnMouseWheel then frame.scripts.OnMouseWheel(frame, 1) end
+end
+eq(M.Scope() ~= "zone", true, "scrolling changes it in practice")
+eq(ns.db.mounts.scope, "zone", "and leaves the saved one alone")
+M.SetPractice(false)
+eq(M.Scope(), "zone", "which is back afterwards")
+
+-- A druid's click only leaves a form when it's about to ride.
+ns, HC, world, M = load("DRUID")
+ns.MountWheel.Open(false)
+local click
+for _, frame in ipairs(wow.frames) do
+    if frame.parent == SpeedsterMountWheel and frame.scripts.PostClick then click = frame end
+end
+local function payload(pointing)
+    ns.MountWheel.Open(false)
+    if pointing then ns.MountWheel.Point(112, ns.MountWheel.Entries()[2].angle) else ns.MountWheel.Point(0, 0) end
+    if click.scripts.PreClick then click.scripts.PreClick(click, "LeftButton") end
+    return click:GetAttribute("macrotext1")
+end
+eq(payload(true), "/cancelform", "riding leaves the form")
+eq(payload(false), "", "closing the wheel doesn't")
+state.moving = true
+eq(payload(true), "", "nor does remembering on the move")
+state.moving = false
+M.SetPractice(true)
+eq(payload(true), "", "nor does practice")
+M.SetPractice(false)
+eq(payload(true), "/cancelform", "and it's back after practice")
+
 -- The only mount of its family wears the family's emblem among other emblems.
 -- With just a few mounts they all keep their own icons.
 local function ringMount(name)

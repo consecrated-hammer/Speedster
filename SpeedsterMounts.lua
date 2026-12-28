@@ -377,7 +377,9 @@ end
 
 -- What a tap does here. Returns the mount and why: "group", "zone" or "all"
 -- (remembered), "only", "new" (picked for you) or "ask" (open the wheel).
-function M.Decide(list)
+-- With peek, a policy that would roll says which kind of roll (fourth value)
+-- instead of making it.
+function M.Decide(list, peek)
 	local rules, zone = data().rules, M.Zone()
 	local order = { zone and "zone:" .. zone or false, "all" }
 	if grouped() then table.insert(order, 1, "group") end
@@ -388,9 +390,13 @@ function M.Decide(list)
 	if #list == 1 then return list[1], "only" end
 	local mode = M.cfg().new_place
 	if mode == "WHEEL" then return nil, "ask" end
-	if mode ~= "LEARNED" then return pickRandom(list, mode == "FAVOURITE"), "new" end
+	if mode ~= "LEARNED" then
+		if peek then return nil, "new", nil, mode == "FAVOURITE" and FAVOURITE or RANDOM end
+		return pickRandom(list, mode == "FAVOURITE"), "new"
+	end
 	local ranked, scores = M.Rank(list)
 	if scores[ranked[1]] > 0 then return ranked[1], "new" end
+	if peek then return nil, "new", nil, RANDOM end
 	return pickRandom(list), "new"
 end
 
@@ -453,17 +459,21 @@ function M.OnMountChanged()
 	if mounted == wasMounted then return end
 	wasMounted = mounted
 	if not mounted then return end
-	local summon = waiting
+	local summon, active = waiting, nil
 	waiting = nil
-	if summon and GetTime() - summon.at < 10 then
+	for _, mount in ipairs(M.Collected()) do
+		local _, _, _, on = C_MountJournal.GetMountInfoByID(mount.id)
+		if not secret(on) and on then active = mount; break end
+	end
+	-- A cast cut short may be followed by another mount, so what turned up
+	-- has to match what was asked for. If the journal can't say, trust it.
+	if summon and GetTime() - summon.at < 10 and (not active or active.id == summon.mount.id) then
 		learn(summon.mount, summon.source)
 		if ns.MountCard then ns.MountCard.Mounted() end
-	elseif M.cfg().learn_own and M.cfg().enabled and not practice then
-		for _, mount in ipairs(M.Collected()) do
-			local _, _, _, active = C_MountJournal.GetMountInfoByID(mount.id)
-			if not secret(active) and active then learn(mount, "own"); return end
-		end
+		return
 	end
+	if summon and ns.MountCard then ns.MountCard.Hide() end
+	if active and M.cfg().learn_own and M.cfg().enabled and not practice then learn(active, "own") end
 end
 
 -- Riding ---------------------------------------------------------------
@@ -591,6 +601,10 @@ end
 
 function M.InPractice() return practice ~= nil end
 
+-- What the wheel remembers a pick for. Practice has its own.
+function M.Scope() return data().scope end
+function M.SetScope(scope) data().scope = scope end
+
 local function copy(value)
 	if type(value) ~= "table" then return value end
 	local out = {}
@@ -602,7 +616,7 @@ function M.SetPractice(on)
 	press, sawDown, waiting, collected, lastRandom = nil, nil, nil, nil, nil
 	practice = nil
 	if on then
-		practice = {}
+		practice = { scope = M.cfg().scope }
 		-- Your own mounts come with copies of your favourites and what's learned.
 		local own = M.PracticeOwn()
 		for _, key in ipairs(LISTS) do practice[key] = own and copy(M.cfg()[key]) or {} end
@@ -620,7 +634,11 @@ function M.Explain()
 	if #list == 0 then return "no mount you can ride here; the speed key uses class movement" end
 	local copied, note = M.Copy()
 	if copied then return ("the speed key rides %s (%s)"):format(copied.name, note:sub(1, 1):lower() .. note:sub(2)) end
-	local mount, why, rule = M.Decide(list)
+	-- Explaining mustn't use up a random pick, or name one the tap won't make.
+	local last = lastRandom
+	local mount, why, rule, rolled = M.Decide(list, true)
+	lastRandom = last
+	if rolled then return "the speed key rides a " .. describe(rolled):lower() .. " here (nothing remembered here yet)" end
 	if why == "ask" then return "the speed key opens the mount wheel here" end
 	if rule == RANDOM or rule == FAVOURITE then return "the speed key rides a " .. describe(rule):lower() .. " here" end
 	local reasons = { zone = "remembered for this zone", group = "remembered for groups", all = "remembered for everywhere",
