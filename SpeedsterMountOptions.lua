@@ -54,7 +54,7 @@ local function riding(panel, y)
     row, y = UI.Check(panel, "Mount details", "The note beside the wheel also shows how often you ride a mount and where it's remembered.", y,
         function() return cfg().details end, function(v) cfg().details = v end)
     needs(row)
-    row, y = UI.Check(panel, "Practise with sample mounts", "Try the wheel and the speed key with every mount your faction can own. Nothing is ridden or saved. Lasts until you turn it off or reload.", y,
+    row, y = UI.Check(panel, "Practise with sample mounts", "Try the wheel and the speed key with every mount your faction can own. Works anywhere out of combat, even on a flight. Nothing is ridden or saved. Lasts until you turn it off or reload.", y,
         M.InPractice, function(v) M.SetPractice(v); ns.refreshOptions() end)
     needs(row)
     if M.DevBuild() then

@@ -515,12 +515,13 @@ end
 local function plan(floating, button)
 	local cfg = M.cfg()
 	if not cfg or not ns.db.enabled or not cfg.enabled or InCombatLockdown() then return end
-	if ask(UnitOnTaxi, false, "player") or ask(UnitIsDeadOrGhost, false, "player") then return end
+	-- Practice rides nothing, so it works on a flight, on the move or as a ghost.
+	if not practice and (ask(UnitOnTaxi, false, "player") or ask(UnitIsDeadOrGhost, false, "player")) then return end
 	if floating and button == "LeftButton" and ask(IsShiftKeyDown, false) then return end
 	if ns.MountWheel and ns.MountWheel.IsOpen() then return { action = "wheel" } end
 	if practice then
 		local list = M.Usable()
-		if #list == 0 or (moving() and button ~= "RightButton") then return end
+		if #list == 0 then return end
 		if button == "RightButton" then return { action = "ask" } end
 		local copied, note = M.Copy()
 		if copied then return { action = "ride", mount = copied, why = "copy", note = note } end

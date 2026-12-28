@@ -330,6 +330,21 @@ eq(#summoned, before, "practice summons nothing")
 eq(ns.db.mounts.rules["zone:1426"], rules, "practice saves nothing")
 M.SetPractice(false)
 
+-- It works on a flight, on the move and in a form, and touches none of them.
+M.SetPractice(true)
+local taxi = UnitOnTaxi
+UnitOnTaxi = function() return true end
+state.moving, state.mounted, state.dismissed = true, true, nil
+from, before = #wow.printed, #summoned
+eq(tap(), "", "practice leaves flight and form alone")
+contains(S.printedSince(from), "practice: you'd ride", "and works in the air")
+eq(#summoned, before, "still riding nothing"); eq(state.dismissed, nil, "or getting you off")
+W.Open(false); eq(W.IsOpen(), true, "the wheel opens there too"); W.Close()
+M.SetPractice(false)
+eq(M.Plan(false, "LeftButton"), nil, "outside practice a flight is left alone")
+UnitOnTaxi = taxi
+state.moving, state.mounted = false, false
+
 -- Dev builds can practise with owned mounts only; releases ignore the setting.
 ns.db.mounts.practice_mounts = "OWN"
 MOUNTS[32] = { "Grey Palomino", 470, false }
