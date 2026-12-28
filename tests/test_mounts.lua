@@ -398,6 +398,57 @@ getOff(ns)
 targetSpell = nil
 UnitName = unitName
 
+-- The mount's middle stays in the middle of the wheel for the whole turn. Its
+-- model stands on its origin, and the client won't centre one already loaded.
+ns, HC, world, M = load()
+C_MountJournal.GetMountInfoExtraByID = function(id) return id + 5000, "", "", false, MOUNTS[id][2], 4 end
+M.Forget()
+CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD = 1, 1
+Enum = Enum or {}
+Enum.ModelBlendOperation = Enum.ModelBlendOperation or { None = 0 }
+local quiet = { __index = function() return function() end end }
+local at, yaw, centred, aim, far = { 0, 0, 0 }, 0.5, true, nil, nil
+local actor = setmetatable({
+    GetYaw = function() return 0.5 end,
+    SetYaw = function(_, value) yaw = value end,
+    SetPosition = function(_, x, y, z) at = { x, y, z } end,
+    SetUseCenterForOrigin = function(_, x, y, z) centred = x or y or z end,
+    GetActiveBoundingBox = function() return -1, -0.5, 0, 2, 0.5, 3 end,
+    SetOnModelLoadedCallback = function(self, fn) self.loaded = fn end,
+    SetModelByCreatureDisplayID = function(self) self.loaded(self) end,
+    IsLoaded = function() return true end,
+}, quiet)
+local camera = setmetatable({
+    SetTarget = function(_, x, y, z) aim = { x, y, z } end,
+    SetZoomDistance = function(_, value) far = value end,
+}, quiet)
+local create = CreateFrame
+CreateFrame = function(kind, ...)
+    local made = create(kind, ...)
+    if kind == "ModelScene" then
+        made.TransitionToModelSceneID = function() end
+        made.GetActorByTag = function() return actor end
+        made.GetActiveCamera = function() return camera end
+        made.GetCameraFieldOfView = function() return 0.8 end
+    end
+    return made
+end
+ns.MountWheel.Open(false)
+local shown
+for _, entry in ipairs(ns.MountWheel.Entries()) do if entry.mount and not shown then shown = entry end end
+ns.MountWheel.Point(112, shown.angle)
+ns.MountWheel.Describe()
+for _ = 1, 4 do
+    ns.MountWheel.Update(1.7)
+    local cos, sin = math.cos(yaw), math.sin(yaw)
+    local off = math.abs(at[1] + 0.5 * cos) + math.abs(at[2] + 0.5 * sin) + math.abs(at[3] + 1.5)
+    eq(off < 1e-6, true, "the mount turns about its middle")
+end
+eq(centred, false, "nothing else moves it as well")
+eq(aim[1] == 0 and aim[2] == 0 and aim[3] == 0, true, "the camera looks at the middle")
+eq(far > 3, true, "from far enough back to see all of it")
+CreateFrame = create
+
 -- Ask mode opens the wheel from a tap.
 ns, HC, world, M = load(nil, { enabled = true, mounts = { new_place = "WHEEL", hold = 9, scope = "nonsense" } })
 eq(ns.db.mounts.hold, 0.6, "saved numbers are kept in range")

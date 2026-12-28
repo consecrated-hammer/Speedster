@@ -316,6 +316,15 @@ function W.Point(distance, angle)
 	openFan(selected.kind == "family" and selected or nil)
 end
 
+-- Turn the mount about its middle. Models stand on their origin, so without
+-- the shift the feet sit in the centre and the head leaves the wheel.
+local function turnModel(actor, yaw)
+	local x, y = model.midX, model.midY
+	local cos, sin = math.cos(yaw), math.sin(yaw)
+	actor:SetYaw(yaw)
+	actor:SetPosition(y * sin - x * cos, -x * sin - y * cos, -model.midZ)
+end
+
 -- Fit the camera to the mount. Blizzard's scene is set up for the journal's
 -- much bigger window, where small mounts look small and big ones get cropped.
 local function frameModel(actor)
@@ -323,8 +332,8 @@ local function frameModel(actor)
 	local camera = model:GetActiveCamera()
 	if not (x1 and y1 and z1 and x2 and y2 and z2 and camera) then return end
 	local long, high = math.max(x2 - x1, y2 - y1), z2 - z1
-	actor:SetUseCenterForOrigin(true, true, true)
-	actor:SetPosition(0, 0, 0)
+	model.midX, model.midY, model.midZ = (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2
+	turnModel(actor, model.yaw + spin)
 	-- The field of view runs corner to corner, and the frame is square. The
 	-- extra length leaves room for the head as it turns towards the camera.
 	local side = math.max(long, high) * 1.08
@@ -349,6 +358,8 @@ local function showModel(mount)
 	if not actor then return end
 	model.actor, model.yaw = actor, actor:GetYaw() or 0
 	actor:Hide()
+	-- The client only centres a model while loading it, so turnModel does it.
+	actor:SetUseCenterForOrigin(false, false, false)
 	actor:SetNormalizedScaleAggressiveness(0)
 	actor:SetRequestedScale(1)
 	actor:SetOnModelLoadedCallback(function()
@@ -473,7 +484,7 @@ function W.Update(elapsed)
 	frame.pointer:SetShown(selected ~= nil)
 	if selected then frame.pointer:SetRotation(-selected.angle) end
 	spin = (spin + elapsed * 0.6) % FULL
-	if model.ready then model.actor:SetYaw(model.yaw + spin) end
+	if model.ready then turnModel(model.actor, model.yaw + spin) end
 end
 
 function W.Describe()
