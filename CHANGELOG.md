@@ -7,6 +7,7 @@
 - **Horses for courses.** On Retail, your key picks a flying mount where you can fly and a swimming one under water. Under water is a place of its own, so your seahorse never turns up in Stormwind.
 - **Mind the drop.** On Retail, tapping the key in mid-air won't dismount you unless you ask it to.
 - **Dressed for the ride.** Speedster's window comes in eight themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window. Candles flicker, coals spark and leaves sway a little too, and **Theme effects** on Visibility calms them down.
+- **New boots.** Speedster's icon has been repainted to match, and it's grown a wing.
 
 ## [2.0.0] - 2026-12-29
 
