@@ -77,7 +77,7 @@ local FILTERS = {
 			if value == "new" then return M.Rides(mount) == 0 end
 			return M.IsHidden(mount)
 		end,
-		options = function() return { { value = "new", label = "Not ridden yet" }, { value = "hidden", label = "Never picked" } } end },
+		options = function() return { { value = "new", label = "Not ridden yet" }, { value = "hidden", label = "Benched" } } end },
 }
 
 local function current(entry)
@@ -154,7 +154,7 @@ local function paintCard(card)
 	card.node.icon:SetDesaturated(faded)
 	T.Text(card.name, faded and not picked and "muted" or picked and "accent" or "text")
 	local rides, set = M.Rides(mount), M.Places(mount)
-	local note = mount.missing and "Not owned yet" or hidden and "Never picked"
+	local note = mount.missing and "Not owned yet" or hidden and "Benched"
 		or rides == 0 and "Not ridden yet" or ("%d ride%s"):format(rides, rides == 1 and "" or "s")
 	if set > 0 and not hidden and not mount.missing then note = ("%s, %d place%s"):format(note, set, set == 1 and "" or "s") end
 	card.meta:SetText(family[mount.family].name .. "\n" .. note)
@@ -215,7 +215,7 @@ local function paintStage()
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
 	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
-	stage.hide.text:SetText(hidden and "Never picked" or "Can be picked")
+	stage.hide.text:SetText(hidden and "Benched" or "In rotation")
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
 	stage.map:SetShown(mount.missing == true and lore.at ~= nil)
 	T.Border(stage.where, places:IsShown() and "accent" or "edge")
@@ -767,11 +767,14 @@ local function buildStage()
 	paintTurn()
 	stage.favourite = stageButton(info, 0, 36, toggleFavourite)
 	UI.AttachHint(stage.favourite, function() return chosen and M.IsFavourite(chosen) and "Favourite" or "Make favourite" end, function() return favouriteHint(chosen) end)
-	stage.hide = stageButton(info, 166, 150, function(mount)
+	stage.hide = stageButton(info, wide - 118, 118, function(mount)
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
-	UI.AttachHint(stage.hide, "Can be picked", "Click to keep a mount off the wheel and out of every pick, or to let it back in.")
+	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Benched" or "In rotation" end, function()
+		return chosen and M.IsHidden(chosen) and "Off the wheel and never chosen for you. Click to bring it back."
+			or "On the wheel, and Speedster can choose it for you. Click to bench it."
+	end)
 	stage.where = stageButton(info, 42, 118, openPlaces)
 	stage.where.text:SetPoint("LEFT", 12, 0)
 	stage.where.text:SetText("Where to ride")

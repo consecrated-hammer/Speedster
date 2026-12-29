@@ -67,12 +67,12 @@ per-character saved settings, and rows dim when the first switch is off.
 | Riding | Practice mounts (dev builds only) | `practice_mounts`, Every mount |
 | Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
 | Remembered | Zone, group and everywhere else mounts | `rules` |
-| Stable | Favourite (star) and hidden (eye), per mount | `favourites`, `hidden` |
+| Stable | Favourite (star) and benched (eye), per mount | `favourites`, `hidden` |
 | Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Remembered |
 | Stable | Seller (From line, or Show on map) | Not saved; sets the map pin |
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
-| Stable | Family and favourites icons, search, and the Filters panel (collection, speed, zone, not ridden yet, never picked) | Not saved; clear at a reload |
+| Stable | Family and favourites icons, search, and the Filters panel (collection, speed, zone, not ridden yet, benched) | Not saved; clear at a reload |
 
 ## Findings and implementation priorities
 

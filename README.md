@@ -61,7 +61,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
 - **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get, with the price, the level, riding skill, reputation or rank they need, and who sells them. Anything you haven't met yet is in red. Click the seller for a pin on your map.
-- **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for owned, speed, zone, not ridden yet and never picked. You can search by name, and sort by favourites, most ridden, fastest or name.
+- **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for owned, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
 
 The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 
