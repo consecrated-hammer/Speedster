@@ -3,16 +3,18 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local M, Art = ns.Mounts, ns.MountArt
 
--- The Stable page: the chosen mount on a stage with what it costs, where it's
--- from and where you ride it, and every mount as a card below it. It looks like the mount wheel rather than a list of settings.
+-- The Stable page: the chosen mount on a stage and every mount as a card below
+-- it. One of yours says how you ride it, and one you don't have says how to get
+-- it, or why you can't. It looks like the mount wheel rather than a list of settings.
 -- Every filter and order goes by something the Forever client or Speedster
 -- records: family and speed from the mount's type, favourites and rides.
 local Stable = {}
 ns.MountStable = Stable
 
 local STAGE_H, BAR_Y, BAR_H = 276, -288, 30
-local COLUMNS, CARD_H, GAP = 3, 74, 8
+local COLUMNS, CARD_H, GAP = 3, 64, 8
 local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF, GEAR, INFO = 0, 1, 2, 3, 4, 5, 6, 7 -- cells in MountMarks
+local LOCK, COIN, GIFT, SHOE, DIE, BOOK = 0, 1, 2, 3, 4, 5 -- cells in MountNotes
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
 local SORT_NAMES = { "Favourites first", "Most ridden", "Fastest first", "By name" }
@@ -59,11 +61,13 @@ end
 -- favourites have icons on the page. Anything with options gets a line of its
 -- own in the Filters panel, so a new filter only needs an entry here.
 local FILTERS = {
-	{ id = "owned", title = "Collection", match = function(mount, value) return value == "every" or (value == "missing") == (mount.missing == true) end,
+	{ id = "owned", title = "Collection", match = function(mount, value)
+			return value == "every" or value == (mount.unreachable and "unreachable" or mount.missing and "missing" or "owned")
+		end,
 		-- With no mount yet there's more to see in the ones you could get.
-		default = function() return #M.Collected() > 0 and "owned" or "every" end,
+		default = function() return #M.Collected() > 0 and "owned" or "missing" end,
 		options = function() return { { value = "owned", label = "Owned" }, { value = "missing", label = "Not owned yet" },
-			{ value = "every", label = "Every mount" } } end },
+			{ value = "unreachable", label = "Out of reach" }, { value = "every", label = "Every mount" } } end },
 	{ id = "family", match = function(mount, value) return mount.family == value end },
 	{ id = "starred", match = function(mount) return M.IsFavourite(mount) end },
 	{ id = "speed", title = "Speed", match = function(mount, value) return M.Speed(mount) == value end,
@@ -86,8 +90,8 @@ local function current(entry)
 	return pick
 end
 
-local function mark(texture, cell)
-	texture:SetTexture(Art.PATH .. "MountMarks")
+local function mark(texture, cell, sheet)
+	texture:SetTexture(Art.PATH .. (sheet or "MountMarks"))
 	texture:SetTexCoord(cell / 8, (cell + 1) / 8, 0, 1)
 end
 
@@ -114,7 +118,7 @@ end
 local function mounts(n) return ("%d mount%s"):format(n, n == 1 and "" or "s") end
 
 -- What the filters leave, in the chosen order. Mounts you don't have
--- go after your own, and hidden ones last.
+-- go after your own, then the ones you can't get, and hidden ones last.
 function Stable.List()
 	local list, sort = {}, M.cfg().stable_sort
 	for _, mount in ipairs(M.Everyone()) do
@@ -122,7 +126,7 @@ function Stable.List()
 	end
 	local rank = {}
 	for index, mount in ipairs(list) do
-		rank[mount] = { M.IsHidden(mount) and 0 or mount.missing and 1 or 2,
+		rank[mount] = { M.IsHidden(mount) and 0 or mount.unreachable and 1 or mount.missing and 2 or 3,
 			sort == "FAVOURITE" and (M.IsFavourite(mount) and 1 or 0)
 				or sort == "RIDDEN" and M.Rides(mount)
 				or sort == "FASTEST" and M.Speed(mount) or 0,
@@ -153,12 +157,19 @@ local function paintCard(card)
 	card.node:SetAlpha(faded and 0.4 or 1)
 	card.node.icon:SetDesaturated(faded)
 	T.Text(card.name, faded and not picked and "muted" or picked and "accent" or "text")
-	local rides, set = M.Rides(mount), M.Places(mount)
-	local note = mount.missing and "Not owned yet" or hidden and "Benched"
-		or rides == 0 and "Not ridden yet" or ("%d ride%s"):format(rides, rides == 1 and "" or "s")
-	if set > 0 and not hidden and not mount.missing then note = ("%s, %d place%s"):format(note, set, set == 1 and "" or "s") end
-	card.meta:SetText(family[mount.family].name .. "\n" .. note)
-	card.text:SetHeight((card.name:GetStringHeight() or 12) + 3 + (card.meta:GetStringHeight() or 22))
+	-- A line under the name only when there's something to say.
+	local rides, set, lines, lore = M.Rides(mount), M.Places(mount), {}, mount.missing and ns.MountLore.Get(mount)
+	if mount.unreachable then lines[1] = select(2, ns.MountLore.Why(mount))
+	elseif lore then lines[1] = lore.short or lore.simple
+	elseif hidden then lines[1] = "Benched"
+	else
+		if rides > 0 then lines[1] = ("%d ride%s"):format(rides, rides == 1 and "" or "s") end
+		if set > 0 then lines[#lines + 1] = ("%d place%s"):format(set, set == 1 and "" or "s") end
+	end
+	card.lock:SetShown(mount.unreachable or lore and lore.short ~= nil or false)
+	card.meta:SetText(table.concat(lines, ", "))
+	card.meta:SetShown(#lines > 0)
+	card.text:SetHeight((card.name:GetStringHeight() or 12) + (#lines > 0 and 4 + (card.meta:GetStringHeight() or 10) or 0))
 end
 
 local function paintTurn()
@@ -176,44 +187,63 @@ local function sceneArt(scene)
 	return Art.PATH .. "MountStage"
 end
 
--- The stage's notes, one under another: what it takes to get the mount, then
--- your own history with it, then Blizzard's words if there's room left.
-local NOTES_Y, NOTES_END, NOTE_GAP, QUOTE_GAP = -84, -226, 4, 8
-local function paintNotes(mount, usage)
-	local lore, y = ns.MountLore.Get(mount), NOTES_Y
-	stage.at = lore.at
-	local from = lore.from
-	if lore.at then from = ("%s |cffe8c46a(%.1f, %.1f)|r"):format(from, lore.at[2], lore.at[3]) end
-	local riding = ns.MountLore.Riding(mount)
-	stage.riding = riding
-	for _, note in ipairs(stage.notes) do
-		local text = ({ cost = lore.cost, riding = riding and riding.text, needs = lore.needs, from = from, usage = usage, flavour = lore.flavour })[note.id]
-		local shown = text ~= nil and text ~= ""
-		if shown then
-			if note.id == "flavour" then
-				text = '"' .. text:gsub('"', "'") .. '"' -- as on an item's tooltip
-				y = y - QUOTE_GAP
-			end
-			note.text:SetText(text)
-			local tall = note.text:GetStringHeight() or 12
-			if note.bar then
-				note.bar:SetShown(riding.part ~= nil)
-				if riding.part then
-					note.bar.fill:SetWidth(math.max(1, note.bar:GetWidth() * riding.part))
-					note.bar.fill:SetShown(riding.part > 0)
-					note.bar.label:SetText(("%d%%"):format(math.floor(riding.part * 100)))
-					tall = tall + 14
-				end
-			end
-			-- Whole or not at all: half a quote is worse than none.
-			shown = note.id ~= "flavour" or y - tall >= NOTES_END
-			if shown then
-				note:SetPoint("TOPLEFT", 0, y)
-				note:SetHeight(tall)
-				y = y - tall - NOTE_GAP
-			end
+-- The words beside the mount: Blizzard's quote, then a line each for what's
+-- still to know. For one of yours that's how you ride it, and for one you don't
+-- have it's how to get it, or why you can't. Practice lends you mounts, so those
+-- show both.
+local NOTES_Y, NOTES_END, BUTTONS_TOP, NOTE_GAP, QUOTE_GAP = -96, -262, -226, 7, 14
+local NOTE_ICON = 16
+local function paintNotes(mount)
+	local lore, text, tip = ns.MountLore.Get(mount), {}, {}
+	stage.at, stage.riding = nil, nil
+	if mount.unreachable then
+		text.needs = ns.MountLore.Why(mount)
+	elseif mount.missing or mount.borrowed then
+		stage.at, stage.riding = lore.at, ns.MountLore.Riding(mount)
+		text.needs, text.price, text.free, text.from = lore.needs, lore.price, lore.free, lore.from
+		tip.price = lore.priceHint
+		if stage.riding then
+			tip.needs = ("%s costs %s%s.\nClick to see how you're going on the Riding tab."):format(stage.riding.name, stage.riding.price,
+				stage.riding.saved and ", and you have " .. stage.riding.saved or "")
 		end
-		note:SetShown(shown)
+		if lore.at then tip.from = ("%s, %.1f, %.1f\nClick for a pin on your map."):format(M.ZoneName(lore.at[1]), lore.at[2], lore.at[3]) end
+	end
+	if not mount.missing then
+		local use, chance = M.Usage(mount), M.Chance(mount)
+		text.rides, text.places, text.learning = use.rides, use.places, use.learning
+		text.chance = chance > 1 and ("%dx as likely when random"):format(chance) or nil
+	end
+	local tall = 0
+	for _, note in ipairs(stage.notes) do
+		note:SetShown(text[note.id] ~= nil)
+		note.tip = tip[note.id]
+		note:EnableMouse(note.tip ~= nil)
+		if text[note.id] then
+			note.text:SetText(text[note.id])
+			note:SetHeight(math.max(NOTE_ICON, note.text:GetStringHeight() or 13))
+			tall = tall + note:GetHeight() + NOTE_GAP
+		end
+	end
+	-- The quote gets the room that's left, smaller if it must be, and whole or
+	-- not at all: half a quote is worse than none.
+	local y, quote = NOTES_Y, stage.quote
+	local room = NOTES_Y - tall - QUOTE_GAP - (mount.missing and NOTES_END or BUTTONS_TOP)
+	local fits = false
+	if lore.flavour then
+		quote:SetText('"' .. lore.flavour:gsub('"', "'") .. '"') -- as on an item's tooltip
+		for _, size in ipairs({ 14, 12 }) do
+			T.Font(quote, size)
+			fits = (quote:GetStringHeight() or size) <= room
+			if fits then break end
+		end
+	end
+	quote:SetShown(fits)
+	if fits then y = y - quote:GetStringHeight() - QUOTE_GAP end
+	for _, note in ipairs(stage.notes) do
+		if text[note.id] then
+			note:SetPoint("TOPLEFT", 0, y)
+			y = y - note:GetHeight() - NOTE_GAP
+		end
 	end
 	return lore
 end
@@ -227,20 +257,21 @@ local function paintStage()
 	stage.info:SetShown(mount ~= nil)
 	stage.none:SetShown(mount == nil)
 	if not mount then return end
-	local speed, lines = M.Details(mount)
-	if M.IsFavourite(mount) then table.remove(lines, 1) end -- the star says so
-	stage.usage = not mount.missing and table.concat(lines, "\n") or nil
-	local lore = paintNotes(mount, stage.usage)
+	local speed = M.Details(mount)
+	local lore = paintNotes(mount)
 	Art.Emblem(stage.emblem, family[mount.family].emblem)
 	stage.name:SetText(mount.name)
+	-- Large, or a little less so for the longest names.
+	T.Font(stage.name, 20)
+	local long = stage.name.GetUnboundedStringWidth and stage.name:GetUnboundedStringWidth() or 0
+	if long > stage.name:GetWidth() then T.Font(stage.name, 16) end
 	stage.kind:SetText(table.concat({ family[mount.family].name, speed,
-		M.IsHidden(mount) and "Benched" or lore.side and lore.side .. " only" }, "  \194\183  "))
+		M.IsHidden(mount) and "Benched" or lore.side }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
 	mark(stage.where.art, M.Places(mount) > 0 and PIN_ON or PIN_OFF)
 	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
-	stage.map:SetShown(mount.missing == true and lore.at ~= nil)
 	T.Border(stage.where, places:IsShown() and "accent" or "edge")
 end
 
@@ -291,8 +322,15 @@ local function buildCard(index)
 	card.node.emblem:Hide()
 	card.node.star:Hide()
 	card.node.glow:SetAlpha(0.6)
-	-- The name takes two lines when it needs them. Family and rides have a line
-	-- each below it, and the lot stays centred.
+	card.lock = CreateFrame("Frame", nil, card)
+	card.lock:SetSize(20, 20)
+	card.lock:SetPoint("BOTTOMRIGHT", card.node, 5, -3)
+	card.lock:SetFrameLevel(card.node:GetFrameLevel() + 4)
+	card.lock.art = card.lock:CreateTexture(nil, "OVERLAY")
+	card.lock.art:SetAllPoints()
+	mark(card.lock.art, LOCK, "MountNotes")
+	-- The name takes two lines when it needs them, and stays centred with
+	-- whatever is below it.
 	local text = CreateFrame("Frame", nil, card)
 	text:SetPoint("LEFT", 66, 0)
 	text:SetSize(width - 66 - 34, 1)
@@ -303,7 +341,7 @@ local function buildCard(index)
 	card.name:SetJustifyH("LEFT")
 	if card.name.SetMaxLines then card.name:SetMaxLines(2) end
 	card.meta = UI.FontString(text, "GameFontHighlightSmall", "muted")
-	card.meta:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
+	card.meta:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
 	card.meta:SetWidth(width - 66 - 8)
 	card.meta:SetJustifyH("LEFT")
 	card:SetScript("OnEnter", function(self) self.over = true; paintCard(self) end)
@@ -708,7 +746,8 @@ local function placesHint()
 	return "Yours " .. table.concat(list, ", ", 1, math.min(#list, MAX_PLACES + 1)) .. "."
 end
 
--- The "i": the mount at a glance.
+-- The "i": the mount at a glance, your numbers with it, and where one of yours
+-- came from.
 local function showFacts(self)
 	local mount = chosen
 	if not mount then return end
@@ -724,7 +763,17 @@ local function showFacts(self)
 	fact("Faction", lore.side or "Both")
 	fact("Class", lore.class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[lore.class] or lore.class))
 	fact("Expansion", lore.era)
-	if M.Chance(mount) > 1 then fact("Random picks", M.Chance(mount) .. "x as likely") end
+	if not mount.missing then
+		local use, odds = M.Usage(mount), M.Odds(mount)
+		GameTooltip:AddLine(" ")
+		fact("Rides", tostring(use.total))
+		fact("Rides here", tostring(use.here))
+		fact("Remembered places", tostring(M.Places(mount)))
+		fact("Random picks", odds and ("About %d%%"):format(math.floor(odds * 100 + 0.5)) or "Left out for now")
+		GameTooltip:AddLine(" ")
+		fact("Price", lore.price)
+		fact("From", lore.from)
+	end
 	GameTooltip:Show()
 end
 
@@ -820,9 +869,6 @@ local function buildStage()
 	stage:SetSize(UI.CONTENT_WIDTH, STAGE_H)
 	stage.scene = stage:CreateTexture(nil, "BACKGROUND")
 	stage.scene:SetAllPoints()
-	-- Looting or selling moves the riding bar.
-	pcall(stage.RegisterEvent, stage, "PLAYER_MONEY")
-	stage:SetScript("OnEvent", function(self) if self:IsVisible() and chosen then paintNotes(chosen, stage.usage) end end)
 	stage.shadow = stage:CreateTexture(nil, "BORDER")
 	stage.shadow:SetTexture(Art.PATH .. "MountGlow")
 	stage.shadow:SetVertexColor(0, 0, 0, 0.8)
@@ -858,57 +904,53 @@ local function buildStage()
 	stage.info = info
 	local wide = UI.CONTENT_WIDTH - INFO_X - 24
 	stage.name = UI.FontString(info, "GameFontNormalLarge", "accent")
-	stage.name:SetPoint("TOPLEFT", 0, -16)
+	stage.name:SetPoint("TOPLEFT", 0, -14)
 	stage.name:SetWidth(wide - 76) -- clear of the corner icons
 	stage.name:SetJustifyH("LEFT")
 	if stage.name.SetWordWrap then stage.name:SetWordWrap(false) end
 	stage.emblem = info:CreateTexture(nil, "ARTWORK")
 	stage.emblem:SetSize(32, 32)
-	stage.emblem:SetPoint("TOPLEFT", -3, -34)
+	stage.emblem:SetPoint("TOPLEFT", -3, -39)
 	stage.kind = UI.FontString(info, "GameFontHighlight")
 	stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 	local rule = info:CreateTexture(nil, "ARTWORK")
 	rule:SetTexture(Art.PATH .. "MountDivider")
 	rule:SetSize(wide, 14)
-	rule:SetPoint("TOPLEFT", 0, -66)
+	rule:SetPoint("TOPLEFT", 0, -72)
+	stage.quote = UI.FontString(info, "GameFontNormal")
+	stage.quote:SetTextColor(1, 0.82, 0.4)
+	stage.quote:SetPoint("TOPLEFT", 0, NOTES_Y)
+	stage.quote:SetWidth(wide)
+	stage.quote:SetJustifyH("LEFT")
+	if stage.quote.SetSpacing then stage.quote:SetSpacing(3) end
 	stage.notes = {}
-	for index, spec in ipairs({ { "cost", "Cost" }, { "riding", "Riding" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Rides" }, { "flavour" } }) do
+	for index, spec in ipairs({
+		{ "needs", LOCK, "What you still need", function() HC.Settings:Show("Mounts", "Riding") end },
+		{ "price", COIN, "Price" }, { "free", GIFT }, { "from", PIN_ON, "Where to get it", showOnMap },
+		{ "rides", SHOE }, { "places", PIN_ON }, { "learning", BOOK }, { "chance", DIE },
+	}) do
 		local note = CreateFrame("Button", nil, info)
 		note.id = spec[1]
-		note:SetSize(wide, 12)
-		note:EnableMouse(spec[1] == "from" or spec[1] == "riding")
-		if spec[2] then
-			note.title = UI.FontString(note, "GameFontNormalSmall", "accent")
-			note.title:SetPoint("TOPLEFT")
-			note.title:SetText(spec[2])
-		end
-		local inset = spec[2] and 46 or 0
-		note.text = UI.FontString(note, spec[2] and "GameFontHighlightSmall" or "GameFontNormal")
-		if not spec[2] then note.text:SetTextColor(1, 0.82, 0.4) end -- the quote, in gold
-		note.text:SetPoint("TOPLEFT", inset, 0)
-		note.text:SetWidth(wide - inset)
+		note:SetSize(wide, NOTE_ICON)
+		note.art = note:CreateTexture(nil, "ARTWORK")
+		note.art:SetSize(NOTE_ICON, NOTE_ICON)
+		note.art:SetPoint("TOPLEFT")
+		mark(note.art, spec[2], spec[2] ~= PIN_ON and "MountNotes" or nil)
+		note.text = T.Font(UI.FontString(note, "GameFontHighlight"), 13)
+		note.text:SetPoint("TOPLEFT", NOTE_ICON + 8, -1)
+		note.text:SetWidth(wide - NOTE_ICON - 8)
 		note.text:SetJustifyH("LEFT")
 		if note.text.SetSpacing then note.text:SetSpacing(2) end
-		if spec[1] == "riding" then
-			-- A gold bar of how much of the price you have.
-			note.bar = CreateFrame("Frame", nil, note, "BackdropTemplate")
-			note.bar:SetPoint("BOTTOMLEFT", inset, 1)
-			note.bar:SetSize(wide - inset - 48, 8)
-			T.Surface(note.bar, "field", "edge")
-			note.bar.fill = note.bar:CreateTexture(nil, "ARTWORK")
-			note.bar.fill:SetPoint("TOPLEFT", 1, -1)
-			note.bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
-			note.bar.fill:SetColorTexture(0.91, 0.69, 0.29)
-			note.bar.label = UI.FontString(note.bar, "GameFontHighlightSmall", "accent")
-			note.bar.label:SetPoint("LEFT", note.bar, "RIGHT", 7, 0)
+		if spec[3] then
+			UI.AttachHint(note, spec[3], function() return note.tip or "" end)
+			if spec[4] then
+				note:SetScript("OnClick", spec[4])
+				note:HookScript("OnEnter", function(self) T.Text(self.text, "accent") end)
+				note:HookScript("OnLeave", function(self) T.Text(self.text, "text") end)
+			end
 		end
 		stage.notes[index], stage.notes[spec[1]] = note, note
 	end
-	UI.AttachHint(stage.notes.riding, "Riding skill", function() return stage.riding and stage.riding.hint or "" end)
-	stage.notes.from:SetScript("OnClick", showOnMap)
-	UI.AttachHint(stage.notes.from, "Where to get it", function()
-		return stage.at and "Click for a pin on your map." or "No exact spot for this one."
-	end)
 	-- Out of the way in the corner until you point at them.
 	local function cornerButton(fromRight)
 		local button = CreateFrame("Button", nil, info)
@@ -956,12 +998,6 @@ local function buildStage()
 		return chosen and M.IsHidden(chosen) and "Put it back on the wheel, so Speedster can choose it for you again."
 			or "Take it off the wheel, so Speedster never chooses it for you."
 	end)
-	stage.map = UI.Button(info, 128, 28)
-	stage.map:SetPoint("BOTTOMRIGHT", -10, 14)
-	stage.map.Text:SetText("Show on map")
-	stage.map:SetScript("OnClick", showOnMap)
-	UI.AttachHint(stage.map, "Show on map", "Put a pin on the seller and open the map.")
-
 	stage.none = UI.FontString(stage, "GameFontNormalLarge", "accent")
 	stage.none:SetPoint("LEFT", INFO_X, 0)
 	stage.none:SetWidth(wide)

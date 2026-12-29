@@ -100,12 +100,15 @@ end
 
 -- Mounts ---------------------------------------------------------------
 
-local function readMount(id, sample)
+-- `any` reads the ones this character can't have too, for looking through.
+local function readMount(id, sample, any)
 	local name, _, icon, _, usable, _, favourite, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
-	if secret(name) or secret(owned) or not name or hide or name:find("[PH]", 1, true) then return end
+	if secret(name) or secret(owned) or not name then return end
+	if not any and (hide or name:find("[PH]", 1, true)) then return end
+	name = name:gsub("%s*%[PH%]%s*", " "):match("^%s*(.-)%s*$")
 	if not sample and not owned then return end
 	local side = UnitFactionGroup and UnitFactionGroup("player")
-	if faction ~= nil and ((faction == 0 and side == "Alliance") or (faction == 1 and side == "Horde")) then return end
+	if not any and faction ~= nil and ((faction == 0 and side == "Alliance") or (faction == 1 and side == "Horde")) then return end
 	local display, description, source, _, typeID, scene = C_MountJournal.GetMountInfoExtraByID(id)
 	if not display and C_MountJournal.GetMountAllCreatureDisplayInfoByID then
 		local all = C_MountJournal.GetMountAllCreatureDisplayInfoByID(id)
@@ -137,7 +140,7 @@ function M.Collected()
 	for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
 		local mount = readMount(id, practice ~= nil and not M.PracticeOwn())
 		if mount then
-			mount.missing = nil -- practice lends you the ones you don't own
+			mount.missing, mount.borrowed = nil, mount.missing -- practice lends you the ones you don't own
 			list[#list + 1] = mount
 		end
 	end
@@ -147,16 +150,23 @@ function M.Collected()
 	return list
 end
 
--- For the Stable: the same, then every mount this character could still get.
--- Those are marked `missing`, and never reach the wheel, a pick or learning.
+-- For the Stable: the same, then every other mount. Those are marked `missing`,
+-- and `unreachable` too when this character can't get one. Neither ever reaches
+-- the wheel, a pick or learning.
 function M.Everyone()
 	if everyone then return everyone end
 	local list, have = {}, {}
 	for index, mount in ipairs(M.Collected()) do list[index], have[mount.id] = mount, true end
 	if ns.MountLore and C_MountJournal and C_MountJournal.GetMountIDs and not (practice and not M.PracticeOwn()) then
 		for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
-			local mount = not have[id] and ns.MountLore.Obtainable(id) and readMount(id, true)
-			if mount and mount.missing then list[#list + 1] = mount end
+			if not have[id] and not ns.MountLore.NOT_A_MOUNT[id] then
+				local mount = ns.MountLore.Obtainable(id) and readMount(id, true)
+				if not mount then
+					mount = readMount(id, true, true)
+					if mount then mount.unreachable = true end
+				end
+				if mount and mount.missing then list[#list + 1] = mount end
+			end
 		end
 		table.sort(list, byName)
 	end
@@ -366,29 +376,37 @@ function M.Rank(list)
 	return ranked, scores
 end
 
--- What Speedster knows about a mount, for the wheel: a line under
--- its name, then a list.
-function M.Details(mount)
+-- Your history with a mount: its rides and how many were here, the places it's
+-- remembered for, and how many more rides in a row would add this zone.
+function M.Usage(mount)
 	local rules, counts, zone = data().rules, data().counts, M.Zone()
-	local sub = mount.type == MATCHES_RIDING and "Speed follows your riding skill" or ("+%d%% speed"):format(speedOf(mount))
-	local lines, places = {}, {}
-	if M.IsFavourite(mount) then lines[1] = "Favourite" end
-	for key, choice in pairs(rules) do
-		if choice == mount.id then places[#places + 1] = M.ScopeText(key) end
+	local key, places = zone and "zone:" .. zone, {}
+	for scope, choice in pairs(rules) do
+		if choice == mount.id then places[#places + 1] = M.ScopeText(scope) end
 	end
 	table.sort(places)
 	if #places > 3 then places = { places[1], places[2], (#places - 2) .. " more places" } end
-	if #places > 0 then lines[#lines + 1] = "Your mount " .. table.concat(places, ", ") end
-	local total = M.Rides(mount)
-	local key = zone and "zone:" .. zone
-	local here = key and counts[key] and counts[key][mount.id] or 0
-	if total == 0 then lines[#lines + 1] = "Not ridden yet"
-	else lines[#lines + 1] = ("Ridden %d time%s, %d here"):format(total, total == 1 and "" or "s", here) end
+	local total, here = M.Rides(mount), key and counts[key] and counts[key][mount.id] or 0
+	local use = { total = total, here = here }
+	if total > 0 then use.rides = ("Ridden %d time%s, %d here"):format(total, total == 1 and "" or "s", here) end
+	if #places > 0 then use.places = "Your mount " .. table.concat(places, ", ") end
 	local streak, after = key and data().streaks[key], M.cfg().learn_after
 	if streak and streak.id == mount.id and not rules[key] and M.cfg().new_place == "LEARNED" and streak.n < after then
 		local left = after - streak.n
-		lines[#lines + 1] = ("%d more ride%s in a row to remember it here"):format(left, left == 1 and "" or "s")
+		use.learning = ("%d more ride%s in a row to remember it here"):format(left, left == 1 and "" or "s")
 	end
+	return use
+end
+
+-- What Speedster knows about a mount, for the wheel: a line under
+-- its name, then a list.
+function M.Details(mount)
+	local sub = mount.type == MATCHES_RIDING and "Speed follows your riding skill" or ("+%d%% speed"):format(speedOf(mount))
+	local lines, use = {}, M.Usage(mount)
+	if M.IsFavourite(mount) then lines[1] = "Favourite" end
+	lines[#lines + 1] = use.places
+	lines[#lines + 1] = use.rides or "Not ridden yet"
+	lines[#lines + 1] = use.learning
 	return sub, lines
 end
 

@@ -9,7 +9,68 @@ local M = ns.Mounts
 local function cfg() return M.cfg() end
 local function on() return cfg().enabled end
 
+-- What the next riding skill costs and how close your gold is. It's gone from
+-- the page once you've learned them all.
+local function saving(panel, y)
+    if not ns.MountLore.Riding() then return y end
+    _, y = UI.Header(panel, "Riding skill", y, "Interface\\Icons\\INV_Misc_Coin_01")
+    local card
+    card, y = UI.Card(panel, y, 84)
+    card.name = T.Font(UI.FontString(card, "GameFontHighlight"), 14)
+    card.name:SetPoint("TOPLEFT", 14, -12)
+    card.price = T.Font(UI.FontString(card, "GameFontHighlight", "accent"), 14)
+    card.price:SetPoint("TOPRIGHT", -14, -12)
+    local bar = CreateFrame("Frame", nil, card, "BackdropTemplate")
+    bar:SetPoint("TOPLEFT", 14, -36)
+    bar:SetSize(UI.CONTENT_WIDTH - 28 - 46, 12)
+    T.Surface(bar, "field", "edge")
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetPoint("TOPLEFT", 1, -1)
+    bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
+    bar.fill:SetColorTexture(0.91, 0.69, 0.29)
+    bar.label = UI.FontString(card, "GameFontHighlight", "accent")
+    bar.label:SetPoint("RIGHT", card, "TOPRIGHT", -14, -42)
+    card.bar = bar
+    card.foot = UI.FontString(card, "GameFontHighlightSmall", "muted")
+    card.foot:SetPoint("TOPLEFT", 14, -58)
+    card.foot:SetWidth(UI.CONTENT_WIDTH - 28)
+    card.foot:SetJustifyH("LEFT")
+    local function paint()
+        local skill = ns.MountLore.Riding()
+        card.name:SetText(skill and skill.name or "Every riding skill learned")
+        card.price:SetText(skill and skill.price or "")
+        local part = skill and skill.part
+        bar:SetShown(part ~= nil)
+        bar.label:SetText(part and ("%d%%"):format(math.floor(part * 100)) or "")
+        if part then
+            bar.fill:SetShown(part > 0)
+            bar.fill:SetWidth(math.max(1, (bar:GetWidth() - 2) * part))
+        end
+        local foot = {}
+        if skill then
+            foot[1] = skill.saved and "You have " .. skill.saved or nil
+            foot[#foot + 1] = skill.young and ("|cffff6b5eLevel %d|r"):format(skill.level) or "Level " .. skill.level
+            foot[#foot + 1] = skill.trainer
+        end
+        card.foot:SetText(table.concat(foot, "  \194\183  "))
+    end
+    card:EnableMouse(true)
+    UI.AttachHint(card, "Riding skill", function()
+        local skill = ns.MountLore.Riding()
+        if not skill then return "You can ride every mount you own." end
+        return skill.hint .. (skill.quest and "\nYour class quest can teach it for free." or "")
+    end)
+    UI.RegisterRow(panel, card, "Riding skill cost and savings")
+    for _, event in ipairs({ "PLAYER_MONEY", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION" }) do pcall(card.RegisterEvent, card, event) end
+    card:SetScript("OnEvent", function(self) if self:IsVisible() then paint() end end)
+    UI.OnRefresh(panel, paint)
+    paint()
+    ns.MountSaving = card -- for the tests
+    return y
+end
+
 local function riding(panel, y)
+    y = saving(panel, y)
     local dependent = {}
     local function needs(row) dependent[#dependent + 1] = row; return row end
     local row

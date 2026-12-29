@@ -184,6 +184,8 @@ client.Advance = function(...)
     filter("missing")
     press(stage.notes.from)
     _G.SpeedsterSettingsFrame:Show()
+    press(stage.notes.needs)
+    _G.SpeedsterSettingsFrame:Show()
     filter("owned")
     client.step = step
     return advance(...)

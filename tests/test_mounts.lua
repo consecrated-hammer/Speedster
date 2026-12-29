@@ -689,7 +689,7 @@ do
     M.data().counts["zone:1427"] = { [10] = 2 }; M.data().rules["zone:1427"] = 21
     M.data().counts["zone:1426"] = { [20] = 1 }
     click(part("bar").all)
-    eq(part("panel").chips[6].name, "Dun Morogh (here)", "the zone you're in comes first")
+    eq(part("panel").chips[7].name, "Dun Morogh (here)", "the zone you're in comes first")
     click(chip("Searing Gorge")); eq(names(), "10 21", "a zone shows mounts ridden or set there")
     eq(chip("100%").count, 0, "counts allow for the other filters")
     click(part("bar").families[1]); eq(names(), "10", "a gold icon narrows it further")
@@ -742,7 +742,7 @@ do
     eq(lit("Owned"), true, "owned mounts are the usual view")
     eq(part("bar").filters.text, "Filters", "which doesn't count as a filter")
     eq(chip("Not owned yet").count, 1, "one to get: not the horse nobody sells, or the other side's wolf")
-    click(chip("Every mount")); eq(names(), "20 10 11 21 81", "every mount lists yours first")
+    click(chip("Every mount")); eq(names(), "20 10 11 21 81 40 30", "every mount lists yours first, then the ones to get")
     eq(part("bar").filters.text, "Filters (1)", "and says so")
     click(chip("Owned")); eq(names(), "20 10 11 21", "back to yours")
     eq(part("bar").filters.text, "Filters", "with nothing left on")
@@ -754,24 +754,24 @@ do
     state.level = 12
     HC.Settings:Show("Mounts", "Stable")
     eq(stage.name:GetText(), "Black War Tiger", "on the stage")
-    contains(stage.kind:GetText(), "Alliance only", "says which side")
-    eq(note("cost"), "100 gold", "what it costs")
-    contains(note("needs"), "|cffff6b5eLevel 40|r", "the level, in red until you're there")
-    contains(note("needs"), "|cffff6b5eTiger Riding|r", "the riding skill")
-    contains(note("needs"), "Commander (PvP rank 11)", "the rank")
+    contains(stage.kind:GetText(), "Alliance", "says which side")
+    eq(note("price"), "100 gold", "what it costs")
+    eq(note("needs"), "Requires |cffff6b5elevel 40|r, |cffff6b5eTiger Riding|r and Commander (PvP rank 11)", "what's missing in red, and the rank it can't read plain")
     contains(note("from"), "Lieutenant Karter, Champions' Hall in Stormwind", "the seller")
-    contains(note("from"), "(74.6, 67.6)", "and where they stand")
-    contains(note("flavour"), "scratched behind the ears", "Blizzard's own words")
-    eq(note("flavour"):sub(1, 1) .. note("flavour"):sub(-1), '""', "quoted like an item's")
-    eq(note("usage"), nil, "no rides to report")
+    eq(note("from"):find("74.6", 1, true), nil, "without coordinates")
+    contains(stage.notes.from.hcHint(), "74.6, 67.6", "which are in the tooltip")
+    eq(stage.quote:IsShown(), true, "with a quote"); contains(stage.quote:GetText(), "scratched behind the ears", "in Blizzard's own words")
+    eq(stage.quote:GetText():sub(1, 1) .. stage.quote:GetText():sub(-1), '""', "quoted like an item's")
+    for _, id in ipairs({ "rides", "places", "learning", "chance" }) do eq(note(id), nil, "no " .. id .. " to report") end
     eq(stage.favourite:IsShown() or stage.where:IsShown() or stage.hide:IsShown(), false, "nothing to choose until you own it")
     eq(part("cards")[1].star:IsShown(), false, "or star")
-    contains(part("cards")[1].meta:GetText(), "Not owned yet", "and its card says so")
-    local tall = stage.notes.cost.text.GetStringHeight
-    stage.notes.cost.text.GetStringHeight = function() return 110 end
+    eq(part("cards")[1].meta:GetText(), "Level 40", "its card has the first thing in the way")
+    eq(part("cards")[1].lock:IsShown(), true, "and a lock")
+    local tall = stage.notes.price.text.GetStringHeight
+    stage.notes.price.text.GetStringHeight = function() return 130 end
     HC.Settings:Show("Mounts", "Stable")
-    eq(note("flavour"), nil, "the quote gives way when there's no room")
-    stage.notes.cost.text.GetStringHeight = tall
+    eq(stage.quote:IsShown(), false, "the quote gives way when there's no room")
+    stage.notes.price.text.GetStringHeight = tall
 
     -- The seller's pin.
     local pin, opened
@@ -779,9 +779,8 @@ do
     C_Map.CanSetUserWaypointOnMap = function() return true end
     C_Map.SetUserWaypoint = function(point) pin = point end
     C_Map.OpenWorldMap = function(map) opened = map end
-    world.combat = true; click(stage.map); eq(pin, nil, "no map in combat"); world.combat = false
-    eq(stage.map:IsShown(), true, "a button for the map")
-    click(stage.map)
+    world.combat = true; click(stage.notes.from); eq(pin, nil, "no map in combat"); world.combat = false
+    click(stage.notes.from)
     eq(pin and pin[1], 1453, "the pin is in Stormwind")
     eq(math.abs(pin[2] - 0.746) < 1e-6 and math.abs(pin[3] - 0.676) < 1e-6, true, "at the seller")
     eq(opened, 1453, "and the map opens there")
@@ -793,25 +792,32 @@ do
     local purse = 45 * 10000
     GetMoney = function() return purse end
     HC.Settings:Show("Mounts", "Stable")
-    eq(note("riding"), "Apprentice and Journeyman, 1,100 gold (990 at Honored)", "an epic mount needs both skills")
-    local bar = stage.notes.riding.bar
-    eq(bar.label:GetText(), "4%", "with how much of it you have")
-    contains(stage.notes.riding.hcHint(), "You have 45 of the 1,100 gold.", "in gold when you point at it")
-    contains(stage.notes.riding.hcHint(), "Ultham Ironhorn", "and your own trainer")
+    contains(stage.notes.needs.hcHint(), "Apprentice and Journeyman Riding costs 1,100 gold, and you have 45 gold.", "pointing at it prices the riding too")
+    click(stage.notes.needs)
+    local card = ns.MountSaving
+    eq(S.pageErrors(HC), "", "the Riding tab builds")
+    eq(card:IsVisible(), true, "clicking it goes to the Riding tab")
+    eq(card.name:GetText() .. ", " .. card.price:GetText(), "Apprentice Riding, 100 gold", "which has the next skill only")
+    eq(card.bar.label:GetText(), "45%", "with how much of it you have")
+    contains(card.foot:GetText(), "You have 45 gold", "in gold"); contains(card.foot:GetText(), "|cffff6b5eLevel 40|r", "the level, in red")
+    contains(card.foot:GetText(), "Ultham Ironhorn", "and your own trainer")
+    contains(card.hcHint(), "90 gold once you're Honored with ", "the discount is in the tooltip")
     purse = 5000 * 10000
-    stage:GetScript("OnEvent")(stage, "PLAYER_MONEY")
-    eq(bar.label:GetText(), "100%", "looting moves the bar, and it stops at full")
-    eq(bar.fill:GetWidth() <= bar:GetWidth(), true, "inside its frame")
+    card:GetScript("OnEvent")(card, "PLAYER_MONEY")
+    eq(card.bar.label:GetText(), "100%", "looting moves the bar, and it stops at full")
+    eq(card.bar.fill:GetWidth() <= card.bar:GetWidth(), true, "inside its frame")
     C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 75 } end }
     C_Reputation.GetFactionDataByID = function() return { reaction = 6 } end
-    HC.Settings:Show("Mounts", "Stable")
-    eq(note("riding"), "Journeyman, 900 gold", "only what you still need, less your discount")
+    card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
+    eq(card.name:GetText() .. ", " .. card.price:GetText(), "Journeyman Riding, 900 gold", "then the one after, less your discount")
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
+    card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
+    eq(card.name:GetText(), "Every riding skill learned", "and says when there are none left")
+    eq(ns.MountLore.Riding(), nil, "so next time there's no card")
     HC.Settings:Show("Mounts", "Stable")
-    eq(note("riding"), nil, "and nothing once you can ride it")
     C_SkillInfo = nil
     local Ride = ns.MountLore.Riding
-    eq(Ride(M.Find(10)).text, "Apprentice, 90 gold", "a slower mount needs the first skill")
+    eq(Ride(M.Find(10)).name .. Ride(M.Find(10)).price, "Apprentice Riding90 gold", "a slower mount needs the first skill")
     GetMoney = nil
     eq(Ride(M.Find(10)).part, nil, "no bar without a purse to read")
     for race, trainer in pairs(ns.MountLore.TRAINERS) do
@@ -824,23 +830,32 @@ do
     local function facts() rows = {}; stage.facts:GetScript("OnEnter")(stage.facts); return rows end
     eq(facts().Type, "Ground", "the i has the type"); eq(rows.Family, "Sabers", "family")
     eq(rows.Faction, "Alliance", "side"); eq(rows.Expansion, "Classic", "and expansion")
-    eq(rows["Random picks"], nil, "and nothing about random until you change it")
+    eq(rows.Rides, nil, "and no rides for one you don't have")
     GameTooltip.AddDoubleLine = double
     eq(L_era(ns, 3111), "WoW Forever", "Forever's own mounts say so"); eq(L_era(ns, 125), "Burning Crusade", "later ones too")
 
     -- Standing and the race's free one.
     local L = ns.MountLore
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
-    contains(L.Get({ id = 11 }).cost, "18 gold (20 less 10%) and |cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
+    local function get(id) return L.Get({ id = id, type = MOUNTS[id] and MOUNTS[id][2] or 469 }) end
+    eq(get(11).price, "18 gold", "needing Exalted means the lower price"); eq(get(11).priceHint, "20 gold, less 10% from Honored with Stormwind.", "and the tooltip has the sum")
+    contains(get(11).needs, "|cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
     C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
-    eq(L.Get({ id = 11 }).cost, "18 gold (20 less 10%) and Exalted with Stormwind", "and plain once you do")
+    eq((get(11).needs or ""):find("Exalted"), nil, "and gone once you do")
     state.race = "Human"
-    eq(L.Get({ id = 11 }).cost, "18 gold (20 less 10%), or free with Your First Horse", "your own race's needs no standing")
+    eq(get(11).free, "Free with Your First Horse", "your own race has a free one")
     C_Reputation.GetFactionDataByID = function() return { reaction = 5 } end
-    eq(L.Get({ id = 91 }).cost, "200 gold (180 at Honored), or free with An Epic Ride", "Friendly pays full price")
+    eq((get(11).needs or ""):find("Exalted"), nil, "and needs no standing")
+    eq(get(91).price, "200 gold", "Friendly pays full price"); eq(get(91).priceHint, "180 gold once you're Honored with Stormwind.", "and hears about the discount")
     C_Reputation.GetFactionDataByID = function(id) return { reaction = id == 2779 and 6 or 4 } end
-    contains(L.Get({ id = 2952 }).cost, "180 gold (200 less 10%), or free for Skyborne", "Honored with the High Order counts for galestriders")
-    contains(L.Get({ id = 55 }).cost, "200 gold and ", "no discount where none is known")
+    eq(get(2952).price, "180 gold", "Honored with the High Order counts for galestriders"); contains(get(2952).free, "Free for Skyborne", "free for some")
+    eq(get(55).price, "200 gold", "no discount where none is known"); eq(get(55).priceHint, nil, "or mention of one")
+    contains(get(55).needs, "Riding", "it still needs riding")
+    C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 150 } end }
+    local grown, known = state.level, ns.isSpellKnownSafe; state.level = 60; ns.isSpellKnownSafe = function() return true end
+    state.race = nil; C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
+    eq(get(91).needs, nil, "nothing in the way, nothing said"); eq(get(91).simple, "180 gold", "so the card has the price")
+    C_SkillInfo = nil; state.level = grown; ns.isSpellKnownSafe = known
     C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
     state.race = nil
     contains(L.Get({ id = 9 }).from, "Wetlands", "Black Stallions are only sold in Wetlands")
@@ -855,6 +870,17 @@ do
             eq((one.cost or one.gold) ~= nil, true, "a cost for " .. id)
         end
     end
+    -- The ones this character can't have, to look through.
+    click(part("bar").filters); click(chip("Out of reach")); eq(names(), "40 30", "the other side's, and one nobody sells")
+    click(part("panel").dismiss)
+    eq(part("cards")[1].meta:GetText(), "Horde only", "the card says who can"); eq(part("cards")[2].meta:GetText(), "No known source", "or that nobody can")
+    click(part("cards")[1]); eq(note("needs"), "Only the Horde can ride this one", "and the stage says why")
+    eq(note("price") or note("from"), nil, "with nothing to shop for")
+    eq(stage.favourite:IsShown(), false, "or choose"); eq(M.Find(40), nil, "and the wheel never sees it")
+    eq(L.Why({ id = 83 }), "Only warlocks can learn this one", "a class mount says whose it is")
+    MOUNTS[50][3] = false; M.Forget(); eq(names(), "40 30 50", "placeholders are here too")
+    for _, mount in ipairs(St.List()) do if mount.id == 50 then eq(mount.name, "Test", "without their tag") end end
+    MOUNTS[50][3] = true; M.Forget()
     -- With no mount at all, the ones to get fill the page.
     for _, id in ipairs({ 10, 11, 20, 21 }) do MOUNTS[id][3] = false end
     M.Forget(); St.ClearFilters(); eq(names(), "81 11 21", "no mounts yet shows what there is")
@@ -885,6 +911,8 @@ do
     eq(cell(stage.where), 4, "the pin turns gold")
     eq(places_hint(), "Yours in Dun Morogh.", "and says where")
     contains(part("cards")[1].meta:GetText(), "1 place", "the card counts it")
+    eq(note("places"), "Your mount in Dun Morogh", "and so does the stage")
+    for _, id in ipairs({ "needs", "price", "free", "from" }) do eq(note(id), nil, "one of yours has no " .. id) end
     click(places.top[3]); eq(M.data().rules.all, 20, "takes over everywhere else")
     click(places.top[2]); eq(M.data().rules.group, 20, "and groups")
     eq(places_hint(), "Yours in a group, everywhere else, in Dun Morogh.", "every place it has")
@@ -933,7 +961,8 @@ do
     eq(setup.odds:GetText(), "About 25% of random picks.", "four mounts share evenly")
     click(setup.chances[4]); eq(M.Chance(M.Find(20)), 5, "five times as likely")
     contains(setup.odds:GetText(), "About 6", "and it says what that comes to")
-    eq(facts_row(stage, "Random picks"), "5x as likely", "the i mentions it")
+    contains(facts_row(stage, "Random picks"), "About 6", "the i has it"); eq(facts_row(stage, "Rides"), tostring(M.Rides(M.Find(20))), "with your rides")
+    eq(note("chance"), "5x as likely when random", "and the stage mentions it")
     click(setup.chances[1]); eq(M.data().chances[20], nil, "normal leaves nothing saved")
     click(setup.dismiss); eq(setup:IsShown(), false, "clicking elsewhere closes it")
     for _, one in ipairs(FAMILY_IDS) do
@@ -948,7 +977,7 @@ do
     for _, card in ipairs(part("cards")) do if card:IsShown() and card.mount.id == 81 then click(card) end end
     eq(part("chosen").id, 81, "a borrowed mount takes the stage")
     eq(stage.where:IsShown(), true, "with somewhere to ride")
-    eq(note("cost"), "100 gold", "and its price")
+    eq(note("price"), "100 gold", "and its price")
     click(stage.where); click(places.top[1])
     eq(M.data().rules["zone:1426"], 81, "practice remembers the place")
     eq(saved["zone:1426"], nil, "without saving it")
@@ -972,7 +1001,10 @@ do
     -- A long name has room: it stops before the star.
     local card = part("cards")[1]
     eq(card.text:GetWidth() + 66 + 31 <= card:GetWidth(), true, "names stay clear of the star")
-    contains(card.meta:GetText(), "Rams\n", "family and rides have a line each")
+    eq(card.meta:GetText(), "6 rides", "and the line below is only what you've done")
+    click(part("cards")[1]); contains(stage.notes.rides.text:GetText(), "Ridden 6 times", "which the stage has too")
+    M.data().counts = {}; HC.Settings:Show("Mounts", "Stable")
+    eq(card.meta:IsShown(), false, "an unridden mount is just its name"); eq(note("rides"), nil, "on the stage too")
     eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
 end
 -- Every family still leaves room to search.

@@ -147,8 +147,8 @@ local function galestriders(ids, gold, free)
 	local function seller(faction) return { gold = gold, discount = true, faction = faction, free = free, from = GENN, at = ZEPHRAS } end
 	add(ids, { Alliance = seller(2779), Horde = seller(2778) })
 end
-galestriders({ 2955, 2958, 2997 }, 20, "free for Skyborne with Your First Riding Galestrider")
-galestriders({ 2952, 2954, 2998 }, 200, "free for Skyborne with An Epic Ride")
+galestriders({ 2955, 2958, 2997 }, 20, "Free for Skyborne with Your First Riding Galestrider")
+galestriders({ 2952, 2954, 2998 }, 200, "Free for Skyborne with An Epic Ride")
 
 add({ 75, 77, 78, 81 }, { side = "Alliance", gold = 100, rank = "Commander (PvP rank 11)",
 	from = "Lieutenant Karter, Champions' Hall in Stormwind", at = { 1453, 74.6, 67.6 } })
@@ -200,6 +200,13 @@ local function unmet(text) return "|cffff6b5e" .. text .. "|r" end
 
 local function side() return UnitFactionGroup and UnitFactionGroup("player") or nil end
 
+local function race() return UnitRace and select(2, UnitRace("player")) or "" end
+
+local function levelBelow(level)
+	local mine = UnitLevel and UnitLevel("player")
+	return type(mine) == "number" and not secret(mine) and mine < level
+end
+
 local function sourceOf(id)
 	local source = SOURCES[id]
 	return source and (source[side() or ""] or source)
@@ -226,74 +233,81 @@ local function reaction(faction)
 	return value
 end
 
--- The race mount sellers take 10% off from Honored, and no more at Revered or
--- Exalted. A mount you must be Exalted to buy always comes at that price.
+local function gold(amount) -- 1100 as 1,100 gold
+	return (tostring(math.floor(amount)):gsub("^(%d+)(%d%d%d)$", "%1,%2")) .. " gold"
+end
+
+local FACTIONS = { [2778] = "the Windshapers", [2779] = "the High Order" }
+for _, source in pairs(SOURCES) do
+	if source.discount and source.standing then FACTIONS[source.faction] = source.standing end
+end
+
+-- What you'd pay, and how your standing changes it. Race mount sellers and
+-- riding trainers take 10% off from Honored, and no more at Revered or Exalted.
+local function discounted(full, faction, honored)
+	local less = gold(full * 0.9)
+	local name = FACTIONS[faction] or "your faction"
+	if honored then return full * 0.9, ("%s, less 10%% from Honored with %s."):format(gold(full), name) end
+	return full, ("%s once you're Honored with %s."):format(less, name)
+end
+
+-- A mount you must be Exalted to buy always comes at the lower price.
 local function priceOf(source, now, exalted)
 	if source.cost then return source.cost end
-	if not source.discount then return source.gold .. " gold" end
-	local less = source.gold * 0.9
-	if exalted or (now and now >= HONORED) then return ("%d gold (%d less 10%%)"):format(less, source.gold) end
-	return ("%d gold (%d at Honored)"):format(source.gold, less)
+	if not source.discount then return gold(source.gold) end
+	local pay, hint = discounted(source.gold, source.faction, exalted or (now ~= nil and now >= HONORED))
+	return gold(pay), hint
 end
 
-local function costOf(source)
-	local now = source.faction and reaction(source.faction)
-	if source.free then return ("%s, or %s"):format(priceOf(source, now), source.free) end
-	if source.race and select(2, UnitRace("player")) == source.race then
-		return ("%s, or free with %s"):format(priceOf(source, now), source.quest)
-	end
-	if not source.standing then return priceOf(source, now) end
-	local text = "Exalted with " .. source.standing
-	if now and now < EXALTED then
-		text = unmet(("%s (you're %s)"):format(text, _G["FACTION_STANDING_LABEL" .. now] or STANDINGS[now] or "not there yet"))
-	end
-	return priceOf(source, now, true) .. " and " .. text
-end
-
--- Anything you don't have yet is in red, like an item's tooltip.
-local function needsOf(source, item)
-	local list = {}
-	local level, skill = item and item[2] or source and source.level, item and item[3] or source and source.skill
-	if level then
-		local mine, text = UnitLevel("player"), "Level " .. level
-		list[1] = (type(mine) == "number" and not secret(mine) and mine < level) and unmet(text) or text
-	end
-	if skill then
-		list[#list + 1] = ns.isSpellKnownSafe(skill) and SKILLS[skill] or unmet(SKILLS[skill])
-	end
-	if source and source.rank then list[#list + 1] = source.rank end
-	return #list > 0 and table.concat(list, ", ") or nil
-end
-
-local function gold(amount) -- 1100 as 1,100
-	return (tostring(math.floor(amount)):gsub("^(%d+)(%d%d%d)$", "%1,%2"))
-end
-
--- The riding skill a mount still needs: what it costs, how much of that you
--- have (0 to 1) and who teaches it. Nothing once you can ride it.
+-- Learning to ride: what the next skill costs, how much of that you have (0 to
+-- 1) and who teaches it. With a mount, everything it still takes to ride that
+-- one. Nothing once there's nothing left to learn.
 function Lore.Riding(mount)
-	if NO_SKILL[mount.id] then return end
-	local have, need = ns.Mounts.RidingRank(), ns.Mounts.Speed(mount) >= 100 and 150 or 75
-	local names, levels, price = {}, {}, 0
+	if mount and (NO_SKILL[mount.id] or (sourceOf(mount.id) or RIDING).class) then return end
+	local have, need = ns.Mounts.RidingRank(), mount and (ns.Mounts.Speed(mount) >= 100 and 150 or 75)
+	local names, full, level = {}, 0, nil
 	for _, step in ipairs(RIDING) do
-		if have < step.rank and need >= step.rank then
-			names[#names + 1], levels[#levels + 1], price = step.name, step.level, price + step.gold
+		if have < step.rank and (need and need >= step.rank or not need and #names == 0) then
+			names[#names + 1], full, level = step.name, full + step.gold, step.level
 		end
 	end
 	if #names == 0 then return end
-	local trainer = TRAINERS[select(2, UnitRace("player")) or ""] or SKYBORNE[side() or ""]
+	local trainer = TRAINERS[race()] or SKYBORNE[side() or ""]
 	local now = trainer and reaction(trainer[1])
-	local honored = now ~= nil and now >= HONORED
-	local pay = honored and price * 0.9 or price
-	local text = ("%s, %s gold"):format(table.concat(names, " and "), gold(pay))
-	if not honored then text = ("%s (%s at Honored)"):format(text, gold(price * 0.9)) end
+	local pay, hint = discounted(full, trainer and trainer[1], now ~= nil and now >= HONORED)
 	local money = GetMoney and GetMoney()
 	if type(money) ~= "number" or secret(money) then money = nil end
-	local hint = ("Learn it at level %s."):format(table.concat(levels, " and "))
-	if trainer then hint = hint .. "\nFrom " .. trainer[2] .. "." end
-	if TAUGHT[select(2, UnitClass("player"))] then hint = hint .. "\nYour class quest can teach it for free." end
-	if money then hint = ("You have %s of the %s gold.\n%s"):format(gold(money / 10000), gold(pay), hint) end
-	return { text = text, part = money and math.min(1, money / 10000 / pay), hint = hint }
+	return {
+		name = table.concat(names, " and ") .. " Riding", last = names[#names] .. " Riding",
+		price = gold(pay), hint = hint, level = level, young = levelBelow(level),
+		saved = money and gold(money / 10000), part = money and math.min(1, money / 10000 / pay),
+		trainer = trainer and trainer[2], quest = TAUGHT[select(2, UnitClass("player"))] or false,
+	}
+end
+
+-- What still stands between you and the mount, in red like an item's tooltip,
+-- and the first of it in a word or two for the mount's card. A PvP rank stays
+-- plain, because Forever doesn't say whether you've reached it.
+local function needsOf(mount, source, item, now, exalted)
+	local list, short = {}, nil
+	local function need(text, brief, unsure)
+		list[#list + 1] = unsure and text or unmet(text)
+		short = short or brief
+	end
+	local level, skill = item and item[2] or source and source.level, item and item[3] or source and source.skill
+	if level and levelBelow(level) then need("level " .. level, "Level " .. level) end
+	local riding = Lore.Riding(mount)
+	if skill and not ns.isSpellKnownSafe(skill) then need(SKILLS[skill], SKILLS[skill])
+	elseif riding then need(riding.last, riding.last) end
+	if exalted and not (now and now >= EXALTED) then
+		local text = "Exalted with " .. source.standing
+		if now then text = ("%s (you're %s)"):format(text, _G["FACTION_STANDING_LABEL" .. now] or STANDINGS[now] or "not there yet") end
+		need(text, "Exalted", now == nil)
+	end
+	if source and source.rank then need(source.rank, source.rank:match("%((.-)%)"), true) end
+	if #list == 0 then return end
+	local last = table.remove(list)
+	return "Requires " .. (#list > 0 and table.concat(list, ", ") .. " and " or "") .. last, short
 end
 
 -- When a mount joined the game. Forever's own start at 2800 in the journal.
@@ -304,8 +318,16 @@ local function era(id) return LATER[id] or id >= 2800 and "WoW Forever" or "Clas
 -- ever fills them in.
 function Lore.Get(mount)
 	local source, item = sourceOf(mount.id), ITEMS[mount.id]
+	local now = source and source.faction and reaction(source.faction)
+	local own = source and source.race ~= nil and race() == source.race
+	local exalted = source ~= nil and source.standing ~= nil and not own
+	local price, priceHint
+	if source then price, priceHint = priceOf(source, now, exalted) end
+	local needs, short = needsOf(mount, source, item, now, exalted)
 	return {
-		cost = source and costOf(source), needs = needsOf(source, item),
+		price = price, priceHint = priceHint,
+		free = own and "Free with " .. source.quest or source and source.free,
+		needs = needs, short = short, simple = source and (source.gold or source.cost == LUCK) and price or nil,
 		from = source and source.from or mount.source or "Not known yet", at = source and source.at,
 		flavour = mount.description or FLAVOUR[mount.id],
 		item = item and item[1], side = source and source.side or mount.side,
@@ -321,6 +343,22 @@ function Lore.Obtainable(id)
 	local _, class = UnitClass("player")
 	return (not source.class or source.class == class) and (not source.side or source.side == side())
 end
+
+-- Why this character can't have a mount, in full and for its card. Some are in
+-- the game's files with nobody selling them.
+local CLASSES = { PALADIN = "paladins", WARLOCK = "warlocks" }
+function Lore.Why(mount)
+	local source = sourceOf(mount.id)
+	local other = mount.side or source and source.side
+	if other and other ~= side() then return ("Only the %s can ride this one"):format(other), other .. " only" end
+	if source and source.class and source.class ~= select(2, UnitClass("player")) then
+		local who = CLASSES[source.class] or "another class"
+		return ("Only %s can learn this one"):format(who), who:gsub("^%l", string.upper) .. " only"
+	end
+	if source then return "The game keeps this one hidden from your character", "Hidden for you" end
+	return "In the game's files, but nobody's found a way to get it yet", "No known source"
+end
+Lore.NOT_A_MOUNT = { [2971] = true } -- Translocation, a spell the journal lists
 
 -- For the tests.
 Lore.ITEMS, Lore.SOURCES, Lore.SKILLS, Lore.TRAINERS = ITEMS, SOURCES, SKILLS, TRAINERS
