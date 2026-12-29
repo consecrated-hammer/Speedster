@@ -873,13 +873,21 @@ do
     -- The ones this character can't have, to look through.
     click(part("bar").filters); click(chip("Out of reach")); eq(names(), "40 30", "the other side's, and one nobody sells")
     click(part("panel").dismiss)
-    eq(part("cards")[1].meta:GetText(), "Horde only", "the card says who can"); eq(part("cards")[2].meta:GetText(), "No known source", "or that nobody can")
-    click(part("cards")[1]); eq(note("needs"), "Only the Horde can ride this one", "and the stage says why")
+    eq(part("cards")[1].meta:GetText(), "Horde only", "the card says who can"); eq(part("cards")[2].meta:GetText(), "Not available yet", "or that nobody can")
+    eq(part("cards")[1].lock:IsShown(), true, "with a lock on theirs"); eq(part("cards")[2].lock:IsShown(), false, "and none on one nobody can get")
+    click(part("cards")[2]); eq(note("needs"), "Not available in Forever yet", "the stage agrees"); eq(stage.notes.needs.art:IsShown(), false, "with no lock either")
+    click(part("cards")[1]); eq(note("needs"), "Horde only", "and the stage says why"); eq(stage.notes.needs.art:IsShown(), true, "with its lock")
     eq(note("price") or note("from"), nil, "with nothing to shop for")
     eq(stage.favourite:IsShown(), false, "or choose"); eq(M.Find(40), nil, "and the wheel never sees it")
-    eq(L.Why({ id = 83 }), "Only warlocks can learn this one", "a class mount says whose it is")
+    eq(L.Why({ id = 83 }), "Warlocks only", "a class mount says whose it is")
+    eq(L.Why({ id = 51, side = "Horde" }), "Retired from the original game", "a retired one never looks like the other side's")
+    eq(L.Why({ id = 3112, unfinished = true }), "Still a work in progress", "a placeholder says so")
+    eq(L.Why({ id = 81 }), "Not available to this character", "and one the game hides")
+    for id in pairs(L.RETIRED) do
+        eq(L.SOURCES[id], nil, "nobody sells retired mount " .. id); eq(L.ITEMS[id][2], 60, "and it was an epic")
+    end
     MOUNTS[50][3] = false; M.Forget(); eq(names(), "40 30 50", "placeholders are here too")
-    for _, mount in ipairs(St.List()) do if mount.id == 50 then eq(mount.name, "Test", "without their tag") end end
+    for _, mount in ipairs(St.List()) do if mount.id == 50 then eq(mount.name, "Test", "without their tag"); eq(L.Why(mount), "Still a work in progress", "but still known as one") end end
     MOUNTS[50][3] = true; M.Forget()
     -- With no mount at all, the ones to get fill the page.
     for _, id in ipairs({ 10, 11, 20, 21 }) do MOUNTS[id][3] = false end

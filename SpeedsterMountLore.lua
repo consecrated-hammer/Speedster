@@ -348,21 +348,31 @@ function Lore.Obtainable(id)
 	return (not source.class or source.class == class) and (not source.side or source.side == side())
 end
 
--- Why this character can't have a mount, in full and for its card. Some are in
--- the game's files with nobody selling them.
-local CLASSES = { PALADIN = "paladins", WARLOCK = "warlocks" }
+-- The first epic mounts, which patch 1.4 took off the vendors for armoured ones.
+-- Checked against warcraft.wiki.gg's Old School Ride and Removed mounts pages.
+local RETIRED = {}
+for _, id in ipairs({ 42, 45, 46, 50, 51, 52, 53, 54, 56, 62, 63, 64, 73, 74 }) do RETIRED[id] = true end
+
+-- Why this character can't have a mount: for the stage, for its card, and
+-- whether it's locked to someone else. One nobody can get comes first, so it
+-- never looks as if the other side has it.
+local CLASSES = { PALADIN = "Paladins only", WARLOCK = "Warlocks only" }
 function Lore.Why(mount)
 	local source = sourceOf(mount.id)
-	local other = mount.side or source and source.side
-	if other and other ~= side() then return ("Only the %s can ride this one"):format(other), other .. " only" end
-	if source and source.class and source.class ~= select(2, UnitClass("player")) then
-		local who = CLASSES[source.class] or "another class"
-		return ("Only %s can learn this one"):format(who), who:gsub("^%l", string.upper) .. " only"
+	if mount.unfinished then return "Still a work in progress", "Unfinished" end
+	if not source then
+		if RETIRED[mount.id] then return "Retired from the original game", "Retired" end
+		return "Not available in Forever yet", "Not available yet"
 	end
-	if source then return "The game keeps this one hidden from your character", "Hidden for you" end
-	return "In the game's files, but nobody's found a way to get it yet", "No known source"
+	local other = mount.side or source.side
+	if other and other ~= side() then return other .. " only", other .. " only", true end
+	if source.class and source.class ~= select(2, UnitClass("player")) then
+		local who = CLASSES[source.class] or "Another class only"
+		return who, who, true
+	end
+	return "Not available to this character", "Not available"
 end
 Lore.NOT_A_MOUNT = { [2971] = true } -- Translocation, a spell the journal lists
 
 -- For the tests.
-Lore.ITEMS, Lore.SOURCES, Lore.SKILLS, Lore.TRAINERS = ITEMS, SOURCES, SKILLS, TRAINERS
+Lore.ITEMS, Lore.SOURCES, Lore.SKILLS, Lore.TRAINERS, Lore.RETIRED = ITEMS, SOURCES, SKILLS, TRAINERS, RETIRED

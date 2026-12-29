@@ -65,7 +65,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Saving up.** The **Riding** tab shows your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
 - **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get, with the price, who sells them, and only the requirements you haven't met. Each card has the first thing in your way. Point at the price for your reputation discount, and click the seller for a pin on your map.
-- **Out of reach.** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, and ones in the game's files that nobody has found a way to get. Each says why.
+- **Out of reach.** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, the original epics retired back in patch 1.4, and ones that aren't in Forever yet. Each says which.
 - **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for collection, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
 
 The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.

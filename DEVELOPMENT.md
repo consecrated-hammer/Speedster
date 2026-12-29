@@ -125,7 +125,8 @@ Icons are solid gold with a bronze rim, and dark bronze when off.
 The stage depends on the mount. One of yours shows rides, places, how close it is
 to being learned and any raised chance (`M.Usage`), or the level and riding it still
 needs while the journal says it isn't usable. One you could get shows its unmet
-needs, price, free quest and seller. An `unreachable` one shows only `Lore.Why`.
+needs, price, free quest and seller. An `unreachable` one shows only `Lore.Why`,
+with a lock when it belongs to another faction or class.
 Practice mounts keep `borrowed`, so they show both of the first two. Coordinates,
 discount sums and statistics stay in tooltips. The quote drops from 14 to 12 px,
 then hides, if the lines below need the room.

@@ -159,7 +159,8 @@ local function paintCard(card)
 	T.Text(card.name, faded and not picked and "muted" or picked and "accent" or "text")
 	-- A line under the name only when there's something to say.
 	local rides, set, lines, lore = M.Rides(mount), M.Places(mount), {}, ns.MountLore.Get(mount)
-	if mount.unreachable then lines[1] = select(2, ns.MountLore.Why(mount))
+	local why, locked = select(2, ns.MountLore.Why(mount))
+	if mount.unreachable then lines[1] = why
 	elseif mount.missing then lines[1] = lore.short or lore.simple
 	elseif hidden then lines[1] = "Benched"
 	elseif lore.short and not mount.borrowed then lines[1] = lore.short
@@ -167,7 +168,9 @@ local function paintCard(card)
 		if rides > 0 then lines[1] = ("%d ride%s"):format(rides, rides == 1 and "" or "s") end
 		if set > 0 then lines[#lines + 1] = ("%d place%s"):format(set, set == 1 and "" or "s") end
 	end
-	card.lock:SetShown(mount.unreachable or not mount.borrowed and lore.short ~= nil)
+	-- A lock is for what someone could open, not for what nobody can get.
+	if mount.unreachable then card.lock:SetShown(locked == true)
+	else card.lock:SetShown(not mount.borrowed and lore.short ~= nil) end
 	card.meta:SetText(table.concat(lines, ", "))
 	card.meta:SetShown(#lines > 0)
 	card.text:SetHeight((card.name:GetStringHeight() or 12) + (#lines > 0 and 4 + (card.meta:GetStringHeight() or 10) or 0))
@@ -197,8 +200,10 @@ local NOTE_ICON = 16
 local function paintNotes(mount)
 	local lore, text, tip = ns.MountLore.Get(mount), {}, {}
 	stage.at, stage.riding = nil, nil
+	local lock = true
 	if mount.unreachable then
-		text.needs = ns.MountLore.Why(mount)
+		local why, _, locked = ns.MountLore.Why(mount)
+		text.needs, lock = why, locked == true
 	elseif mount.missing or mount.borrowed then
 		stage.at, stage.riding = lore.at, ns.MountLore.Riding(mount)
 		text.needs, text.price, text.free, text.from = lore.needs, lore.price, lore.free, lore.from
@@ -217,6 +222,10 @@ local function paintNotes(mount)
 		tip.needs = ("%s costs %s%s.\nClick to see how you're going on the Riding tab."):format(stage.riding.name, stage.riding.price,
 			stage.riding.saved and ", and you have " .. stage.riding.saved or "")
 	end
+	-- With no lock, the words start where the icon would have.
+	local needs = stage.notes.needs
+	needs.art:SetShown(lock)
+	needs.text:SetPoint("TOPLEFT", lock and NOTE_ICON + 8 or 0, -1)
 	local tall = 0
 	for _, note in ipairs(stage.notes) do
 		note:SetShown(text[note.id] ~= nil)

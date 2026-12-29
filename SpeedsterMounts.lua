@@ -105,6 +105,7 @@ local function readMount(id, sample, any)
 	local name, _, icon, _, usable, _, favourite, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
 	if secret(name) or secret(owned) or not name then return end
 	if not any and (hide or name:find("[PH]", 1, true)) then return end
+	local unfinished = name:find("[PH]", 1, true) and true or nil -- Blizzard's placeholder tag
 	name = name:gsub("%s*%[PH%]%s*", " "):match("^%s*(.-)%s*$")
 	if not sample and not owned then return end
 	local side = UnitFactionGroup and UnitFactionGroup("player")
@@ -116,7 +117,7 @@ local function readMount(id, sample, any)
 	end
 	-- Forever leaves these blank so far.
 	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
-	return { id = id, name = name, icon = icon, missing = not owned or nil,
+	return { id = id, name = name, icon = icon, missing = not owned or nil, unfinished = unfinished,
 		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false, journalFavourite = favourite and true or false,
 		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
 end
