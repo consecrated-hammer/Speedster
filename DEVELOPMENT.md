@@ -160,3 +160,8 @@ The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
 made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` and
 `MountDivider.tga` are cut from the ring's leather, trim and stud. The pointer,
 glow, icon ring and scroll mark were drawn by script.
+
+The settings window's themes come from HammerCore, switched on by `skins` in
+`Setup.lua` with Stable timber as the default. Their art was made with OpenAI's
+image generator, and HammerCore's `tools/build_skins.py` cuts it. It adds about
+11 MB to the addon.

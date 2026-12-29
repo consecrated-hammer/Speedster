@@ -735,7 +735,7 @@ do
 
     -- Mounts you don't have yet, with what they take to get.
     click(part("bar").filters)
-    local function lit(label) return chip(label).backdropColour[1] == (ns.HammerCore.Theme.Unpack("menuActive")) end
+    local function lit(label) return chip(label).hcSkin.fill == "menuActive" end
     eq(lit("Owned"), true, "owned mounts are the usual view")
     eq(part("bar").filters.text, "Filters", "which doesn't count as a filter")
     eq(chip("Not owned yet").count, 1, "one to get: not the horse nobody sells, or the other side's wolf")
