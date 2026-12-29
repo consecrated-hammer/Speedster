@@ -211,11 +211,15 @@ local function paintStage()
 	local lore = paintNotes(mount, not mount.missing and table.concat(lines, "\n") or nil)
 	Art.Emblem(stage.emblem, family[mount.family].emblem)
 	stage.name:SetText(mount.name)
-	stage.kind:SetText(table.concat({ family[mount.family].name, speed, lore.side and lore.side .. " only" }, "  \194\183  "))
+	stage.kind:SetText(table.concat({ family[mount.family].name, speed,
+		M.IsHidden(mount) and "Benched" or lore.side and lore.side .. " only" }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
-	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
-	stage.hide.text:SetText(hidden and "Benched" or "In rotation")
+	-- The button says what a click does. The line under the name says how it is.
+	mark(stage.hide.art, hidden and EYE_ON or EYE_OFF)
+	stage.hide.text:SetText(hidden and "Unbench mount" or "Bench mount")
+	local both = 26 + (stage.hide.text:GetStringWidth() or 80) -- icon and words, centred together
+	stage.hide.art:SetPoint("LEFT", math.floor((stage.hide:GetWidth() - both) / 2), 0)
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
 	stage.map:SetShown(mount.missing == true and lore.at ~= nil)
 	T.Border(stage.where, places:IsShown() and "accent" or "edge")
@@ -774,18 +778,17 @@ local function buildStage()
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
-	stage.hide.art:SetPoint("LEFT", math.floor((half - 94) / 2), 0) -- eye and words, centred together
 	stage.hide.text:SetPoint("LEFT", stage.hide.art, "RIGHT", 6, 0)
-	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Benched" or "In rotation" end, function()
-		return chosen and M.IsHidden(chosen) and "Off the wheel and never chosen for you. Click to bring it back."
-			or "On the wheel, and Speedster can choose it for you. Click to bench it."
+	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Unbench mount" or "Bench mount" end, function()
+		return chosen and M.IsHidden(chosen) and "Put it back on the wheel, so Speedster can choose it for you again."
+			or "Take it off the wheel, so Speedster never chooses it for you."
 	end)
 	stage.where = stageButton(info, STAR + SPACE, half, openPlaces)
 	stage.where.text:ClearAllPoints()
 	stage.where.text:SetPoint("CENTER")
-	stage.where.text:SetText("Where to ride")
-	UI.AttachHint(stage.where, "Where to ride", "Make this your mount for a zone, a group or everywhere.")
-	UI.RegisterRow(info, stage.where, "Where to ride")
+	stage.where.text:SetText("Set where to ride")
+	UI.AttachHint(stage.where, "Set where to ride", "Make this your mount for a zone, a group or everywhere.")
+	UI.RegisterRow(info, stage.where, "Set where to ride")
 	stage.map = stageButton(info, 0, 128, showOnMap)
 	stage.map.text:SetPoint("LEFT", 14, 0)
 	stage.map.text:SetText("Show on map")

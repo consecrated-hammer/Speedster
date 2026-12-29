@@ -831,11 +831,13 @@ do
     click(part("cards")[1]); click(part("stage").hide)
     eq(M.IsHidden(M.Find(20)), true, "the eye hides the mount")
     contains(part("cards")[1].meta:GetText(), "Benched", "and the card says so")
-    eq(part("stage").hide.text:GetText(), "Benched", "and so does its button")
+    eq(part("stage").kind:GetText():match("Benched"), "Benched", "and so does the stage")
+    eq(part("stage").hide.text:GetText(), "Unbench mount", "its button offers the way back")
     eq(names(), "10 11 21 20", "hidden mounts sort last")
     click(part("stage").hide)
     eq(M.IsHidden(M.Find(20)), false, "and the eye brings it back")
-    eq(part("stage").hide.text:GetText(), "In rotation", "and it says that too")
+    eq(part("stage").hide.text:GetText(), "Bench mount", "and offers the bench again")
+    eq(part("stage").kind:GetText():match("Benched"), nil, "with nothing left saying it is benched")
 
     -- A long name has room: it stops before the star.
     local card = part("cards")[1]
