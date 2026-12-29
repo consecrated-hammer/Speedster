@@ -803,7 +803,7 @@ local function copy(value)
 	return out
 end
 
--- Only /speedster practice turns this on.
+-- Only /speedster practice leaves this on.
 function M.SetPractice(on, own)
 	press, sawDown, waiting, lastRandom = nil, nil, nil, nil
 	M.Forget()
@@ -816,6 +816,16 @@ function M.SetPractice(on, own)
 	if ns.MountWheel then ns.MountWheel.Close() end
 	if ns.MountCard then ns.MountCard.Hide() end
 	if ns.refreshSpeedButton then ns.refreshSpeedButton() end
+end
+
+-- One look at the wheel with every mount, for someone with none to ride. It's
+-- practice that ends when the wheel closes, however it closes.
+function M.Previewing() return practice ~= nil and practice.preview == true end
+function M.Preview()
+	if InCombatLockdown() then return end
+	M.SetPractice(true)
+	practice.preview = true
+	if not ns.MountWheel.Open(false) then M.SetPractice(false) end
 end
 
 -- Plain words for /speedster mount and the diagnostic report.

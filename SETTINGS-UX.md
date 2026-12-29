@@ -55,6 +55,7 @@ second line shows while practice mode is on, with **Exit practice**.
 
 | Tab | Control | Persistence and default |
 | --- | --- | --- |
+| All three | Try the wheel link, right of the tabs | Not a setting; gone once the character has riding and a mount |
 | Riding | Riding skill card: next skill, price, gold saved, level, trainer | Not a setting; gone once every skill is learned |
 | Riding | Ride mounts with the speed key | `enabled`, on |
 | Riding | Tap again to dismount | `dismount`, on |
@@ -68,7 +69,7 @@ second line shows while practice mode is on, with **Exit practice**.
 | Riding | Hold time | `hold`, 0.25 s |
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
 | Riding | Show mount details | `details`, on |
-| Riding | Try the wheel | A button; needs mounting on and a mount. Practice is only `/speedster practice [mine]`, never saved |
+| Riding | Try the wheel | A button; without a mount it lends every one until the wheel closes. Practice mode is only `/speedster practice [mine]`, never saved |
 | Riding | Display time / Card position | `card_seconds` 8; Re-centre clears the dragged position |
 | Choices | Mount priority: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
 | Choices | Remembered zones: add, change, forget with Undo | `rules`, `origins`; Undo lasts 10 s |

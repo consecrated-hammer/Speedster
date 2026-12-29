@@ -127,7 +127,14 @@ end
 
 local function commit()
 	local entry = selected
+	-- Closing ends a preview, so its pick is settled first and never ridden.
+	local preview = M.Previewing()
+	local mount = preview and entry and not entry.none and M.Resolve(entry.choice)
 	W.Close()
+	if preview then
+		if mount then HC.Print(("with a mount of your own, you'd be riding %s now."):format(mount.name)) end
+		return
+	end
 	if entry and entry.none then
 		HC.Print("no favourites yet. Set some on the Mounts page, or in your mount journal.")
 		return
@@ -230,6 +237,7 @@ local function build()
 	frame:SetScript("OnHide", function()
 		held, selected, openFamily = false, nil, nil
 		if hovered then hovered:GetScript("OnLeave")(hovered) end
+		if M.Previewing() then M.SetPractice(false) end
 	end)
 	frame:RegisterEvent("PLAYER_STARTED_MOVING")
 	frame:SetScript("OnEvent", function()
@@ -458,7 +466,7 @@ function W.Describe()
 		placeTip(selected)
 		emblem(frame.hubEmblem, selected.emblem or mount and familyEmblem[mount.family] or 11)
 	else
-		idle.title:SetText(M.InPractice() and "Practice mode" or held and "Point and let go" or "Point and click")
+		idle.title:SetText(M.InPractice() and not M.Previewing() and "Practice mode" or held and "Point and let go" or "Point and click")
 		idle.scope.scroll:SetText(hovered and hovered.label or SCROLL)
 	end
 end

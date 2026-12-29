@@ -65,6 +65,7 @@ local WHATS_NEW = {
         { title = "I'll have what they're having", text = "Target a mounted player and tap your speed key to ride the same mount, or your closest match.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Show ponies", text = "Every mount you own gets its moment on stage in the Stable. Star it, then choose the zones it rides in, even ones you haven't reached yet.", kind = "new", page = "Mounts", tab = "Stable" },
         { title = "Horse shopping", text = "See the mounts you don't have yet, with what they cost, what they need and who sells them. Click the seller for a pin on your map.", kind = "new", page = "Mounts", tab = "Stable" },
+        { title = "Try before you buy", text = "No mount yet? Try the wheel shows every one your faction can own. Window shopping, with hooves.", kind = "new", page = "Mounts", tab = "Riding" },
     } },
     { version = "1.7.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new icon styles for the floating button and the Dash and Stopwatch reminders. Soft has rounded corners and a gentle shadow. No effect on speed, sadly.", kind = "new", page = "Visibility" },

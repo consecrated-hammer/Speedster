@@ -1388,17 +1388,46 @@ do
         end
     end
     ns, HC, world, M = load(); M.CanRide = function() return false end
-    M.Collected = function() return {} end
+    local collected = M.Collected
+    M.Collected = function() return M.InPractice() and collected() or {} end
     for _, tab in ipairs({ "Stable", "Riding", "Choices" }) do
         HC.Settings:Show("Mounts", tab)
-        for _, text in ipairs({ "Practice mode", "Practice mounts", "Want to see how Speedster works? Try the wheel" }) do
+        for _, text in ipairs({ "Practice mode", "Practice mounts" }) do
             eq(shown(text), nil, "practice is only in the command, not on " .. tab)
         end
+        eq(wow.Visible(ns.MountOffer), true, "someone who can't ride yet is offered the wheel on " .. tab)
     end
     HC.Settings:Show("Mounts", "Riding"); ns.refreshOptions()
-    eq(ns.MountTry.enabled, false, "no wheel to open without a mount")
-    ns.MountTry:GetScript("OnClick")(ns.MountTry)
-    eq(M.InPractice(), false, "and opening it never starts practice")
+    local W, summons = ns.MountWheel, 0
+    local ride = C_MountJournal.SummonByID
+    C_MountJournal.SummonByID = function() summons = summons + 1 end
+    for _, button in ipairs({ ns.MountOffer, ns.MountTry }) do
+        button:GetScript("OnClick")(button)
+        eq(W.IsOpen(), true, "the link and the button open the wheel without a mount")
+        eq(#W.Entries() > 1, true, "with mounts to look at")
+        ns.refreshOptions()
+        eq(ns.MountOffer:IsShown(), true, "the link stays put meanwhile")
+        eq(shown("Exit practice"), nil, "and it isn't called practice")
+        W.Close()
+        eq(M.InPractice(), false, "closing the wheel ends it")
+    end
+    ns.MountOffer:GetScript("OnClick")(ns.MountOffer)
+    for step = 0, 35 do
+        if not W.Selected() then W.Point(110, step * math.pi / 18) end
+    end
+    eq(W.Selected() ~= nil, true, "a mount can be pointed at")
+    local from = #wow.printed
+    W.Release(false)
+    contains(S.printedSince(from), "you'd be riding", "picking one says what you'd ride")
+    eq(M.InPractice(), false, "and ends the look too")
+    eq(summons, 0, "without summoning anything")
+    eq(next(M.cfg().rules), nil, "or remembering it")
+    C_MountJournal.SummonByID = ride
+    HC.Settings:Show("Speed")
+    eq(wow.Visible(ns.MountOffer), false, "the link isn't on other pages")
+    HC.Settings:Show("Mounts", "Riding")
+    M.CanRide, M.Collected = function() return true end, collected; ns.refreshOptions()
+    eq(ns.MountOffer:IsShown(), false, "and goes once they can ride")
     eq(shown("Exit practice"), nil, "no practice notice yet")
     M.SetPractice(true); ns.refreshOptions()
     eq(shown("Exit practice") ~= nil, true, "practice says it's on")

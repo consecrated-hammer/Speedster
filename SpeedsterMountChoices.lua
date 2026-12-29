@@ -47,7 +47,7 @@ end
 local NOTICES = {
     { text = "Mounting is turned off. These settings will apply when you turn it back on.",
         when = function() return not M.cfg().enabled end },
-    { text = "Practice mode active  \194\183  Nothing you pick is ridden or saved.", when = M.InPractice,
+    { text = "Practice mode active  \194\183  Nothing you pick is ridden or saved.", when = function() return M.InPractice() and not M.Previewing() end,
         link = "Exit practice", click = function() M.SetPractice(false); ns.refreshOptions() end },
 }
 
