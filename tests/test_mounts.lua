@@ -809,7 +809,8 @@ do
     click(places.dismiss)
     M.data().counts["zone:1427"] = counted
     M.data().rules = {}; St.ClearFilters()
-    eq(stage.favourite:GetWidth() + stage.where:GetWidth() + stage.hide:GetWidth() + 12 <= ns.HammerCore.UI.CONTENT_WIDTH - 322 - 24, true, "the buttons fit")
+    local spare = ns.HammerCore.UI.CONTENT_WIDTH - 322 - 24 - (stage.favourite:GetWidth() + stage.where:GetWidth() + stage.hide:GetWidth() + 12)
+    eq(spare == 0 or spare == 1, true, "the buttons fill the row, no more and no less")
 
     -- Practice lends every mount, so the whole page can be tried without one.
     local saved = M.cfg().rules

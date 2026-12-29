@@ -765,18 +765,24 @@ local function buildStage()
 		"Turn slowly, or stand in one spot. Drag a mount to turn it yourself.")
 	UI.RegisterRow(info, stage.turn, "Turn the mount")
 	paintTurn()
-	stage.favourite = stageButton(info, 0, 36, toggleFavourite)
+	-- One row, end to end: the star, then two buttons sharing what's left.
+	local STAR, SPACE = 36, 6
+	local half = math.floor((wide - STAR - SPACE * 2) / 2)
+	stage.favourite = stageButton(info, 0, STAR, toggleFavourite)
 	UI.AttachHint(stage.favourite, function() return chosen and M.IsFavourite(chosen) and "Favourite" or "Make favourite" end, function() return favouriteHint(chosen) end)
-	stage.hide = stageButton(info, wide - 118, 118, function(mount)
+	stage.hide = stageButton(info, wide - half, half, function(mount)
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
+	stage.hide.art:SetPoint("LEFT", math.floor((half - 94) / 2), 0) -- eye and words, centred together
+	stage.hide.text:SetPoint("LEFT", stage.hide.art, "RIGHT", 6, 0)
 	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Benched" or "In rotation" end, function()
 		return chosen and M.IsHidden(chosen) and "Off the wheel and never chosen for you. Click to bring it back."
 			or "On the wheel, and Speedster can choose it for you. Click to bench it."
 	end)
-	stage.where = stageButton(info, 42, 118, openPlaces)
-	stage.where.text:SetPoint("LEFT", 12, 0)
+	stage.where = stageButton(info, STAR + SPACE, half, openPlaces)
+	stage.where.text:ClearAllPoints()
+	stage.where.text:SetPoint("CENTER")
 	stage.where.text:SetText("Where to ride")
 	UI.AttachHint(stage.where, "Where to ride", "Make this your mount for a zone, a group or everywhere.")
 	UI.RegisterRow(info, stage.where, "Where to ride")
