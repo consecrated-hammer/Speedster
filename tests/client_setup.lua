@@ -159,6 +159,16 @@ client.Advance = function(...)
         press(_G.SpeedsterMountFilters.dismiss)
     end
     filter("owned")
+    press(stage.gear)
+    local setup = _G.SpeedsterMountSetup
+    for _, list in ipairs({ setup.scenes, setup.chances }) do
+        for _, button in ipairs(list) do
+            client.Try(button.scripts.OnEnter, button)
+            press(button)
+            client.Try(button.scripts.OnLeave, button)
+        end
+    end
+    press(setup.dismiss)
     press(stage.where)
     for _, list in ipairs({ places.top, places.rows }) do
         for index, row in ipairs(list) do

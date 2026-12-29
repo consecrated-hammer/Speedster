@@ -71,6 +71,9 @@ per-character saved settings, and rows dim when the first switch is off.
 | Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Remembered |
 | Stable | Seller (From line, or Show on map) | Not saved; sets the map pin |
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
+| Stable | Background (gear): each family's own, the stable, or none | `stable_scene`, Family |
+| Stable | Chance when random (gear), per mount: Normal, 2x, 3x or 5x | `chances`, Normal |
+| Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
 | Stable | Family and favourites icons, search, and the Filters panel (collection, speed, zone, not ridden yet, benched) | Not saved; clear at a reload |
 

@@ -12,7 +12,7 @@ ns.MountStable = Stable
 
 local STAGE_H, BAR_Y, BAR_H = 276, -288, 30
 local COLUMNS, CARD_H, GAP = 3, 74, 8
-local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF = 0, 1, 2, 3, 4, 5 -- cells in MountMarks
+local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF, GEAR, INFO = 0, 1, 2, 3, 4, 5, 6, 7 -- cells in MountMarks
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
 local SORT_NAMES = { "Favourites first", "Most ridden", "Fastest first", "By name" }
@@ -24,7 +24,7 @@ for _, entry in ipairs(M.families) do family[entry.id] = entry end
 -- seem to go missing because of something picked last week.
 local filter = { text = "" }
 local cards, shown = {}, {}
-local pinned, body, stage, bar, panel, places, empty, chosen
+local pinned, body, stage, bar, panel, places, setup, empty, chosen
 
 local function zoneData(id)
 	local data = M.data()
@@ -168,6 +168,14 @@ local function paintTurn()
 	Art.Still(stage.model, not turning)
 end
 
+-- What's behind the mount: its family's homeland, the stable, or nothing.
+local SCENES = { "FAMILY", "STABLE", "NONE" }
+local SCENE_NAMES = { STABLE = "Stable", FAMILY = "Family", NONE = "None" }
+local function sceneArt(scene)
+	if scene == "FAMILY" and chosen then return Art.PATH .. "MountScene_" .. chosen.family end
+	return Art.PATH .. "MountStage"
+end
+
 -- The stage's notes, one under another: what it takes to get the mount, then
 -- your own history with it, then Blizzard's words if there's room left.
 local NOTES_Y, NOTES_END, NOTE_GAP, QUOTE_GAP = -84, -226, 4, 8
@@ -176,8 +184,10 @@ local function paintNotes(mount, usage)
 	stage.at = lore.at
 	local from = lore.from
 	if lore.at then from = ("%s |cffe8c46a(%.1f, %.1f)|r"):format(from, lore.at[2], lore.at[3]) end
+	local riding = ns.MountLore.Riding(mount)
+	stage.riding = riding
 	for _, note in ipairs(stage.notes) do
-		local text = ({ cost = lore.cost, needs = lore.needs, from = from, usage = usage, flavour = lore.flavour })[note.id]
+		local text = ({ cost = lore.cost, riding = riding and riding.text, needs = lore.needs, from = from, usage = usage, flavour = lore.flavour })[note.id]
 		local shown = text ~= nil and text ~= ""
 		if shown then
 			if note.id == "flavour" then
@@ -186,6 +196,15 @@ local function paintNotes(mount, usage)
 			end
 			note.text:SetText(text)
 			local tall = note.text:GetStringHeight() or 12
+			if note.bar then
+				note.bar:SetShown(riding.part ~= nil)
+				if riding.part then
+					note.bar.fill:SetWidth(math.max(1, note.bar:GetWidth() * riding.part))
+					note.bar.fill:SetShown(riding.part > 0)
+					note.bar.label:SetText(("%d%%"):format(math.floor(riding.part * 100)))
+					tall = tall + 14
+				end
+			end
 			-- Whole or not at all: half a quote is worse than none.
 			shown = note.id ~= "flavour" or y - tall >= NOTES_END
 			if shown then
@@ -200,7 +219,9 @@ local function paintNotes(mount, usage)
 end
 
 local function paintStage()
-	local mount = chosen
+	local mount, scene = chosen, M.cfg().stable_scene
+	stage.scene:SetShown(scene ~= "NONE")
+	stage.scene:SetTexture(sceneArt(scene))
 	Art.Show(stage.model, mount)
 	stage.shadow:SetShown(mount ~= nil)
 	stage.info:SetShown(mount ~= nil)
@@ -208,7 +229,8 @@ local function paintStage()
 	if not mount then return end
 	local speed, lines = M.Details(mount)
 	if M.IsFavourite(mount) then table.remove(lines, 1) end -- the star says so
-	local lore = paintNotes(mount, not mount.missing and table.concat(lines, "\n") or nil)
+	stage.usage = not mount.missing and table.concat(lines, "\n") or nil
+	local lore = paintNotes(mount, stage.usage)
 	Art.Emblem(stage.emblem, family[mount.family].emblem)
 	stage.name:SetText(mount.name)
 	stage.kind:SetText(table.concat({ family[mount.family].name, speed,
@@ -686,14 +708,121 @@ local function placesHint()
 	return "Yours " .. table.concat(list, ", ", 1, math.min(#list, MAX_PLACES + 1)) .. "."
 end
 
+-- The "i": the mount at a glance.
+local function showFacts(self)
+	local mount = chosen
+	if not mount then return end
+	local lore, plain = ns.MountLore.Get(mount), { 1, 1, 1 }
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	GameTooltip:SetText(mount.name, T.Unpack("accent"))
+	local function fact(name, value)
+		if value then GameTooltip:AddDoubleLine(name, value, 1, 0.82, 0, plain[1], plain[2], plain[3]) end
+	end
+	fact("Type", mount.family == "qiraji" and "Ground, Ahn'Qiraj" or "Ground")
+	fact("Speed", (M.Details(mount)))
+	fact("Family", family[mount.family].name)
+	fact("Faction", lore.side or "Both")
+	fact("Class", lore.class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[lore.class] or lore.class))
+	fact("Expansion", lore.era)
+	if M.Chance(mount) > 1 then fact("Random picks", M.Chance(mount) .. "x as likely") end
+	GameTooltip:Show()
+end
+
+-- The gear: what's behind the mount, and how often random picks this one.
+local THUMB_W, THUMB_H = 93, 54
+local function percent(part) return ("%d%%"):format(math.floor(part * 100 + 0.5)) end
+
+local function paintSetup()
+	if not setup:IsShown() then return end
+	for _, button in ipairs(setup.scenes) do
+		local on = M.cfg().stable_scene == button.value
+		T.Border(button, on and "accent" or button.over and "menuEdge" or "edge")
+		T.Text(button.label, on and "accent" or "text")
+		if button.value ~= "NONE" then button.art:SetTexture(sceneArt(button.value)) end
+	end
+	local own = chosen ~= nil and not chosen.missing
+	setup.chance:SetShown(own)
+	setup:SetHeight(own and 222 or 132)
+	if not own then return end
+	for _, chip in ipairs(setup.chances) do
+		local on = M.Chance(chosen) == chip.value
+		paintSwitch(chip, on, chip.over)
+		T.Text(chip.label, on and "accent" or "text")
+	end
+	local any, starred = M.Odds(chosen), M.IsFavourite(chosen) and M.Odds(chosen, true)
+	setup.odds:SetText(not any and "Random leaves this one out for now."
+		or starred and ("About %s of random picks, %s of favourites."):format(percent(any), percent(starred))
+		or ("About %s of random picks."):format(percent(any)))
+end
+
+local function buildSetup()
+	setup = popup("SpeedsterMountSetup", function() end)
+	setup:SetPoint("TOPRIGHT", stage.gear, "BOTTOMRIGHT", 0, -4)
+	setup:SetWidth(PANEL_W)
+	local function heading(parent, text, y)
+		local title = UI.FontString(parent, "GameFontNormalSmall", "accent")
+		title:SetPoint("TOPLEFT", EDGE, y)
+		title:SetText(text)
+	end
+	local function choice(parent, width, height, value, press)
+		local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+		button:SetSize(width, height)
+		T.Surface(button, "raised", "edge")
+		button.value = value
+		button.label = UI.FontString(button, "GameFontHighlightSmall")
+		button:SetScript("OnEnter", function(self) self.over = true; paintSetup() end)
+		button:SetScript("OnLeave", function(self) self.over = false; paintSetup() end)
+		button:SetScript("OnClick", function(self) press(self.value); paint(); paintSetup() end)
+		return button
+	end
+	heading(setup, "Background", -EDGE)
+	setup.scenes = {}
+	local hints = { STABLE = "The stable at sunset.", FAMILY = "Each family has its own homeland.", NONE = "Just the mount." }
+	for index, value in ipairs(SCENES) do
+		local button = choice(setup, THUMB_W, THUMB_H, value, function(pick) M.cfg().stable_scene = pick end)
+		button:SetPoint("TOPLEFT", EDGE + (index - 1) * (THUMB_W + 7), -EDGE - 18)
+		button.label:SetPoint("TOP", button, "BOTTOM", 0, -5)
+		button.label:SetText(SCENE_NAMES[value])
+		if value ~= "NONE" then
+			button.art = button:CreateTexture(nil, "ARTWORK")
+			button.art:SetPoint("TOPLEFT", 2, -2)
+			button.art:SetPoint("BOTTOMRIGHT", -2, 2)
+			button.art:SetTexCoord(0, 0.68, 0, 1) -- the lit end
+		end
+		UI.AttachHint(button, SCENE_NAMES[value], hints[value])
+		setup.scenes[index] = button
+	end
+	local chance = CreateFrame("Frame", nil, setup)
+	chance:SetPoint("TOPLEFT", 0, -122)
+	chance:SetSize(PANEL_W, 90)
+	setup.chance, setup.chances = chance, {}
+	heading(chance, "Chance when random", 0)
+	for index, value in ipairs(M.CHANCES) do
+		local chip = choice(chance, 68, 24, value, function(pick) M.SetChance(chosen, pick) end)
+		chip:SetPoint("TOPLEFT", EDGE + (index - 1) * 74, -18)
+		chip.label:SetPoint("CENTER")
+		chip.label:SetText(value == 1 and "Normal" or value .. "x")
+		UI.AttachHint(chip, value == 1 and "Normal" or value .. "x as likely",
+			value == 1 and "The same chance as the rest. It won't come up twice in a row."
+				or ("Random picks it %d times as often as an ordinary mount, and it can come up twice in a row."):format(value))
+		setup.chances[index] = chip
+	end
+	setup.odds = UI.FontString(chance, "GameFontHighlightSmall", "muted")
+	setup.odds:SetPoint("TOPLEFT", EDGE, -50)
+	setup.odds:SetWidth(PANEL_W - EDGE * 2)
+	setup.odds:SetJustifyH("LEFT")
+end
+
 local INFO_X = 322
 local function buildStage()
 	stage = CreateFrame("Frame", "SpeedsterMountStage", pinned)
 	stage:SetPoint("TOPLEFT", UI.PAD, 0)
 	stage:SetSize(UI.CONTENT_WIDTH, STAGE_H)
-	local scene = stage:CreateTexture(nil, "BACKGROUND")
-	scene:SetTexture(Art.PATH .. "MountStage")
-	scene:SetAllPoints()
+	stage.scene = stage:CreateTexture(nil, "BACKGROUND")
+	stage.scene:SetAllPoints()
+	-- Looting or selling moves the riding bar.
+	pcall(stage.RegisterEvent, stage, "PLAYER_MONEY")
+	stage:SetScript("OnEvent", function(self) if self:IsVisible() and chosen then paintNotes(chosen, stage.usage) end end)
 	stage.shadow = stage:CreateTexture(nil, "BORDER")
 	stage.shadow:SetTexture(Art.PATH .. "MountGlow")
 	stage.shadow:SetVertexColor(0, 0, 0, 0.8)
@@ -730,7 +859,7 @@ local function buildStage()
 	local wide = UI.CONTENT_WIDTH - INFO_X - 24
 	stage.name = UI.FontString(info, "GameFontNormalLarge", "accent")
 	stage.name:SetPoint("TOPLEFT", 0, -16)
-	stage.name:SetWidth(wide - 24) -- clear of the pause button
+	stage.name:SetWidth(wide - 76) -- clear of the corner icons
 	stage.name:SetJustifyH("LEFT")
 	if stage.name.SetWordWrap then stage.name:SetWordWrap(false) end
 	stage.emblem = info:CreateTexture(nil, "ARTWORK")
@@ -743,11 +872,11 @@ local function buildStage()
 	rule:SetSize(wide, 14)
 	rule:SetPoint("TOPLEFT", 0, -66)
 	stage.notes = {}
-	for index, spec in ipairs({ { "cost", "Cost" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Rides" }, { "flavour" } }) do
+	for index, spec in ipairs({ { "cost", "Cost" }, { "riding", "Riding" }, { "needs", "Needs" }, { "from", "From" }, { "usage", "Rides" }, { "flavour" } }) do
 		local note = CreateFrame("Button", nil, info)
 		note.id = spec[1]
 		note:SetSize(wide, 12)
-		note:EnableMouse(spec[1] == "from")
+		note:EnableMouse(spec[1] == "from" or spec[1] == "riding")
 		if spec[2] then
 			note.title = UI.FontString(note, "GameFontNormalSmall", "accent")
 			note.title:SetPoint("TOPLEFT")
@@ -760,22 +889,49 @@ local function buildStage()
 		note.text:SetWidth(wide - inset)
 		note.text:SetJustifyH("LEFT")
 		if note.text.SetSpacing then note.text:SetSpacing(2) end
+		if spec[1] == "riding" then
+			-- A gold bar of how much of the price you have.
+			note.bar = CreateFrame("Frame", nil, note, "BackdropTemplate")
+			note.bar:SetPoint("BOTTOMLEFT", inset, 1)
+			note.bar:SetSize(wide - inset - 48, 8)
+			T.Surface(note.bar, "field", "edge")
+			note.bar.fill = note.bar:CreateTexture(nil, "ARTWORK")
+			note.bar.fill:SetPoint("TOPLEFT", 1, -1)
+			note.bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
+			note.bar.fill:SetColorTexture(0.91, 0.69, 0.29)
+			note.bar.label = UI.FontString(note.bar, "GameFontHighlightSmall", "accent")
+			note.bar.label:SetPoint("LEFT", note.bar, "RIGHT", 7, 0)
+		end
 		stage.notes[index], stage.notes[spec[1]] = note, note
 	end
+	UI.AttachHint(stage.notes.riding, "Riding skill", function() return stage.riding and stage.riding.hint or "" end)
 	stage.notes.from:SetScript("OnClick", showOnMap)
 	UI.AttachHint(stage.notes.from, "Where to get it", function()
 		return stage.at and "Click for a pin on your map." or "No exact spot for this one."
 	end)
-	-- Out of the way in the corner until you point at it.
-	stage.turn = CreateFrame("Button", nil, info)
-	stage.turn:SetSize(24, 24)
-	stage.turn:SetPoint("TOPRIGHT", 2, -10)
-	stage.turn.art = stage.turn:CreateTexture(nil, "ARTWORK")
-	stage.turn.art:SetPoint("CENTER")
-	stage.turn.art:SetSize(16, 16)
-	stage.turn:SetAlpha(0.4)
-	stage.turn:SetScript("OnEnter", function(self) self:SetAlpha(1) end)
-	stage.turn:SetScript("OnLeave", function(self) self:SetAlpha(0.4) end)
+	-- Out of the way in the corner until you point at them.
+	local function cornerButton(fromRight)
+		local button = CreateFrame("Button", nil, info)
+		button:SetSize(24, 24)
+		button:SetPoint("TOPRIGHT", 2 - fromRight * 25, -10)
+		button.art = button:CreateTexture(nil, "ARTWORK")
+		button.art:SetPoint("CENTER")
+		button.art:SetSize(16, 16)
+		button:SetAlpha(0.4)
+		button:SetScript("OnEnter", function(self) self:SetAlpha(1) end)
+		button:SetScript("OnLeave", function(self) self:SetAlpha(0.4) end)
+		return button
+	end
+	stage.facts = cornerButton(2)
+	mark(stage.facts.art, INFO)
+	stage.facts:HookScript("OnEnter", showFacts)
+	stage.facts:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+	stage.gear = cornerButton(1)
+	mark(stage.gear.art, GEAR)
+	stage.gear:SetScript("OnClick", function() setup:Show(); paintSetup() end)
+	UI.AttachHint(stage.gear, "Stable options", "Change the background, or have random pick this mount more often.")
+	UI.RegisterRow(info, stage.gear, "Stable background and random chance")
+	stage.turn = cornerButton(0)
 	stage.turn:SetScript("OnClick", function()
 		M.cfg().stable_turn = not M.cfg().stable_turn
 		paintTurn()
@@ -897,6 +1053,7 @@ function Stable.Build(content)
 	buildBar()
 	buildPanel()
 	buildPlaces()
+	buildSetup()
 	empty = UI.FontString(body, "GameFontHighlight", "muted")
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
 	empty:SetText("Nothing matches. All clears the filters.")
@@ -905,4 +1062,4 @@ function Stable.Build(content)
 end
 
 -- For the tests.
-function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel, places end
+function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel, places, setup end

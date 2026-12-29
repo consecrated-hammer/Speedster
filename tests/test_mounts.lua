@@ -578,7 +578,56 @@ do
 end
 CreateFrame = create
 
+-- Random with some mounts likelier than others: the share it quotes is what happens.
+ns, HC, world, M = load()
+do
+    ns.db.mounts.new_place = "RANDOM"
+    local seed = 7
+    local roll = math.random
+    math.random = function(n) seed = (seed * 16807) % 2147483647; return seed % n + 1 end
+    local function shares()
+        local seen, last, twice = {}, nil, {}
+        for _ = 1, 20000 do
+            local id = M.Resolve(M.RANDOM).id
+            seen[id] = (seen[id] or 0) + 1
+            if id == last then twice[id] = true end
+            last = id
+        end
+        return seen, twice
+    end
+    local function agree(what)
+        local seen, twice = shares()
+        local sum = 0
+        for _, mount in ipairs(M.Usable()) do
+            local odds = M.Odds(mount); sum = sum + odds
+            eq(math.abs(odds - (seen[mount.id] or 0) / 20000) < 0.015, true, what .. ": mount " .. mount.id)
+            if M.Chance(mount) == 1 then eq(twice[mount.id], nil, what .. ": an ordinary one never repeats") end
+        end
+        eq(math.abs(sum - 1) < 1e-9, true, what .. ": the shares add up")
+    end
+    agree("evenly")
+    M.SetChance(M.Find(20), 5); agree("one boosted")
+    M.SetChance(M.Find(10), 2); agree("two boosted")
+    for _, mount in ipairs(M.Usable()) do M.SetChance(mount, 3) end; agree("all boosted")
+    M.data().chances = { [20] = 40 }; eq(M.Chance(M.Find(20)), 1, "a chance that isn't offered counts as normal")
+    M.SetHidden(M.Find(20), true); eq(M.Odds(M.Find(20)), nil, "a benched mount has no chance"); M.SetHidden(M.Find(20), false)
+    M.SetChance(M.Find(20), 5)
+    M.SetPractice(true); M.SetChance(M.Find(20), 1); M.SetPractice(false)
+    eq(M.Chance(M.Find(20)), 5, "practice saves nothing")
+    math.random = roll
+end
+
 -- The Stable page.
+local FAMILY_IDS = {}
+for _, id in ipairs({ "horse", "wolf", "cat", "ram", "raptor", "kodo", "mech", "undead", "strider", "qiraji", "other" }) do FAMILY_IDS[#FAMILY_IDS + 1] = { id = id } end
+local function L_era(from, id) return from.MountLore.Get({ id = id, name = "", family = "cat" }).era end
+local function facts_row(stage, wanted)
+    local add, found = GameTooltip.AddDoubleLine, nil
+    GameTooltip.AddDoubleLine = function(_, name, value) if name == wanted then found = value end end
+    stage.facts:GetScript("OnEnter")(stage.facts)
+    GameTooltip.AddDoubleLine = add
+    return found
+end
 ns, HC, world, M = load()
 do
     local St = ns.MountStable
@@ -739,6 +788,46 @@ do
     eq(HC.Settings:IsShown(), false, "with settings out of its way")
     HC.Settings:Show("Mounts", "Stable")
 
+    -- Learning to ride: the price, and how far your gold goes.
+    C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
+    local purse = 45 * 10000
+    GetMoney = function() return purse end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(note("riding"), "Apprentice and Journeyman, 1,100 gold (990 at Honored)", "an epic mount needs both skills")
+    local bar = stage.notes.riding.bar
+    eq(bar.label:GetText(), "4%", "with how much of it you have")
+    contains(stage.notes.riding.hcHint(), "You have 45 of the 1,100 gold.", "in gold when you point at it")
+    contains(stage.notes.riding.hcHint(), "Ultham Ironhorn", "and your own trainer")
+    purse = 5000 * 10000
+    stage:GetScript("OnEvent")(stage, "PLAYER_MONEY")
+    eq(bar.label:GetText(), "100%", "looting moves the bar, and it stops at full")
+    eq(bar.fill:GetWidth() <= bar:GetWidth(), true, "inside its frame")
+    C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 75 } end }
+    C_Reputation.GetFactionDataByID = function() return { reaction = 6 } end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(note("riding"), "Journeyman, 900 gold", "only what you still need, less your discount")
+    C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(note("riding"), nil, "and nothing once you can ride it")
+    C_SkillInfo = nil
+    local Ride = ns.MountLore.Riding
+    eq(Ride(M.Find(10)).text, "Apprentice, 90 gold", "a slower mount needs the first skill")
+    GetMoney = nil
+    eq(Ride(M.Find(10)).part, nil, "no bar without a purse to read")
+    for race, trainer in pairs(ns.MountLore.TRAINERS) do
+        eq(#trainer == 2 and type(trainer[2]) == "string", true, race .. " has a trainer")
+    end
+
+    -- The "i".
+    local rows, double = {}, GameTooltip.AddDoubleLine
+    GameTooltip.AddDoubleLine = function(_, name, value) rows[name] = value end
+    local function facts() rows = {}; stage.facts:GetScript("OnEnter")(stage.facts); return rows end
+    eq(facts().Type, "Ground", "the i has the type"); eq(rows.Family, "Sabers", "family")
+    eq(rows.Faction, "Alliance", "side"); eq(rows.Expansion, "Classic", "and expansion")
+    eq(rows["Random picks"], nil, "and nothing about random until you change it")
+    GameTooltip.AddDoubleLine = double
+    eq(L_era(ns, 3111), "WoW Forever", "Forever's own mounts say so"); eq(L_era(ns, 125), "Burning Crusade", "later ones too")
+
     -- Standing and the race's free one.
     local L = ns.MountLore
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
@@ -827,6 +916,30 @@ do
     eq(cell(stage.where), 5, "an outline once it has none")
     eq(cell(stage.hide), 2, "an open eye")
     eq(hide_title(), "Bench mount", "that offers the bench")
+
+    -- The gear: the background, and this mount's chance.
+    local setup = select(9, St.Parts())
+    stage.scene.SetTexture = function(self, path) self.path = path end
+    HC.Settings:Show("Mounts", "Stable")
+    eq(ns.db.mounts.stable_scene, "FAMILY", "each family's own background to begin with")
+    contains(stage.scene.path, "MountScene_ram", "a ram gets the mountains")
+    click(stage.gear); eq(setup:IsShown(), true, "the gear opens its options")
+    click(part("cards")[2]); contains(stage.scene.path, "MountScene_horse", "a horse gets the farm")
+    click(part("cards")[1])
+    click(setup.scenes[3]); eq(stage.scene:IsShown(), false, "none is none")
+    click(setup.scenes[2]); eq(stage.scene:IsShown(), true, "and back")
+    contains(stage.scene.path, "MountStage", "to the stable, for every family")
+    click(setup.scenes[1])
+    eq(setup.odds:GetText(), "About 25% of random picks.", "four mounts share evenly")
+    click(setup.chances[4]); eq(M.Chance(M.Find(20)), 5, "five times as likely")
+    contains(setup.odds:GetText(), "About 6", "and it says what that comes to")
+    eq(facts_row(stage, "Random picks"), "5x as likely", "the i mentions it")
+    click(setup.chances[1]); eq(M.data().chances[20], nil, "normal leaves nothing saved")
+    click(setup.dismiss); eq(setup:IsShown(), false, "clicking elsewhere closes it")
+    for _, one in ipairs(FAMILY_IDS) do
+        local file = io.open("textures/MountScene_" .. one.id .. ".blp", "rb")
+        eq(file ~= nil and file:read(4), "BLP2", one.id .. " has a background"); if file then file:close() end
+    end
 
     -- Practice lends every mount, so the whole page can be tried without one.
     local saved = M.cfg().rules

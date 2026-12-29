@@ -14,12 +14,13 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true, practice_mounts = "ALL",
-	stable_sort = "FAVOURITE", stable_turn = false,
+	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY",
 }
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, NAME = true }
+local STABLE_SCENE = { STABLE = true, FAMILY = true, NONE = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
-local LISTS = { "rules", "counts", "streaks", "favourites", "hidden", "ridden" }
+local LISTS = { "rules", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
 
 -- Forever's mountTypeID, from the client's mount data. The journal doesn't
 -- give a speed, and two tiers of one colour share a name.
@@ -89,6 +90,7 @@ function M.InitDB(db)
 	if not NEW_PLACE[cfg.new_place] then cfg.new_place = DEFAULTS.new_place end
 	if not SCOPES[cfg.scope] then cfg.scope = DEFAULTS.scope end
 	if not STABLE_SORT[cfg.stable_sort] then cfg.stable_sort = DEFAULTS.stable_sort end
+	if not STABLE_SCENE[cfg.stable_scene] then cfg.stable_scene = DEFAULTS.stable_scene end
 	if cfg.practice_mounts ~= "OWN" then cfg.practice_mounts = "ALL" end
 	if cfg.wheel_at ~= "SCREEN" then cfg.wheel_at = "CURSOR" end
 	cfg.hold = math.max(0.15, math.min(0.6, cfg.hold))
@@ -180,6 +182,15 @@ function M.SetFavourite(mount, value) data().favourites[mount.id] = value and tr
 function M.SetHidden(mount, value) data().hidden[mount.id] = value and true or nil end
 function M.IsHidden(mount) return data().hidden[mount.id] == true end
 
+-- How many times likelier than the rest a random pick makes this mount.
+M.CHANCES = { 1, 2, 3, 5 }
+function M.Chance(mount)
+	local chance = data().chances[mount.id]
+	for _, known in ipairs(M.CHANCES) do if chance == known then return chance end end
+	return 1
+end
+function M.SetChance(mount, chance) data().chances[mount.id] = chance ~= 1 and chance or nil end
+
 -- The two classes whose movement forms stop them mounting.
 local function shifter()
 	local _, class = UnitClass("player")
@@ -215,14 +226,18 @@ function M.Speed(mount) return speedOf(mount) end
 
 -- Whether this character has learned to ride, mount or no mount.
 local RIDING_SKILL, RIDING_SPELLS = 762, { 33388, 33391 }
-function M.CanRide()
-	for _, spell in ipairs(RIDING_SPELLS) do
-		if ns.isSpellKnownSafe(spell) then return true end
+-- 75 rides the slower mounts and 150 every mount.
+function M.RidingRank()
+	local best = 0
+	for index, spell in ipairs(RIDING_SPELLS) do
+		if ns.isSpellKnownSafe(spell) then best = index * 75 end
 	end
 	local info = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID and C_SkillInfo.GetSkillLineInfoByID(RIDING_SKILL)
 	local rank = info and info.rank
-	return rank ~= nil and not secret(rank) and rank > 0
+	if type(rank) == "number" and not secret(rank) then best = math.max(best, rank) end
+	return best
 end
+function M.CanRide() return M.RidingRank() > 0 end
 
 -- Every ride counts as either in town or out of it.
 function M.Rides(mount)
@@ -230,11 +245,12 @@ function M.Rides(mount)
 	return (counts.town and counts.town[mount.id] or 0) + (counts.wild and counts.wild[mount.id] or 0)
 end
 
--- What can be ridden right now. `all` includes slower mounts.
-function M.Usable(all)
+-- What can be ridden right now. `all` includes slower mounts, and `anywhere`
+-- what could be ridden if you weren't indoors, say.
+function M.Usable(all, anywhere)
 	local list, best = {}, nil
 	for _, mount in ipairs(M.Collected()) do
-		if not M.IsHidden(mount) and canRide(mount) then
+		if not M.IsHidden(mount) and (canRide(mount) or anywhere and M.cfg().ridden[mount.id]) then
 			list[#list + 1] = mount
 			if mount.type ~= MATCHES_RIDING then best = math.max(best or 0, speedOf(mount)) end
 		end
@@ -382,9 +398,10 @@ local function pickRandom(list, favourites)
 		if not favourites or M.IsFavourite(mount) then pool[#pool + 1] = mount end
 	end
 	if #pool == 0 then pool = list end
+	-- Never the same one twice running, unless you've asked to see more of it.
 	if #pool > 1 then
 		for index, mount in ipairs(pool) do
-			if mount.id == lastRandom then
+			if mount.id == lastRandom and M.Chance(mount) == 1 then
 				local rest = {}
 				for i, other in ipairs(pool) do if i ~= index then rest[#rest + 1] = other end end
 				pool = rest
@@ -392,9 +409,35 @@ local function pickRandom(list, favourites)
 			end
 		end
 	end
-	local mount = pool[math.random(#pool)]
-	lastRandom = mount and mount.id
-	return mount
+	local total = 0
+	for _, mount in ipairs(pool) do total = total + M.Chance(mount) end
+	if total == 0 then return end
+	local roll = math.random(total)
+	for _, mount in ipairs(pool) do
+		roll = roll - M.Chance(mount)
+		if roll <= 0 then lastRandom = mount.id; return mount end
+	end
+end
+
+-- The share of random picks a mount gets over time, from 0 to 1, or nil when
+-- random can't pick it. An ordinary mount sits out the pick after its own,
+-- which leaves the boosted ones a little more.
+function M.Odds(mount, favourites)
+	local total, boosted, plain, found = 0, 0, 0, false
+	for _, other in ipairs(M.Usable(false, true)) do
+		if not favourites or M.IsFavourite(other) then
+			local chance = M.Chance(other)
+			total = total + chance
+			if chance > 1 then boosted = boosted + chance else plain = plain + 1 end
+			found = found or other.id == mount.id
+		end
+	end
+	if not found then return end
+	if total == 1 then return 1 end
+	local after = boosted / (total - 1) -- a boosted pick straight after an ordinary one
+	local share = plain == 0 and 1 or after / (1 - boosted / total + after)
+	if M.Chance(mount) == 1 then return (1 - share) / plain end
+	return share * M.Chance(mount) / boosted
 end
 
 -- A rule or wheel choice turned into a mount: an ID, "random" or "favourite".

@@ -9,6 +9,9 @@
 - **Your stable, your rules.** Set favourites, bench the ones you'd rather not be seen on, or go random, from the lot or just your favourites. It's all on the new **Mounts** page.
 - **Show ponies.** The new **Stable** gives every mount you own its moment on stage. Give it a spin, star your favourites, then choose where it rides: here, in groups, everywhere, or a zone you haven't even reached yet.
 - **Horse shopping.** The Stable also shows the mounts you don't have yet: what they cost, what they need and who sells them. Click the seller for a pin on your map. Your gold may never recover.
+- **Change of scenery.** Every family has its own homeland in the Stable. Rams get mountains. Mechanostriders get far too many cogs. Click the gear to swap it for the stable, or for nothing at all.
+- **Loaded dice.** Got a soft spot for one mount? Make random pick it 2, 3 or 5 times as often.
+- **Saving up.** The Stable shows what your riding skill costs and how close you are, as a gold bar that grows as you loot.
 - **Try before you buy.** No mount yet? **Try the wheel** shows every one your faction can own. Window shopping, with hooves.
 
 ## [1.7.0] - 2026-12-28

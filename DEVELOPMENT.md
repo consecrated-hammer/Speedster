@@ -117,8 +117,19 @@ what Forever or Speedster really records: family and speed from the mount type,
 favourites, and rides. Changing a favourite repaints without sorting, so cards
 don't move under the pointer. A new filter is one entry in `FILTERS`; give it
 `options` and it gets its own line in the Filters panel. `MountStage.tga` is a generated scene and
-`MountMarks.tga` holds the stars, eyes and pins, in 64 px cells with two spare, and
+`MountMarks.tga` holds the stars, eyes and pins, the gear and the "i", in eight 64 px cells, and
 `MountMotion.tga` holds pause and play in two.
+
+The family backgrounds (`MountScene_<family>.blp`) were made with OpenAI's image
+generator. They're cropped to 1024x512 and saved as BLP2 with DXT1, 256 KB each.
+The right side stays dark for the text.
+
+Random picks are weighted by `chances`. An ordinary mount never comes up twice in
+a row, a boosted one can, and `M.Odds` works out the share each gets over time.
+The tests compare it with 20,000 picks.
+
+`Lore.Riding` prices the riding skill a mount still needs. Trainers and spots come
+from AllTheThings, and the prices (100 and 1,000 gold) from three Forever guides that agree.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
 made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` and

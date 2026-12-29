@@ -205,6 +205,19 @@ local function sourceOf(id)
 	return source and (source[side() or ""] or source)
 end
 
+-- Learning to ride. Prices, levels and trainers are the same for every race;
+-- Honored with your own race's faction takes 10% off.
+local RIDING = { { rank = 75, name = "Apprentice", gold = 100, level = 40 }, { rank = 150, name = "Journeyman", gold = 1000, level = 60 } }
+local TRAINERS = {
+	Human = { 72, "Randal Hunter, Eastvale in Elwynn Forest" }, Dwarf = { 47, "Ultham Ironhorn, Amberstill Ranch in Dun Morogh" },
+	Gnome = { 54, "Binjy Featherwhistle, Steelgrill's Depot in Dun Morogh" }, NightElf = { 69, "Jartsam, Cenarion Enclave in Darnassus" },
+	Orc = { 76, "Kildar, Valley of Honor in Orgrimmar" }, Troll = { 530, "Xar'Ti, Sen'jin Village in Durotar" },
+	Tauren = { 81, "Kar Stormsinger, Bloodhoof Village in Mulgore" }, Scourge = { 68, "Velma Warnam, Brill in Tirisfal Glades" },
+}
+local SKYBORNE = { Alliance = { 2779, GENN }, Horde = { 2778, GENN } }
+local TAUGHT = { PALADIN = true, WARLOCK = true } -- their mount quests teach riding
+local NO_SKILL = { [117] = true, [118] = true, [119] = true, [120] = true, [125] = true }
+
 -- Your standing, or nil when the client doesn't say.
 local function reaction(faction)
 	local info = C_Reputation and C_Reputation.GetFactionDataByID and C_Reputation.GetFactionDataByID(faction)
@@ -252,6 +265,41 @@ local function needsOf(source, item)
 	return #list > 0 and table.concat(list, ", ") or nil
 end
 
+local function gold(amount) -- 1100 as 1,100
+	return (tostring(math.floor(amount)):gsub("^(%d+)(%d%d%d)$", "%1,%2"))
+end
+
+-- The riding skill a mount still needs: what it costs, how much of that you
+-- have (0 to 1) and who teaches it. Nothing once you can ride it.
+function Lore.Riding(mount)
+	if NO_SKILL[mount.id] then return end
+	local have, need = ns.Mounts.RidingRank(), ns.Mounts.Speed(mount) >= 100 and 150 or 75
+	local names, levels, price = {}, {}, 0
+	for _, step in ipairs(RIDING) do
+		if have < step.rank and need >= step.rank then
+			names[#names + 1], levels[#levels + 1], price = step.name, step.level, price + step.gold
+		end
+	end
+	if #names == 0 then return end
+	local trainer = TRAINERS[select(2, UnitRace("player")) or ""] or SKYBORNE[side() or ""]
+	local now = trainer and reaction(trainer[1])
+	local honored = now ~= nil and now >= HONORED
+	local pay = honored and price * 0.9 or price
+	local text = ("%s, %s gold"):format(table.concat(names, " and "), gold(pay))
+	if not honored then text = ("%s (%s at Honored)"):format(text, gold(price * 0.9)) end
+	local money = GetMoney and GetMoney()
+	if type(money) ~= "number" or secret(money) then money = nil end
+	local hint = ("Learn it at level %s."):format(table.concat(levels, " and "))
+	if trainer then hint = hint .. "\nFrom " .. trainer[2] .. "." end
+	if TAUGHT[select(2, UnitClass("player"))] then hint = hint .. "\nYour class quest can teach it for free." end
+	if money then hint = ("You have %s of the %s gold.\n%s"):format(gold(money / 10000), gold(pay), hint) end
+	return { text = text, part = money and math.min(1, money / 10000 / pay), hint = hint }
+end
+
+-- When a mount joined the game. Forever's own start at 2800 in the journal.
+local LATER = { [125] = "Burning Crusade", [311] = "Wrath of the Lich King" }
+local function era(id) return LATER[id] or id >= 2800 and "WoW Forever" or "Classic" end
+
 -- Everything known about a mount. The journal's own words win if Blizzard
 -- ever fills them in.
 function Lore.Get(mount)
@@ -261,6 +309,7 @@ function Lore.Get(mount)
 		from = source and source.from or mount.source or "Not known yet", at = source and source.at,
 		flavour = mount.description or FLAVOUR[mount.id],
 		item = item and item[1], side = source and source.side or mount.side,
+		class = source and source.class, era = era(mount.id),
 	}
 end
 
@@ -274,4 +323,4 @@ function Lore.Obtainable(id)
 end
 
 -- For the tests.
-Lore.ITEMS, Lore.SOURCES, Lore.SKILLS = ITEMS, SOURCES, SKILLS
+Lore.ITEMS, Lore.SOURCES, Lore.SKILLS, Lore.TRAINERS = ITEMS, SOURCES, SKILLS, TRAINERS

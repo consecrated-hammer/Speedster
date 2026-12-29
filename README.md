@@ -59,6 +59,9 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
+- **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
+- **Saving up.** If a mount needs a riding skill you haven't learned, the Stable shows its price, your discount and how close your gold gets you. Point at it for your trainer.
+- **At a glance.** Point at the "i" for a mount's type, speed, family, faction and expansion.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
 - **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get, with the price, the level, riding skill, reputation or rank they need, and who sells them. Anything you haven't met yet is in red. Click the seller for a pin on your map.
 - **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for owned, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
