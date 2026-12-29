@@ -3,7 +3,7 @@
 ## AllTheThings
 
 Who sells each mount, what standing it needs and where the seller stands
-(`SpeedsterMountLore.lua`) come mostly from the WoW Forever database in
+(`SpeedsterMountLore_Forever.lua`) come mostly from the WoW Forever database in
 [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings), commit `a637b5d`.
 
 MIT License

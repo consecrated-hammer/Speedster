@@ -1,6 +1,7 @@
 local addon, ns = ...
 local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
+local D = ns.Client -- what's particular to this client
 local ADDON_ICON = "Interface\\AddOns\\Speedster\\textures\\Speedster"
 
 -- Spellbook events must refresh hidden pages too: search reads their live rows.
@@ -91,7 +92,7 @@ local function buildSpeed(panel, y)
     UI.OnRefresh(panel, refreshKeyStatus)
     sy = status.hcNextY
     local reminders
-    reminders, sy = UI.Check(setup, "Show movement reminders", "Show ready icons while running out of combat. Covers Dash and equipped items enabled under Items. The bar has a drag handle and a preview under Visibility.", sy,
+    reminders, sy = UI.Check(setup, "Show movement reminders", "Show ready icons while running out of combat. " .. (D.retail and "Covers Dash and Tiger Dash." or "Covers Dash and equipped items enabled under Items.") .. " The bar has a drag handle and a preview under Visibility.", sy,
         function() return ns.db.show_movement_reminders end,
         function(v)
             if not ns.db.enabled then return end
@@ -101,17 +102,14 @@ local function buildSpeed(panel, y)
     group.height = -UI.Flush(setup, sy) + 4
 
     local _, class = UnitClass("player")
-    local classText = {
-        DRUID = "Aquatic Form in water, Cat Form indoors, Travel Form outdoors and Flight Form where flying is allowed. In Cat Form outdoors: Dash once, then your next press takes the outdoor form. Outside combat, an unavailable Dash is skipped. Its separate key remains available.",
-        SHAMAN = "Your speed key uses Ghost Wolf. Water Walking has its own optional key.",
-        HUNTER = "Your speed key uses Aspect of the Cheetah once learned. Aspect of the Pack has its own optional key.",
-        ROGUE = "Your speed key uses Sprint once learned.",
-        MAGE = "Your speed key uses Blink once learned. Slow Fall has its own optional key.",
-    }
     local preferences, cg = add(2, master, function() return ns.db.enabled end)
     local cy = 0
-    _, cy = UI.Header(preferences, "Class movement", cy, spellIcon(({ DRUID = 783, SHAMAN = 2645, HUNTER = 5118, ROGUE = 2983, MAGE = 1953 })[class]))
-    _, cy = UI.Text(preferences, classText[class] or "Speedster has no speed spell for this class. Any extra keys on Key Bindings still work.", cy)
+    _, cy = UI.Header(preferences, "Class movement", cy, function()
+        local _, move = ns.getClassMove()
+        local id = D.CLASS_ICON[class] or move and move[1] or D.MOVES[class] and D.MOVES[class][1][1]
+        return id and spellIcon(id)
+    end)
+    _, cy = UI.Text(preferences, D.CLASS_TEXT[class] or "Speedster has no speed spell for this class. Any extra keys on Key Bindings still work.", cy)
     local formY, formRow, note, dashRow = cy
     local formHeight, noteHeight, dashHeight, formKnown, formKey
     if class == "DRUID" or class == "SHAMAN" then
@@ -121,7 +119,8 @@ local function buildSpeed(panel, y)
             return ns.isSpellKnownSafe(783) or ns.isSpellKnownSafe(33943) or ns.isSpellKnownSafe(40120)
         end
         formRow, cy = UI.Check(preferences, class == "DRUID" and "Use Travel Form outdoors" or "Use Ghost Wolf",
-            class == "DRUID" and "Use Travel Form outdoors and Flight Form where allowed. Turn off to keep Aquatic Form in water and Cat Form elsewhere. Requires learned forms."
+            class == "DRUID" and (D.retail and "Use Travel Form outdoors, in water and in the air. Turn off to stay in Cat Form."
+                or "Use Travel Form outdoors and Flight Form where allowed. Turn off to keep Aquatic Form in water and Cat Form elsewhere. Requires learned forms.")
                 or "Use learned Ghost Wolf on your speed key. Water Walking remains a separate utility action.", cy,
             function() return ns.db[formKey] end,
             function(v)
@@ -192,7 +191,8 @@ local function buildSpeed(panel, y)
     local inspect, ig = add(1)
     local iy = 0
     _, iy = UI.Header(inspect, "Current macro", iy, "Interface\\Icons\\INV_Misc_Note_01")
-    _, iy = UI.Text(inspect, "Prepared movement action. The speed key can also choose the equipped Stopwatch and track Dash then the outdoor form. Read-only.", iy)
+    _, iy = UI.Text(inspect, D.retail and "The movement action your speed key has ready. Read-only."
+        or "Prepared movement action. The speed key can also choose the equipped Stopwatch and track Dash then the outdoor form. Read-only.", iy)
     local macro = CreateFrame("EditBox", nil, inspect, "BackdropTemplate")
     macro:SetSize(UI.CONTENT_WIDTH - 24, 40)
     macro:SetPoint("TOPLEFT", UI.PAD + 12, iy)
@@ -231,7 +231,7 @@ local function buildSpeed(panel, y)
     end
     macro:SetScript("OnTextChanged", render)
     macro:SetScript("OnEscapePressed", function(self) render(); self:ClearFocus() end)
-    UI.AttachHint(macro, "Current macro", "Read-only generated movement macro; select to copy for inspection. Class conditions choose water, indoors, outdoors and flight. Walk on Air is prepared on each press outside combat; this view is refreshed with settings and spellbook changes.")
+    UI.AttachHint(macro, "Current macro", "Read-only generated movement macro; select to copy for inspection. Class conditions choose water, indoors, outdoors and flight. " .. (D.retail and "This" or "Walk on Air is prepared on each press outside combat; this") .. " view is refreshed with settings and spellbook changes.")
     UI.RegisterRow(inspect, macro, "Current macro")
     UI.OnRefresh(panel, render)
     render()
@@ -259,8 +259,10 @@ end
 
 ns.addMountSettings()
 
+local speedTabs = { { name = "Speed", build = buildSpeed } }
+if not D.retail then speedTabs[2] = { name = "Items", build = buildItems } end
 HC.Settings:NewPage({ name = "Speed", description = "Choose your movement preferences, then set a key on Key Bindings.",
-    tabs = { { name = "Speed", build = buildSpeed }, { name = "Items", build = buildItems } } })
+    tabs = speedTabs })
 
 local function actionItems(includeUnavailable)
     local items = {}
@@ -358,13 +360,13 @@ HC.spec.visibility = function(panel, y)
     _, y = UI.ActionButton(panel, y, "Re-centre button", function() HC.Commands:Dispatch("reset position") end,
         "Move only the floating button back to the centre. Keeps all settings, visibility choices and key bindings. Shift-left-drag to position it yourself.", nil, 200)
     _, y = UI.Header(panel, "Movement reminders", y, ADDON_ICON)
-    _, y = UI.Dropdown(panel, "Reminder style", "The shape and border of the Dash and Nifty Stopwatch icons. With Masque, choose Masque here and pick a skin in /msq.", y,
+    _, y = UI.Dropdown(panel, "Reminder style", "The shape and border of the " .. (D.retail and "Dash icon." or "Dash and Nifty Stopwatch icons.") .. " With Masque, choose Masque here and pick a skin in /msq.", y,
         function() return (HC.Masque.OutlineChoices("Plain", true)) end,
         function() return select(2, HC.Masque.OutlineChoices("Plain", true)) end,
         function() return ns.db.movement_reminder_style end,
         function(v) ns.db.movement_reminder_style = v; ns.renderMovementReminders() end)
     _, y = UI.ActionButton(panel, y, "Preview reminder bar", ns.toggleMovementReminderPreview,
-        "Show or hide two sample icons. Drag the grip above the icons to move the bar.")
+        "Show or hide " .. (D.retail and "a sample icon." or "two sample icons.") .. " Drag the grip above the icons to move the bar.")
     _, y = UI.Check(panel, "Show reminder drag handle", "Show the grip above the reminder icons. Right-click it to open the menu or Visibility, following your minimap right-click setting.", y,
         function() return ns.db.show_movement_reminder_handle end,
         function(v) ns.db.show_movement_reminder_handle = v; ns.renderMovementReminders() end)

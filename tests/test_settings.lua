@@ -60,7 +60,9 @@ for _, toc in ipairs(S.TOCS) do
 
     -- Speed page switches rebuild the macro.
     HC.Settings:Show("Speed")
-    equal(ns.getMacro(), "/cast [flyable,nocombat]!Spell 783;!Spell 783", toc .. ": travel macro")
+    -- Retail's Travel Form already flies, so there's no separate flying clause.
+    local travelMacro = ns.Client.retail and "/cast !Spell 783" or "/cast [flyable,nocombat]!Spell 783;!Spell 783"
+    equal(ns.getMacro(), travelMacro, toc .. ": travel macro")
     wow.Click(S.switch("Use Travel Form outdoors"))
     equal(ns.db.druid_use_travel, false, toc .. ": Travel Form switch off")
     equal(S.primary():GetAttribute("macrotext"), "", toc .. ": no Travel Form and no Cat Form means no macro")
@@ -70,7 +72,7 @@ for _, toc in ipairs(S.TOCS) do
     equal(ns.db.enabled, false, toc .. ": Enable speed key off")
     equal(S.primary():GetAttribute("macrotext"), "", toc .. ": empties the key")
     wow.Click(S.switch("Enable speed key"))
-    equal(S.primary():GetAttribute("macrotext"), "/cast [flyable,nocombat]!Spell 783;!Spell 783", toc .. ": and refills it")
+    equal(S.primary():GetAttribute("macrotext"), travelMacro, toc .. ": and refills it")
 
     -- Settings search finds Speedster's rows and jumps to them.
     local function find(query, wanted)

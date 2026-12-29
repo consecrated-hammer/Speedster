@@ -8,6 +8,7 @@ local entries = {
     { key = "stopwatch", name = "Nifty Stopwatch", texture = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
     { key = "dash", name = "Dash", texture = "Interface\\Icons\\Ability_Druid_Dash" },
 }
+if ns.Client.retail then table.remove(entries, 1) end
 
 -- Buffsmith's action icons and fixed top-left grip.
 local IDLE = { 0.49, 0.35, 0.13, 0.96 }

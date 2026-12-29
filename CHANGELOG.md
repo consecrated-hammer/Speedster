@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **Speedster rides on Retail.** One key for everything that gets you there sooner: tap it while standing to mount up, or on the move for your class's best dash, leap or roll. Every class has one, and 44 more movement spells and racials can have keys of their own.
+- **The whole stable came along.** The mount wheel, the Stable, learning, favourites, chances, copying your target's mount and the Choices tab all work on Retail, with its mounts sorted into fifteen families.
+- **Horses for courses.** On Retail, your key picks a flying mount where you can fly and a swimming one under water. Under water is a place of its own, so your seahorse never turns up in Stormwind.
+- **Mind the drop.** On Retail, tapping the key in mid-air won't dismount you unless you ask it to.
+
 ## [2.0.0] - 2026-12-29
 
 - **Saddle up.** Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down. On the move, indoors, in water or in combat it's the same speed key as ever.

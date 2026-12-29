@@ -2,7 +2,7 @@
 
 **One key for the fastest way to get around.**<br>_Go zoom-zoom!_
 
-[![WoW Forever](https://img.shields.io/badge/wow%20forever-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/speedster) [![Release](https://img.shields.io/github/v/release/consecrated-hammer/Speedster?style=flat-square&color=4c9a7a&label=release)](https://github.com/consecrated-hammer/Speedster/releases) [![License](https://img.shields.io/badge/license-GPL--3.0-4c9a7a?style=flat-square)](https://github.com/consecrated-hammer/Speedster/blob/main/LICENSE.txt)
+[![Retail](https://img.shields.io/badge/retail-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/speedster) [![WoW Forever](https://img.shields.io/badge/wow%20forever-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/speedster) [![Release](https://img.shields.io/github/v/release/consecrated-hammer/Speedster?style=flat-square&color=4c9a7a&label=release)](https://github.com/consecrated-hammer/Speedster/releases) [![License](https://img.shields.io/badge/license-GPL--3.0-4c9a7a?style=flat-square)](https://github.com/consecrated-hammer/Speedster/blob/main/LICENSE.txt)
 
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/z3xKxRygDc) [![GitHub](https://img.shields.io/badge/github-source-6e7681?style=flat-square&logo=github&logoColor=white)](https://github.com/consecrated-hammer/Speedster) [![Buy Me a Coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/consecratedhammer)
 
@@ -10,7 +10,7 @@ Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https:
 
 ---
 
-Speedster builds a movement macro for your class from the spells you know, and puts it on one key. Press it and you get the fastest way to move for where you are. It's for WoW Forever, and was originally inspired by MountsJournal's keybindable movement macro.
+Speedster builds a movement macro for your class from the spells you know, and puts it on one key. Press it and you get the fastest way to move for where you are. It works on Retail and WoW Forever, and was originally inspired by MountsJournal's keybindable movement macro.
 
 ## What it does
 
@@ -130,7 +130,7 @@ preference remains available to switch off if spell data is temporarily missing.
 ## Limits
 
 - **Nothing to press until you learn something.** If your class has no supported speed spell yet, the macro stays empty until you learn one.
-- **WoW Forever only.** Speedster doesn't have a Retail version.
+- **Mounts differ by game.** Flying, swimming and the under water choice are on Retail. Riding costs and the 60% and 100% speeds are on WoW Forever.
 
 ## Licence
 

@@ -1,0 +1,30 @@
+## Interface: 120107
+## Title: Speedster
+## Author: consecrated-hammer
+## Version: 2.1.0
+## X-ReleaseDate: 2026-12-29
+## IconTexture: Interface\AddOns\Speedster\textures\Speedster.tga
+## Notes: One key for mounts, movement spells and travel forms.
+## X-License: GPL-3.0
+## X-Website: https://github.com/consecrated-hammer/Speedster
+## X-CurseForge: https://www.curseforge.com/wow/addons/speedster
+## X-Curse-Project-ID: 1469829
+## SavedVariablesPerCharacter: SpeedsterDB
+## OptionalDeps: Masque
+## LoadSavedVariablesFirst: 1
+
+Libs\HammerCore\HammerCore.xml
+SpeedsterMountFamilies_Retail.lua
+SpeedsterClient_Retail.lua
+SpeedsterReminders.lua
+SpeedsterMountLore_Retail.lua
+SpeedsterMounts.lua
+SpeedsterMountArt.lua
+SpeedsterMountWheel.lua
+SpeedsterCore.lua
+Setup.lua
+SpeedsterDiagnostics.lua
+SpeedsterMountStable.lua
+SpeedsterMountChoices.lua
+SpeedsterMountOptions.lua
+SpeedsterOptions.lua

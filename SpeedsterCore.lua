@@ -10,7 +10,7 @@ local function addonMetadata(key)
 end
 ns.addonMetadata = addonMetadata
 
--- Speedster supports WoW Forever only (the Camelot TOC).
+-- What differs between Retail and WoW Forever is in SpeedsterClient_*.lua.
 ns.core = core
 
 local buttonName = addon.."_SpeedButton"
@@ -19,17 +19,7 @@ local STOPWATCH_ID = 2820
 local TRINKET_SLOTS = { 13, 14 }
 local STOPWATCH_CONDITION = "[nocombat,noswimming,nomounted]"
 local STOPWATCH_MACRO = "/use "..STOPWATCH_CONDITION.." item:"..STOPWATCH_ID
-local utilityActions = {
-	{ id = "druidDash", label = "Dash", spellIDs = { 1850 } },
-	{ id = "hunterPack", label = "Aspect of the Pack", spellIDs = { 13159 }, warning = "Group travel only: taking damage dazes affected party members." },
-	{ id = "mageSlowFall", label = "Slow Fall", spellIDs = { 130 }, warning = "Consumes a Light Feather." },
-	{ id = "priestLevitate", label = "Levitate", spellIDs = { 1706 }, warning = "Consumes a Light Feather." },
-	{ id = "shamanWaterWalking", label = "Water Walking", spellIDs = { 546 }, selfCast = true, warning = "Consumes Fish Oil; damage cancels the effect." },
-	{ id = "paladinFreedom", label = "Blessing of Freedom", spellIDs = { 1044 }, selfCast = true },
-	{ id = "gnomeEscapeArtist", label = "Escape Artist", spellIDs = { 20589 } },
-	{ id = "skyborneWalkOnAir", label = "Walk on Air", spellIDs = { 1259416 } },
-	{ id = "skyborneSkysight", label = "Skysight", spellIDs = { 1259686 } },
-}
+local utilityActions = ns.Client.UTILITIES
 local db
 local speedButton
 local floatingButton
@@ -78,13 +68,30 @@ local function getSpellNameIfKnown(spellID)
 	return name
 end
 
+-- The first of a class's movement spells this character knows.
+function ns.getClassMove()
+	local _, class = UnitClass("player")
+	for _, move in ipairs(ns.Client.MOVES[class] or {}) do
+		local name = getSpellNameIfKnown(move[1])
+		if name then return name, move end
+	end
+end
+
+-- Dash, or the talent that replaces it.
+local function dashSpell()
+	for _, spellID in ipairs(ns.Client.DASH) do
+		local name = getSpellNameIfKnown(spellID)
+		if name then return name, spellID end
+	end
+end
+
 local function utilityActionFor(spec)
 	for _, spellID in ipairs(spec.spellIDs) do
 		local spellName = getSpellNameIfKnown(spellID)
 		if spellName then
 			local macro = "/cast "
-			if spec.selfCast then macro = macro.."[@player] " end
-			return spellName, macro..spellName
+			if spec.target then macro = macro.."["..spec.target.."] " end
+			return spellName, macro..spellName, spellID
 		end
 	end
 end
@@ -92,13 +99,13 @@ end
 function ns.getUtilityActions(includeUnavailable)
 	local actions = {}
 	for _, spec in ipairs(utilityActions) do
-		local spellName, macro = utilityActionFor(spec)
+		local spellName, macro, spellID = utilityActionFor(spec)
 		if spellName or includeUnavailable then
 			actions[#actions + 1] = {
 				id = spec.id,
 				label = spec.label,
 				spellName = spellName,
-				spellID = spec.spellIDs[1],
+				spellID = spellID or spec.spellIDs[1],
 				macro = macro,
 				warning = spec.warning,
 				bindingCommand = "CLICK "..buttonName.."_"..spec.id..":LeftButton",
@@ -142,7 +149,7 @@ local function buildClassMacro(skipDash)
 		local flight = db.druid_use_travel and (getSpellNameIfKnown(40120) or getSpellNameIfKnown(33943)) or nil
 
 		local clauses = {}
-		local dash = db.druid_dash_in_cat and cat and getSpellNameIfKnown(1850) or nil
+		local dash = db.druid_dash_in_cat and cat and dashSpell() or nil
 		local catIndex = dash and catFormIndex(cat)
 		-- Each payload chooses one action. A secure shared bank selects the
 		-- Dash attempt or ordinary forms before the protected click.
@@ -150,7 +157,7 @@ local function buildClassMacro(skipDash)
 		if catIndex and not skipDash then clauses[#clauses + 1] = "[form:"..catIndex..",noswimming]"..dash end
 		if travel then
 			if cat then clauses[#clauses + 1] = "[indoors]!"..cat end
-			clauses[#clauses + 1] = "[flyable,nocombat]!"..(flight or travel)
+			if flight or not ns.Client.retail then clauses[#clauses + 1] = "[flyable,nocombat]!"..(flight or travel) end
 			clauses[#clauses + 1] = "!"..travel
 		elseif cat then
 			clauses[#clauses + 1] = "!"..cat
@@ -161,22 +168,16 @@ local function buildClassMacro(skipDash)
 	if classFile == "SHAMAN" then
 		local ghostWolf = db.shaman_use_ghost_wolf and getSpellNameIfKnown(2645) or nil
 		if ghostWolf then return "/cast !"..ghostWolf end
-	elseif classFile == "HUNTER" then
-		local cheetah = getSpellNameIfKnown(5118)
-		if cheetah then return "/cast !"..cheetah end
-	elseif classFile == "ROGUE" then
-		local sprint = getSpellNameIfKnown(2983)
-		if sprint then return "/cast "..sprint end
-	elseif classFile == "MAGE" then
-		local blink = getSpellNameIfKnown(1953)
-		if blink then return "/cast "..blink end
+		return ""
 	end
+	local name, move = ns.getClassMove()
+	if name then return "/cast "..(move.target and "["..move.target.."] " or "")..(move.form and "!" or "")..name end
 
 	return ""
 end
 
 function ns.hasEquippedStopwatch()
-	if type(GetInventoryItemID) ~= "function" then return false end
+	if ns.Client.retail or type(GetInventoryItemID) ~= "function" then return false end
 	for _, slot in ipairs(TRINKET_SLOTS) do
 		local item = GetInventoryItemID("player", slot)
 		if not (issecretvalue and issecretvalue(item)) and item == STOPWATCH_ID then return true end
@@ -260,13 +261,15 @@ self:SetAttribute("macrotext", macro)
 ]]
 
 local function dashReady(requireKnown)
+	local _, dash = dashSpell()
+	dash = dash or ns.Client.DASH[1]
 	local start, duration, enabled
 	if C_Spell and C_Spell.GetSpellCooldown then
-		local ok, info = pcall(C_Spell.GetSpellCooldown, 1850)
+		local ok, info = pcall(C_Spell.GetSpellCooldown, dash)
 		if ok and type(info) == "table" then start, duration, enabled = info.startTime, info.duration, info.isEnabled end
 	elseif type(GetSpellCooldown) == "function" then
 		local ok
-		ok, start, duration, enabled = pcall(GetSpellCooldown, 1850)
+		ok, start, duration, enabled = pcall(GetSpellCooldown, dash)
 		if not ok then start, duration, enabled = nil, nil, nil end
 	end
 	-- Unknown cooldown state permits one attempt, never a permanent block.
@@ -283,7 +286,7 @@ local function dashReminderReady()
 	if not db.druid_dash_in_cat or not GetShapeshiftForm then return false end
 	local cat = getSpellNameIfKnown(768)
 	local index = cat and catFormIndex(cat)
-	if not index or GetShapeshiftForm() ~= index or not isSpellKnownSafe(1850) then return false end
+	if not index or GetShapeshiftForm() ~= index or not dashSpell() then return false end
 	if movementBank and movementBank:GetAttribute("dash-enabled") and movementBank:GetAttribute("dash-spent")
 		and SecureCmdOptionParse(movementBank:GetAttribute("cat-condition")) == "yes" then return false end
 	return dashReady(true)
@@ -313,7 +316,7 @@ function ns.prepareMovementReminderClick(key)
 	if key == "stopwatch" and stopwatchReady() then return STOPWATCH_MACRO end
 	if key ~= "dash" or not dashReminderReady() then return end
 
-	local name = getSpellNameIfKnown(1850)
+	local name = dashSpell()
 	if not name then return end
 	if movementBank and movementBank:GetAttribute("dash-enabled")
 		and SecureCmdOptionParse(movementBank:GetAttribute("cat-condition")) == "yes" then
@@ -363,7 +366,7 @@ local function refreshPrimaryMacro()
 	local index = cat and catFormIndex(cat)
 	if type(index) ~= "number" then index = nil end
 	local enabled = db.enabled and db.druid_dash_in_cat and db.druid_use_travel and type(index) == "number"
-		and getSpellNameIfKnown(1850) ~= nil and getSpellNameIfKnown(783) ~= nil
+		and dashSpell() ~= nil and getSpellNameIfKnown(783) ~= nil
 	local driver = index and ("[form:"..index.."] cat; other") or "other"
 	if driver ~= movementDriver then
 		if movementDriver then UnregisterStateDriver(movementBank, "cat") end

@@ -29,6 +29,7 @@ local SCROLL = "Scroll for options"
 -- What each of those does, in the zone you're standing in.
 local function scopeWhy(scope)
 	if scope == "zone" then
+		if M.Diving() then return "Underwater, from now on" end
 		local zone = M.Zone()
 		return zone and ("In %s, from now on"):format(M.ZoneName(zone)) or "Nowhere to remember it here"
 	end
@@ -85,7 +86,7 @@ end
 local function saveScope(scope)
 	M.SetScope(scope)
 	for _, row in ipairs(scopeRows) do
-		row.text:SetText(SCOPE_NAMES[scope])
+		row.text:SetText(scope == "zone" and M.Diving() and "Always under water" or SCOPE_NAMES[scope])
 		row.why:SetText(scopeWhy(scope))
 		for index, dot in ipairs(row.dots) do
 			dot:SetVertexColor(T.Unpack(SCOPE_ORDER[index] == scope and "accent" or "edge"))
@@ -242,7 +243,9 @@ end
 -- its place. Random opens like a family, into any mount or favourites only.
 -- A few mounts sit on the ring themselves. So does the only one of its family,
 -- wearing the family's emblem to match its neighbours.
+local crop
 local function gather()
+	local most = ns.Client.retail and M.cfg().wheel_most
 	local list = M.Usable()
 	local ranked = M.Rank(list)
 	local groups, out = {}, {}
@@ -257,8 +260,12 @@ local function gather()
 		{ kind = "random", choice = M.FAVOURITE, emblem = STAR, name = "Favourites only", none = starred == 0,
 			reason = starred == 0 and "No favourites yet" or starred == 1 and "Your one favourite" or ("Any of your %d favourites"):format(starred) },
 	} }
+	local place = {}
+	for index, mount in ipairs(ranked) do place[mount] = index end
 	for _, family in ipairs(M.families) do
 		local mounts = groups[family.id]
+		local total = mounts and #mounts
+		if most and mounts and total > most then mounts = crop(mounts, most, place) end
 		if mounts and (#list <= FEW or #mounts == 1) then
 			for _, mount in ipairs(mounts) do
 				out[#out + 1] = { kind = "mount", mount = mount, choice = mount.id, name = mount.name,
@@ -269,11 +276,26 @@ local function gather()
 			for _, mount in ipairs(ranked) do
 				if mount.family == family.id then best = mount; break end
 			end
-			out[#out + 1] = { kind = "family", mounts = mounts, mount = best, choice = best.id,
+			out[#out + 1] = { kind = "family", mounts = mounts, total = total, mount = best, choice = best.id,
 				emblem = family.emblem, name = family.name, reason = best.name }
 		end
 	end
 	for index, entry in ipairs(out) do entry.angle = (index - 1) * FULL / #out end
+	return out
+end
+
+-- A family too big to fan out keeps its favourites, then the mounts you ride
+-- most, still in their usual order.
+function crop(mounts, most, place)
+	local best, keep, out = {}, {}, {}
+	for index, mount in ipairs(mounts) do best[index] = mount end
+	table.sort(best, function(a, b)
+		local x, y = M.IsFavourite(a) and true or false, M.IsFavourite(b) and true or false
+		if x ~= y then return x end
+		return place[a] < place[b]
+	end)
+	for index = 1, most do keep[best[index]] = true end
+	for _, mount in ipairs(mounts) do if keep[mount] then out[#out + 1] = mount end end
 	return out
 end
 
@@ -370,7 +392,8 @@ local function fillTip(entry)
 	elseif entry.picks then
 		lines = { "Move out for favourites only" }
 	elseif entry.kind == "family" then
-		sub, lines = #entry.mounts .. " mounts", { "Let go here for " .. entry.mount.name }
+		sub = entry.total > #entry.mounts and ("%d of %d mounts"):format(#entry.mounts, entry.total) or entry.total .. " mounts"
+		lines = { "Let go here for " .. entry.mount.name }
 	end
 	if not M.cfg().details then lines = {} end
 	emblem(tip.emblem, entry.emblem or familyEmblem[mount.family] or 11)
@@ -479,8 +502,11 @@ function W.Open(fromKey)
 	held, openedStill = fromKey and true or false, not M.Moving()
 	openFamily = false
 	openFan(nil)
+	-- A full ring takes smaller icons, so they don't touch.
+	local size = math.min(44, math.floor(FULL * RING_R / #entries * 0.9))
 	for index, entry in ipairs(entries) do
 		if not ringNodes[index] then ringNodes[index] = createNode(frame.band, 44, frame:GetFrameLevel() + 5) end
+		ringNodes[index].size = size
 		setNode(ringNodes[index], entry)
 	end
 	for index = #entries + 1, #ringNodes do ringNodes[index]:Hide(); ringNodes[index].entry = nil end
@@ -587,11 +613,11 @@ local function buildCard()
 	card.learning:EnableMouse(true)
 	UI.AttachHint(card.learning, "Learning", function()
 		local n, after = card.rides or 0, M.cfg().learn_after
-		local place, left = M.ZoneName((M.Zone())), math.max(1, after - n)
-		return ("%d of %d rides in a row. Ride %s %s in %s and Speedster remembers it there."):format(
+		local place, left = M.ScopeText(M.ScopeKey("zone")), math.max(1, after - n)
+		return ("%d of %d rides in a row. Ride %s %s %s and Speedster remembers it there."):format(
 			n, after, card.mount.name, left == 1 and "once more" or left .. " more times", place)
 	end)
-	UI.AttachHint(card.keep, "Keep", function() return "Always ride this in " .. M.ZoneName((M.Zone())) .. "." end)
+	UI.AttachHint(card.keep, "Keep", function() return "Always ride this " .. M.ScopeText(M.ScopeKey("zone")) .. "." end)
 	UI.AttachHint(card.change, "Change", "Open the mount wheel. Holding the speed key does the same.")
 	card.keep:SetScript("OnClick", function()
 		local key = M.ScopeKey("zone")
@@ -659,7 +685,7 @@ function Card.Show(mount, note)
 	card.mount, card.copied = mount, note ~= nil
 	emblem(card.icon, familyEmblem[mount.family] or 11)
 	card.title:SetText(mount.name)
-	card.sub:SetText(note or M.ZoneName((M.Zone())))
+	card.sub:SetText(note or M.HereName())
 	fitCard()
 	card.keep:Show()
 	showPips()

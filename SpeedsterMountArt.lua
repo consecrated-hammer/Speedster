@@ -7,11 +7,14 @@ local Art = { PATH = "Interface\\AddOns\\Speedster\\textures\\", STAR = 12, DICE
 ns.MountArt = Art
 local ART, STAR, FULL = Art.PATH, Art.STAR, math.pi * 2
 
--- A cell of the emblem sheet, 4 x 4.
+-- A cell of the emblem sheet, 4 x 4. Retail's extra families carry on from 17
+-- in a second sheet of 4 x 2.
 local function emblem(texture, cell)
-	texture:SetTexture(ART .. "MountEmblems")
+	local rows = 4
+	if cell > 16 then cell, rows = cell - 16, 2 end
+	texture:SetTexture(ART .. (rows == 2 and "MountEmblems2" or "MountEmblems"))
 	local column, row = (cell - 1) % 4, math.floor((cell - 1) / 4)
-	texture:SetTexCoord(column / 4, (column + 1) / 4, row / 4, (row + 1) / 4)
+	texture:SetTexCoord(column / 4, (column + 1) / 4, row / rows, (row + 1) / rows)
 end
 Art.Emblem = emblem
 

@@ -1,14 +1,19 @@
 # Development workflow
 
-Develop only from this Git clone. Speedster is a WoW Forever addon: it ships
-one TOC, `Speedster_Camelot.toc`.
+Develop only from this Git clone. Speedster runs on both clients: Retail loads
+`Speedster.toc` and WoW Forever loads `Speedster_Camelot.toc`. Keep their versions
+the same.
+
+What differs between them is in files ending `_Retail.lua` or `_Forever.lua`, and
+each TOC loads only its own. `SpeedsterClient_*.lua` has each class's movement
+spells, the extra keys and the mount families. `SpeedsterMountLore_*.lua` has where
+a mount comes from. Everything else is shared and asks `ns.Client`.
 
 Settings, commands, chat and the minimap button come from HammerCore,
 vendored under `Libs/HammerCore`. Never edit that copy; change HammerCore,
 commit, then run `python3 ../HammerCore/tools/sync.py .`.
 
-Run the tests (Lua 5.1), then stage a `-devN` build into the Forever client
-folder:
+Run the tests (Lua 5.1), then stage a `-devN` build for both clients:
 
 ```sh
 docker run --rm -v "$PWD:/r:ro" -w /r nickblah/lua:5.1-alpine sh -c \
@@ -16,11 +21,8 @@ docker run --rm -v "$PWD:/r:ro" -w /r nickblah/lua:5.1-alpine sh -c \
 python3 ../HammerCore/tools/check.py .
 python3 ../HammerCore/tools/toc_check.py .
 python3 ../HammerCore/tools/whatsnew_check.py .
-python3 ../HammerCore/tools/stage.py . --client forever
+python3 ../HammerCore/tools/stage.py .
 ```
-
-`stage.py` stages Forever builds to the live client's folder
-(`wow-forever-interface`).
 
 Confirm the loaded version in game with `/speedster version`. Releases are
 tagged from `main` only.
@@ -101,7 +103,13 @@ taps, holds and the wheel. It can't prove that a summon works straight after
 `/cancelform`, how models sit in the hub, or how the hold feels. Check those in
 game.
 
-`SpeedsterMountLore.lua` holds each mount's price, requirements, seller and map
+Retail has no mount family in its data, so `tools/retail_mounts.py` sorts them by
+model and writes `SpeedsterMountFamilies_Retail.lua`. Run it after a patch that adds
+mounts; until then a new one is a rare breed. Whether a mount flies or swims comes
+from its mount type, in `SpeedsterClient_Retail.lua`. Prices, sellers and flavour
+text come from the mount journal while you play.
+
+`SpeedsterMountLore_Forever.lua` holds each mount's price, requirements, seller and map
 spot, and its item's flavour text from Forever's game data. The mount journal's
 own description and source are blank on Forever so far; if Blizzard fills them in,
 the description wins and the source covers mounts the file lacks. The seller data comes from AllTheThings' WoW Forever database

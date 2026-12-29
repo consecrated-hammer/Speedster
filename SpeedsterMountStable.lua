@@ -18,6 +18,11 @@ local LOCK, COIN, GIFT, SHOE, DIE, BOOK = 0, 1, 2, 3, 4, 5 -- cells in MountNote
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
 local SORT_NAMES = { "Favourites first", "Most ridden", "Fastest first", "By name" }
+-- Every Retail mount is as fast as you are. Where it goes is what differs.
+local RETAIL = ns.Client.retail
+if RETAIL then SORTS[3], SORT_NAMES[3] = "KIND", "Flying first" end
+local KIND_ORDER = { fly = 3, ground = 2, water = 1 }
+local LINE = #M.families > 11 and 34 or 0 -- too many families get a line of their own
 
 local family = {}
 for _, entry in ipairs(M.families) do family[entry.id] = entry end
@@ -70,7 +75,9 @@ local FILTERS = {
 			{ value = "unreachable", label = "Out of reach" }, { value = "every", label = "Every mount" } } end },
 	{ id = "family", match = function(mount, value) return mount.family == value end },
 	{ id = "starred", match = function(mount) return M.IsFavourite(mount) end },
-	{ id = "speed", title = "Speed", match = function(mount, value) return M.Speed(mount) == value end,
+	RETAIL and { id = "kind", title = "Kind", match = function(mount, value) return M.Kind(mount) == value end,
+		options = function() return { { value = "fly", label = "Flying" }, { value = "ground", label = "Ground" }, { value = "water", label = "Aquatic" } } end }
+	or { id = "speed", title = "Speed", match = function(mount, value) return M.Speed(mount) == value end,
 		options = function() return { { value = 60, label = "60%" }, { value = 100, label = "100%" } } end },
 	{ id = "zone", title = "Ridden or set in", few = 5, options = zoneOptions,
 		match = function(mount, value)
@@ -129,7 +136,8 @@ function Stable.List()
 		rank[mount] = { M.IsHidden(mount) and 0 or mount.unreachable and 1 or mount.missing and 2 or 3,
 			sort == "FAVOURITE" and (M.IsFavourite(mount) and 1 or 0)
 				or sort == "RIDDEN" and M.Rides(mount)
-				or sort == "FASTEST" and M.Speed(mount) or 0,
+				or sort == "FASTEST" and M.Speed and M.Speed(mount)
+				or sort == "KIND" and KIND_ORDER[M.Kind(mount)] or 0,
 			-index } -- already by name
 	end
 	table.sort(list, function(a, b)
@@ -312,7 +320,7 @@ local function showOnMap()
 end
 
 local function paint()
-	for index = 1, #shown do paintCard(cards[index]) end
+	for _, card in ipairs(cards) do if card:IsShown() then paintCard(card) end end
 	paintStage()
 end
 
@@ -334,8 +342,7 @@ local function buildCard(index)
 	local width = math.floor((UI.CONTENT_WIDTH - (COLUMNS - 1) * GAP) / COLUMNS)
 	local card = CreateFrame("Button", nil, body, "BackdropTemplate")
 	card:SetSize(width, CARD_H)
-	card:SetPoint("TOPLEFT", UI.PAD + (index - 1) % COLUMNS * (width + GAP),
-		-4 - math.floor((index - 1) / COLUMNS) * (CARD_H + GAP))
+	card.x = UI.PAD + (index - 1) % COLUMNS * (width + GAP)
 	T.Surface(card, "raised", "edge")
 	card.node = Art.Node(card, 46, card:GetFrameLevel() + 1)
 	card.node:SetPoint("LEFT", 10, 0)
@@ -395,7 +402,7 @@ local function paintSwitch(button, on, over)
 end
 
 local function paintBar()
-	local owned, x, collection = {}, 37, FILTERS[1]
+	local owned, x, line, collection = {}, 37, 0, FILTERS[1]
 	for _, mount in ipairs(M.Everyone()) do
 		if collection.match(mount, current(collection)) then owned[mount.family] = true end
 	end
@@ -404,8 +411,13 @@ local function paintBar()
 	for _, button in ipairs(bar.families) do
 		button:SetShown(several and owned[button.id] == true)
 		if button:IsShown() then
-			button:SetPoint("LEFT", bar, "LEFT", x, 0)
-			x = x + 30
+			if LINE > 0 then
+				button:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", line, -4)
+				line = line + 30
+			else
+				button:SetPoint("LEFT", bar, "LEFT", x, 0)
+				x = x + 30
+			end
 			local on = filter.family == button.id
 			button.lit:SetShown(on)
 			button.art:SetAlpha((on or not filter.family) and 1 or 0.45)
@@ -555,7 +567,8 @@ local function placeHint(row)
 	local set = M.data().rules[row.key]
 	if chosen and set == chosen.id then return "Click to stop riding it here." end
 	local text = row.key == "all" and "Your mount wherever a zone or group has none of its own."
-		or row.key == "group" and "Your mount in any party or raid, whatever the zone." or "Your mount in this zone."
+		or row.key == "group" and "Your mount in any party or raid, whatever the zone."
+		or row.key == "water" and "Your mount under water, whatever else is set." or "Your mount in this zone."
 	return set and ("%s Takes over from %s."):format(text, M.Describe(set)) or text
 end
 
@@ -630,7 +643,9 @@ local function openPlaces()
 	for _, zone in ipairs(places.zones) do places.first[zone.id] = M.data().rules["zone:" .. zone.id] == chosen.id or nil end
 	places:Show()
 	local y = -44
-	for index, entry in ipairs({ { here and "zone:" .. here, here and "Here, in " .. M.ZoneName(here) }, { "group", "In a group" }, { "all", "Everywhere else" } }) do
+	local top = { { here and "zone:" .. here, here and "Here, in " .. M.ZoneName(here) }, { "group", "In a group" }, { "all", "Everywhere else" } }
+	top[4] = RETAIL and { ns.Client.Able(chosen.type).water and "water", "Under water" } or nil
+	for index, entry in ipairs(top) do
 		local row = places.top[index]
 		row:SetShown(entry[1] ~= nil and entry[1] ~= false)
 		if entry[1] then
@@ -671,7 +686,7 @@ local function buildPlaces()
 	places.title:SetWidth(places.width)
 	places.title:SetJustifyH("LEFT")
 	if places.title.SetWordWrap then places.title:SetWordWrap(false) end
-	for index = 1, 3 do places.top[index] = buildPlace(places, places.width) end
+	for index = 1, RETAIL and 4 or 3 do places.top[index] = buildPlace(places, places.width) end
 	places.search = searchBox(places, 28, "Find a zone")
 	places.search:SetWidth(places.width)
 	for script, run in pairs({ OnTextChanged = listPlaces, OnEditFocusGained = function(self) self.prompt:Hide() end,
@@ -689,21 +704,41 @@ local function buildPlaces()
 	places.nothing:SetText("No zone by that name.")
 end
 
+-- Only the cards on screen exist, with a few rows to spare either way. They
+-- move along as you scroll, so a thousand mounts cost no more than thirty.
+local ROWS, SPARE = 12, 2
+local topRow
+local function fill(again)
+	local scroll = body:GetParent()
+	local offset = scroll and scroll.GetVerticalScroll and tonumber(scroll:GetVerticalScroll()) or 0
+	local last = math.max(0, math.ceil(#shown / COLUMNS) - ROWS)
+	local first = math.max(0, math.min(last, math.floor(offset / (CARD_H + GAP)) - SPARE))
+	if first == topRow and not again then return end
+	topRow = first
+	for index = 1, math.max(#cards, math.min(#shown, ROWS * COLUMNS)) do
+		local mount = shown[first * COLUMNS + index]
+		if mount then
+			cards[index] = cards[index] or buildCard(index)
+			local card = cards[index]
+			card.mount = mount
+			card:SetPoint("TOPLEFT", card.x, -4 - (first + math.floor((index - 1) / COLUMNS)) * (CARD_H + GAP))
+			card.node.icon:SetTexture(mount.icon)
+			card.name:SetText(mount.name)
+			card:Show()
+			if not again then paintCard(card) end
+		elseif cards[index] then cards[index]:Hide() end
+	end
+end
+
 -- Sort and lay the cards out again.
 local function arrange()
 	if not (stage and body) then return end
 	shown = Stable.List()
 	local still
-	for index, mount in ipairs(shown) do
-		cards[index] = cards[index] or buildCard(index)
-		local card = cards[index]
-		card.mount = mount
-		card.node.icon:SetTexture(mount.icon)
-		card.name:SetText(mount.name)
-		card:Show()
+	for _, mount in ipairs(shown) do
 		if chosen and mount.id == chosen.id then still = mount end
 	end
-	for index = #shown + 1, #cards do cards[index]:Hide() end
+	fill(true)
 	-- Keep the mount on the stage while it's in the list, or while you're
 	-- choosing where to ride it.
 	chosen = still or places:IsShown() and chosen or shown[1] or chosen and M.Find(chosen.id) or M.Everyone()[1]
@@ -780,8 +815,11 @@ local function showFacts(self)
 	local function fact(name, value)
 		if value then GameTooltip:AddDoubleLine(name, value, 1, 0.82, 0, plain[1], plain[2], plain[3]) end
 	end
-	fact("Type", mount.family == "qiraji" and "Ground, Ahn'Qiraj" or "Ground")
-	fact("Speed", (M.Details(mount)))
+	if RETAIL then fact("Type", M.KindText(mount))
+	else
+		fact("Type", mount.family == "qiraji" and "Ground, Ahn'Qiraj" or "Ground")
+		fact("Speed", (M.Details(mount)))
+	end
 	fact("Family", family[mount.family].name)
 	fact("Faction", lore.side or "Both")
 	fact("Class", lore.class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[lore.class] or lore.class))
@@ -1086,7 +1124,7 @@ local function buildBar()
 		Stable.PaintPanel()
 	end)
 	filters:HookScript("OnLeave", paintBar)
-	UI.AttachHint(filters, "Filters", "See mounts you don't own yet, or narrow the list by speed, zone and more.")
+	UI.AttachHint(filters, "Filters", "See mounts you don't own yet, or narrow the list by " .. (RETAIL and "kind" or "speed") .. ", zone and more.")
 	UI.RegisterRow(bar, filters, "Filter mounts")
 	bar.filters = filters
 	_G.SpeedsterMountFilterButton = filters
@@ -1106,7 +1144,7 @@ end
 -- The stage and filters stay put while the cards scroll below them.
 function Stable.Build(content)
 	body, cards, chosen = content, {}, nil
-	pinned = content.hcCreatePinned(-BAR_Y + BAR_H + 8)
+	pinned = content.hcCreatePinned(-BAR_Y + BAR_H + LINE + 8)
 	pinned.hcColumns = 1
 	buildStage()
 	buildBar()
@@ -1117,6 +1155,9 @@ function Stable.Build(content)
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
 	empty:SetText("Nothing matches. All clears the filters.")
 	UI.OnRefresh(content, arrange)
+	topRow = nil
+	local scroll = content:GetParent()
+	if scroll and scroll.HookScript then scroll:HookScript("OnVerticalScroll", function() fill() end) end
 	return arrange()
 end
 

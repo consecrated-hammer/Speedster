@@ -8,7 +8,6 @@ local tips = {
 	"Gotta go fast. Responsibly.",
 	"The floating button floats. It does not, however, fly.",
 	"Ghost Wolf: faster than walking, slower than explaining why you are a wolf.",
-	"Aspect of the Pack: excellent for travel, terrible for friendships.",
 	"Slow Fall: the art of arriving late but alive.",
 	"Every second saved is a second spent waiting for the tank anyway.",
 	"Speed key armed. Destination: probably the flight master.",
@@ -18,6 +17,7 @@ local tips = {
 	"The fastest route is the one you were already on.",
 	"Sprinting past the quest giver does not decline the quest.",
 }
+if not ns.Client.retail then tips[#tips + 1] = "Aspect of the Pack: excellent for travel, terrible for friendships." end
 
 local function setFloating(shown)
 	ns.db.show_floating_button = shown
@@ -58,6 +58,15 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "2.1.0", date = "2026-12-29", items = ns.Client.retail and {
+        { title = "Speedster rides on Retail", text = "One key for everything that gets you there sooner. Tap it while standing to mount up, tap it on the move for your class's best dash, leap or roll.", kind = "new", page = "Speed", tab = "Speed" },
+        { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts", tab = "Riding" },
+        { title = "Horses for courses", text = "Flying mounts where you can fly, seahorses where you can't breathe.", kind = "new", page = "Mounts", tab = "Riding" },
+        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group, under water or everywhere.", kind = "new", page = "Mounts", tab = "Choices" },
+        { title = "Show ponies", text = "Your whole collection on stage in the Stable, sorted into fifteen families. Star the best ones and choose where they ride.", kind = "new", page = "Mounts", tab = "Stable" },
+    } or {
+        { title = "Now on Retail too", text = "Speedster also runs on Retail, with the same wheel, Stable and choices. Your Forever mounts have been told not to be jealous.", kind = "new" },
+    } },
     { version = "2.0.0", date = "2026-12-29", items = {
         { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts", tab = "Riding" },
@@ -145,7 +154,7 @@ HC:Init({
 		minimap = "show_minimap_button",
 		minimapAngle = "minimap_angle",
 	},
-	clientLabel = function() return "WoW Forever" end,
+	clientLabel = function() return ns.Client.retail and "Retail" or "WoW Forever" end,
 	minimap = { menu = menuItems },
 	-- Takeoff and landing only, for Hide on flights; no flight times.
 	flights = { estimates = false },

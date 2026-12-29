@@ -125,7 +125,7 @@ end
 
 -- Everything a tap could ride, or would somewhere you can mount. A choice that
 -- isn't among them any more stays listed, so its dropdown can still name it.
-local function mountItems(unset, current)
+local function mountItems(unset, current, test)
     local items = {
         { value = "none", label = unset },
         { value = M.RANDOM, label = "Random mount" },
@@ -133,6 +133,11 @@ local function mountItems(unset, current)
     }
     local mounts = M.Usable(false, true)
     if #mounts == 0 then mounts = M.Collected() end
+    if test then
+        local fits = {}
+        for _, mount in ipairs(mounts) do if test(mount) then fits[#fits + 1] = mount end end
+        mounts = fits
+    end
     local listed = type(current) ~= "number"
     for _, mount in ipairs(mounts) do
         items[#items + 1] = { value = mount.id, label = mount.name }
@@ -202,8 +207,9 @@ local function mountRow(panel, y, spec)
     local over
     local row, nextY, pick = UI.SearchPicker(panel, spec.title, function() return over and over[2] or value(spec.hint) end, y, {
         width = PICK_W,
-        items = function() return mountItems(value(spec.unset), chosen()) end,
+        items = function() return mountItems(value(spec.unset), chosen(), spec.test) end,
         get = function() return chosen() or "none" end,
+        label = function(choice) return choice == "none" and value(spec.unset) or M.Describe(choice) end,
         set = function(choice)
             if spec.key() then M.SetRule(spec.key(), choice ~= "none" and choice or nil) end
         end,
@@ -245,7 +251,7 @@ end
 local function zoneName() return M.Zone() and M.ZoneName((M.Zone())) or "This zone" end
 
 local function remembered()
-    local here, zones = M.ScopeKey("zone"), {}
+    local here, zones = M.Zone() and "zone:" .. M.Zone(), {}
     for key in pairs(M.data().rules) do
         local id = tonumber(key:match("^zone:(%d+)$"))
         if id and key ~= here then zones[#zones + 1] = { key = key, name = M.ZoneName(id) } end
@@ -305,10 +311,15 @@ local function build(panel, y)
     y = UI.Columns(panel, 1, y)
     _, y = Choices.Header(panel, "Mount priority", y, "MountMarks", 0)
     _, y = UI.Text(panel, "Speedster uses the first available choice, from top to bottom.", y)
+    if ns.Client.retail then
+        parts.water, y = priority(panel, y, { title = "Under water", name = "Underwater mount", unset = "No preference",
+            hint = "Used instead of your other choices while you're under water.", key = function() return "water" end,
+            test = function(mount) return ns.Client.Able(mount.type).water end })
+    end
     parts.group, y = priority(panel, y, { title = "In a group", name = "Group mount", unset = "No preference",
         hint = "Comes first while you're grouped.", key = function() return "group" end })
     parts.zone, y = priority(panel, y, { title = zoneName, unset = "No preference",
-        hint = "The mount for the zone you're in now.", key = function() return M.ScopeKey("zone") end })
+        hint = "The mount for the zone you're in now.", key = function() local zone = M.Zone(); return zone and "zone:" .. zone end })
     parts.all, y = priority(panel, y, { title = "Everywhere else", unset = "Use default", key = function() return "all" end,
         hint = function()
             return M.data().rules.all and "Used where nothing above applies."

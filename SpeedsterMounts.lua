@@ -6,6 +6,7 @@ local _, ns = ...
 -- asks Payload() what its secure buttons should run during a press.
 local M = {}
 ns.Mounts = M
+local D = ns.Client -- what's particular to this client
 
 local RANDOM, FAVOURITE = "random", "favourite"
 M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
@@ -16,43 +17,16 @@ local DEFAULTS = {
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
 	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY",
 }
+if D.retail then
+	for key, value in pairs({ fly = true, water = true, ground_only = false, air_dismount = false, wheel_most = 12 }) do DEFAULTS[key] = value end
+end
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
-local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, NAME = true }
+local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, KIND = true, NAME = true }
 local STABLE_SCENE = { STABLE = true, FAMILY = true, NONE = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
 local LISTS = { "rules", "origins", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
 
--- Forever's mountTypeID, from the client's mount data. The journal doesn't
--- give a speed, and two tiers of one colour share a name.
-local FAST = {}
-for _, id in ipairs({ 241, 454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 473, 476, 487, 488 }) do FAST[id] = true end
-local MATCHES_RIDING = 485 -- follows the rider's skill
-
-M.families = {
-	{ id = "horse", name = "Horses", emblem = 1 },
-	{ id = "wolf", name = "Wolves", emblem = 2 },
-	{ id = "cat", name = "Sabers", emblem = 3 },
-	{ id = "ram", name = "Rams", emblem = 4 },
-	{ id = "raptor", name = "Raptors", emblem = 5 },
-	{ id = "kodo", name = "Kodos", emblem = 6 },
-	{ id = "mech", name = "Mechanostriders", emblem = 7 },
-	{ id = "undead", name = "Skeletal horses", emblem = 8 },
-	{ id = "strider", name = "Galestriders", emblem = 9 },
-	{ id = "qiraji", name = "Qiraji tanks", emblem = 10 },
-	{ id = "other", name = "Rare breeds", emblem = 11 },
-}
-local TYPE_FAMILY = {
-	[241] = "qiraji", [455] = "wolf", [456] = "wolf", [457] = "cat", [458] = "cat", [487] = "cat",
-	[459] = "ram", [460] = "ram", [461] = "raptor", [462] = "raptor", [488] = "raptor", [463] = "kodo", [464] = "kodo",
-	[465] = "mech", [466] = "mech", [467] = "undead", [468] = "undead", [469] = "horse", [470] = "horse",
-	[471] = "horse", [472] = "horse", [473] = "strider", [474] = "strider",
-}
--- One-off mounts share a catch-all type, so their family goes by mount ID.
-local MOUNT_FAMILY = {
-	[43] = "mech", [70] = "kodo", [3067] = "kodo", [2864] = "cat", [111] = "cat", [3111] = "cat",
-	[3115] = "cat", [3116] = "cat", [3117] = "cat", [3118] = "cat", [69] = "undead", [3001] = "undead",
-	[108] = "wolf", [3169] = "wolf", [109] = "ram", [110] = "raptor", [116] = "qiraji", [121] = "qiraji",
-}
+M.families = D.families
 
 local collected, everyone -- cached journal rows, dropped when the collection changes
 local practice        -- session-only sandbox: sample mounts, nothing summoned or saved
@@ -87,6 +61,11 @@ function M.InitDB(db)
 	for _, key in ipairs(LISTS) do
 		if type(cfg[key]) ~= "table" then cfg[key] = {} end
 	end
+	if D.retail then
+		-- Druids swim in Travel Form, so theirs starts off.
+		if type(cfg.swim) ~= "boolean" then cfg.swim = select(2, UnitClass("player")) ~= "DRUID" end
+		cfg.wheel_most = math.max(6, math.min(24, cfg.wheel_most))
+	end
 	if not NEW_PLACE[cfg.new_place] then cfg.new_place = DEFAULTS.new_place end
 	if not SCOPES[cfg.scope] then cfg.scope = DEFAULTS.scope end
 	if not STABLE_SORT[cfg.stable_sort] then cfg.stable_sort = DEFAULTS.stable_sort end
@@ -102,7 +81,7 @@ end
 
 -- `any` reads the ones this character can't have too, for looking through.
 local function readMount(id, sample, any)
-	local name, _, icon, _, usable, _, _, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
+	local name, _, icon, _, usable, origin, _, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
 	if secret(name) or secret(owned) or not name then return end
 	if not any and (hide or name:find("[PH]", 1, true)) then return end
 	local unfinished = name:find("[PH]", 1, true) and true or nil -- Blizzard's placeholder tag
@@ -119,7 +98,8 @@ local function readMount(id, sample, any)
 	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
 	return { id = id, name = name, icon = icon, missing = not owned or nil, unfinished = unfinished,
 		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false,
-		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
+		display = display, scene = scene, type = typeID,
+		origin = not secret(origin) and origin or nil, family = D.Family(id, typeID) }
 end
 
 local function byName(a, b)
@@ -139,7 +119,8 @@ function M.Collected()
 	if collected then return collected end
 	local list = {}
 	for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
-		local mount = readMount(id, practice ~= nil and not M.PracticeOwn())
+		local listed = not (D.retail and ns.MountLore.NOT_A_MOUNT[id])
+		local mount = listed and readMount(id, practice ~= nil and not M.PracticeOwn())
 		if mount then
 			mount.missing, mount.borrowed = nil, mount.missing -- practice lends you the ones you don't own
 			list[#list + 1] = mount
@@ -175,7 +156,8 @@ function M.Everyone()
 	return list
 end
 
-function M.Forget() collected, everyone = nil, nil end
+local rideable -- Retail's answers for this frame: it can have a thousand mounts to ask about
+function M.Forget() collected, everyone, rideable = nil, nil, nil end
 
 function M.Find(id)
 	for _, mount in ipairs(M.Collected()) do
@@ -225,8 +207,7 @@ local function inForm()
 	return not secret(form) and type(form) == "number" and form > 0
 end
 
-local function canRide(mount)
-	if practice then return true end
+local function askRide(mount)
 	local usable
 	if C_MountJournal.GetMountUsabilityByID then usable = C_MountJournal.GetMountUsabilityByID(mount.id, true)
 	else usable = select(5, C_MountJournal.GetMountInfoByID(mount.id)) end
@@ -238,15 +219,32 @@ local function canRide(mount)
 	return inForm() and ridden[mount.id] == true
 end
 
-local function speedOf(mount, best)
-	if mount.type == MATCHES_RIDING then return best or 60 end
-	return FAST[mount.type] and 100 or 60
+local function canRide(mount)
+	if practice then return true end
+	if not D.retail then return askRide(mount) end
+	local now = GetTime()
+	if not rideable or rideable.at ~= now then rideable = { at = now } end
+	if rideable[mount.id] == nil then rideable[mount.id] = askRide(mount) end
+	return rideable[mount.id]
 end
 
-function M.Speed(mount) return speedOf(mount) end
+local function speedOf(mount, best) return D.Speed(mount.type, best) end
+M.Speed = not D.retail and function(mount) return speedOf(mount) end or nil
+
+-- Retail mounts differ in where they go, not how fast: "fly", "ground" or
+-- "water" for the ones made for it.
+M.KIND_NAMES = { fly = "Flying", ground = "Ground", water = "Aquatic" }
+function M.Kind(mount)
+	local able = D.Able(mount.type)
+	return able.fly and "fly" or able.ground and "ground" or "water"
+end
+function M.KindText(mount)
+	local able, kind = D.Able(mount.type), M.Kind(mount)
+	return M.KIND_NAMES[kind] .. (kind ~= "water" and able.water and " and swimming" or "")
+end
 
 -- Whether this character has learned to ride, mount or no mount.
-local RIDING_SKILL, RIDING_SPELLS = 762, { 33388, 33391 }
+local RIDING_SKILL, RIDING_SPELLS = 762, D.RIDING_SPELLS
 -- 75 rides the slower mounts and 150 every mount.
 function M.RidingRank()
 	local best = 0
@@ -260,10 +258,40 @@ function M.RidingRank()
 end
 function M.CanRide() return M.RidingRank() > 0 end
 
--- Every ride counts as either in town or out of it.
+-- Every ride counts as in town, out of it or under water.
 function M.Rides(mount)
 	local counts = data().counts
 	return (counts.town and counts.town[mount.id] or 0) + (counts.wild and counts.wild[mount.id] or 0)
+		+ (counts.water and counts.water[mount.id] or 0)
+end
+
+-- Retail: the mounts made for where you are. Without one it's all of them, so
+-- the key always has something to ride.
+local function submerged() return D.retail and M.cfg().water and ask(IsSubmerged, false) end
+local function flyable() return ask(IsFlyableArea, false) or ask(IsAdvancedFlyableArea, false) end
+local function suited(list)
+	local cfg, wet = M.cfg(), submerged()
+	local fly = not wet and flyable()
+	local function keep(from, test)
+		local out = {}
+		for _, mount in ipairs(from) do if test(D.Able(mount.type)) then out[#out + 1] = mount end end
+		return #out > 0 and out or from
+	end
+	if wet then return keep(list, function(able) return able.water end) end
+	list = keep(list, function(able) return able.ground or able.fly end)
+	if fly and cfg.fly then return keep(list, function(able) return able.fly end) end
+	if not fly and cfg.ground_only then return keep(list, function(able) return not able.fly end) end
+	return list
+end
+
+-- Under water with something to ride there. It counts as a place of its own,
+-- so a seahorse never takes over from the mount you ride on land.
+function M.Diving()
+	if not submerged() then return false end
+	for _, mount in ipairs(M.Collected()) do
+		if D.Able(mount.type).water and not M.IsHidden(mount) and canRide(mount) then return true end
+	end
+	return false
 end
 
 -- What can be ridden right now. `all` includes slower mounts, and `anywhere`
@@ -273,9 +301,10 @@ function M.Usable(all, anywhere)
 	for _, mount in ipairs(M.Collected()) do
 		if not M.IsHidden(mount) and (canRide(mount) or anywhere and M.cfg().ridden[mount.id]) then
 			list[#list + 1] = mount
-			if mount.type ~= MATCHES_RIDING then best = math.max(best or 0, speedOf(mount)) end
+			if not D.retail and mount.type ~= D.MATCHES_RIDING then best = math.max(best or 0, speedOf(mount)) end
 		end
 	end
+	if D.retail then return (all or anywhere) and list or suited(list) end
 	if all or not M.cfg().fastest or not best then return list end
 	local fast = {}
 	for _, mount in ipairs(list) do
@@ -311,7 +340,7 @@ end
 
 -- Every zone in the world by name, for choosing one you aren't in. Zones you
 -- already have something set for are always there.
-local AZEROTH, ZONE = 947, 3
+local ZONE = 3
 function M.Zones()
 	local seen, list = {}, {}
 	local function add(id)
@@ -319,12 +348,22 @@ function M.Zones()
 		seen[id] = true
 		list[#list + 1] = { id = id, name = M.ZoneName(id) }
 	end
-	local all = C_Map and C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(AZEROTH, ZONE, true)
+	local all = C_Map and C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(D.WORLD, ZONE, true)
 	for _, info in ipairs(all or {}) do add(info.mapID) end
 	for _, source in ipairs({ data().rules, data().counts }) do
 		for key in pairs(source) do add(tonumber(key:match("^zone:(%d+)$"))) end
 	end
 	add((M.Zone()))
+	-- Two zones can share a name, like both Nagrands.
+	local named = {}
+	for _, zone in ipairs(list) do named[zone.name] = (named[zone.name] or 0) + 1 end
+	for _, zone in ipairs(list) do
+		if named[zone.name] > 1 then
+			local info = C_Map.GetMapInfo(zone.id)
+			local parent = info and info.parentMapID and C_Map.GetMapInfo(info.parentMapID)
+			if parent and parent.name then zone.name = ("%s (%s)"):format(zone.name, parent.name) end
+		end
+	end
 	table.sort(list, function(a, b)
 		if a.name ~= b.name then return a.name < b.name end
 		return a.id < b.id
@@ -341,9 +380,17 @@ end
 
 local function grouped() return ask(IsInGroup, false) end
 
+-- The place a mount can be remembered for where you're standing.
+local function placeKey()
+	if M.Diving() then return "water" end
+	local zone = M.Zone()
+	return zone and "zone:" .. zone or nil
+end
+
 local function contexts()
 	local zone, continent = M.Zone()
-	local list = {}
+	local list, key = {}, placeKey()
+	if key == "water" then return { { key, 6 } }, key end
 	if zone then list[#list + 1] = { "zone:" .. zone, 6 } end
 	if continent then list[#list + 1] = { "land:" .. continent, 1 } end
 	if grouped() then list[#list + 1] = { "group", 2 } end
@@ -354,7 +401,7 @@ local function contexts()
 			list[#list + 1] = { (hour >= 6 and hour < 18) and "day" or "night", 1 }
 		end
 	end
-	return list, zone
+	return list, key
 end
 
 -- Learning ---------------------------------------------------------------
@@ -363,9 +410,9 @@ end
 -- then company, time and place. Counts level off, so an old habit never
 -- drowns out a new place.
 function M.Rank(list)
-	local counts, where, zone = data().counts, contexts()
+	local counts, where, key = data().counts, contexts()
 	local kin, scores = {}, {}
-	local here = zone and counts["zone:" .. zone] or {}
+	local here = key and counts[key] or {}
 	for _, mount in ipairs(M.Collected()) do
 		if here[mount.id] then kin[mount.family] = (kin[mount.family] or 0) + here[mount.id] end
 	end
@@ -390,8 +437,7 @@ end
 -- Your history with a mount: its rides and how many were here, the places it's
 -- remembered for, and how many more rides in a row would add this zone.
 function M.Usage(mount)
-	local rules, counts, zone = data().rules, data().counts, M.Zone()
-	local key, places = zone and "zone:" .. zone, {}
+	local rules, counts, key, places = data().rules, data().counts, placeKey(), {}
 	for scope, choice in pairs(rules) do
 		if choice == mount.id then places[#places + 1] = M.ScopeText(scope) end
 	end
@@ -412,7 +458,7 @@ end
 -- What Speedster knows about a mount, for the wheel: a line under
 -- its name, then a list.
 function M.Details(mount)
-	local sub = mount.type == MATCHES_RIDING and "Speed follows your riding skill" or ("+%d%% speed"):format(speedOf(mount))
+	local sub = D.retail and M.KindText(mount) or mount.type == D.MATCHES_RIDING and "Speed follows your riding skill" or ("+%d%% speed"):format(speedOf(mount))
 	local lines, use = {}, M.Usage(mount)
 	if M.IsFavourite(mount) then lines[1] = "Favourite" end
 	lines[#lines + 1] = use.places
@@ -453,7 +499,8 @@ end
 -- which leaves the boosted ones a little more.
 function M.Odds(mount, favourites)
 	local total, boosted, plain, found = 0, 0, 0, false
-	for _, other in ipairs(M.Usable(false, true)) do
+	local list = M.Usable(false, true)
+	for _, other in ipairs(D.retail and suited(list) or list) do
 		if not favourites or M.IsFavourite(other) then
 			local chance = M.Chance(other)
 			total = total + chance
@@ -496,7 +543,7 @@ local function targetMount()
 			local _, _, _, _, typeID = C_MountJournal.GetMountInfoExtraByID(id)
 			local rider = UnitName("target")
 			if secret(name) or not name then return end
-			return id, name, MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other", not secret(rider) and rider or "your target"
+			return id, name, D.Family(id, typeID), not secret(rider) and rider or "your target"
 		end
 	end
 end
@@ -528,13 +575,24 @@ end
 -- With peek, a policy that would roll says which kind of roll (fourth value)
 -- instead of making it, and a remembered one comes back without a mount.
 function M.Decide(list, peek)
-	local rules, zone = data().rules, M.Zone()
-	local order = { zone and "zone:" .. zone or false, "all" }
-	if grouped() then table.insert(order, 1, "group") end
+	local rules, place = data().rules, placeKey()
+	local diving = place == "water"
+	local order = { place or false, "all" }
+	if grouped() then table.insert(order, diving and 2 or 1, "group") end
+	-- On Retail a mount you've named is ridden where you've named it, whether or
+	-- not it flies. Seahorses still wait for water.
+	local named = list
+	if D.retail and not diving then
+		named = {}
+		for _, mount in ipairs(M.Usable(true)) do
+			local able = D.Able(mount.type)
+			if able.ground or able.fly then named[#named + 1] = mount end
+		end
+	end
 	for _, key in ipairs(order) do
 		local rule = key and rules[key]
 		if peek and #list > 0 and (rule == RANDOM or rule == FAVOURITE) then return nil, key:match("^%a+"), rule end
-		local mount = rule and M.Resolve(rule, list)
+		local mount = rule and M.Resolve(rule, type(rule) == "number" and named or list)
 		if mount then return mount, key:match("^%a+"), rules[key] end
 	end
 	if #list == 1 then return list[1], "only" end
@@ -572,16 +630,17 @@ function M.PassedOver(choice)
 end
 
 function M.ScopeKey(scope)
-	if scope == "zone" then
-		local zone = M.Zone()
-		return zone and "zone:" .. zone
-	end
+	if scope == "zone" then return placeKey() end
 	return (scope == "group" or scope == "all") and scope or nil
 end
 
+-- Where you are, for the wheel and the card.
+function M.HereName() return M.Diving() and "Under water" or M.ZoneName((M.Zone())) end
 function M.ScopeText(key)
+	if not key then return "here" end
 	if key == "group" then return "in a group" end
 	if key == "all" then return "everywhere else" end
+	if key == "water" then return "under water" end
 	return "in " .. M.ZoneName(tonumber(key:match("%d+")))
 end
 
@@ -612,14 +671,13 @@ end
 -- mount was somebody else's taste, so it teaches nothing.
 local function learn(mount, source)
 	if source == "copy" then return end
-	local where, zone = contexts()
+	local where, key = contexts()
 	local counts = data().counts
 	for _, context in ipairs(where) do
-		local key = context[1]
-		counts[key] = counts[key] or {}
-		counts[key][mount.id] = (counts[key][mount.id] or 0) + 1
+		local place = context[1]
+		counts[place] = counts[place] or {}
+		counts[place][mount.id] = (counts[place][mount.id] or 0) + 1
 	end
-	local key = zone and "zone:" .. zone
 	local random = source == "random" or (source == "new" and M.cfg().new_place ~= "LEARNED")
 	if not key or random or source == "only" or source == "group" or data().rules[key] then return end
 	local streaks, after = data().streaks, M.cfg().learn_after
@@ -628,7 +686,7 @@ local function learn(mount, source)
 	streak.n = streak.n + 1
 	if after > 0 and streak.n >= after and source ~= "all" then
 		M.SetRule(key, mount.id, "LEARNED")
-		ns.HammerCore.Print(("%s is now your mount in %s. Hold the speed key to change it."):format(mount.name, M.ZoneName(zone)))
+		ns.HammerCore.Print(("%s is now your mount %s. Hold the speed key to change it."):format(mount.name, M.ScopeText(key)))
 		if ns.MountCard then ns.MountCard.Hide() end
 	end
 end
@@ -675,7 +733,9 @@ function M.OnMountChanged() notice(false) end
 
 -- Riding ---------------------------------------------------------------
 
-local function moving() return ask(IsPlayerMoving, true) end
+local function flying() return D.retail and ask(IsFlying, false) end
+-- In the air counts: summoning a mount up there would drop you off this one.
+local function moving() return ask(IsPlayerMoving, true) or flying() end
 M.Moving = moving
 
 function M.Summon(mount, source)
@@ -710,7 +770,8 @@ end
 -- Presses ---------------------------------------------------------------
 
 local function standing()
-	return not moving() and not ask(IsFalling, false) and not ask(IsSwimming, false) and ask(IsOutdoors, true)
+	if ask(IsSwimming, false) and not (D.retail and M.cfg().swim) then return false end
+	return not moving() and not ask(IsFalling, false) and ask(IsOutdoors, true)
 end
 
 -- What this press will do, or nil to leave it to class movement.
@@ -733,7 +794,10 @@ local function plan(floating, button)
 		return { action = mount and "ride" or "ask", mount = mount, why = why }
 	end
 	if button == "RightButton" then return #M.Usable() > 0 and { action = "ask" } or nil end
-	if ask(IsMounted, false) then return cfg.dismount and { action = "dismount" } or nil end
+	if ask(IsMounted, false) then
+		if flying() and not cfg.air_dismount then return { action = "stay" } end
+		return cfg.dismount and { action = "dismount" } or nil
+	end
 	if not standing() then return end
 	local list = M.Usable()
 	if #list == 0 then return end
@@ -769,7 +833,7 @@ end
 -- What the secure button runs during this press; nil means class movement.
 function M.Payload()
 	if not press then return end
-	if press.action == "dismount" or press.quiet or practice then return "" end
+	if press.action == "dismount" or press.action == "stay" or press.quiet or practice then return "" end
 	return shifter() and "/cancelform" or ""
 end
 
@@ -780,6 +844,7 @@ function M.Finish()
 	if not done or InCombatLockdown() then return end
 	if done.held or done.action == "wheel" then ns.MountWheel.Release(done.held)
 	elseif done.action == "ask" then ns.MountWheel.Open(false)
+	elseif done.action == "stay" then return
 	elseif done.action == "dismount" then
 		if C_MountJournal and C_MountJournal.Dismiss then C_MountJournal.Dismiss() else Dismount() end
 	elseif practice or not moving() then

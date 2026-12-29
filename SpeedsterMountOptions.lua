@@ -143,14 +143,24 @@ local function riding(panel, y)
     y = saving(panel, y)
     local row
     _, y = Choices.Header(panel, "Speed key", y, NOTES, SHOE)
-    _, y = UI.Check(panel, "Ride mounts with the speed key", "Tap while standing outdoors to ride. Hold for the mount wheel. On the move, indoors, in water or in combat the key uses class movement.", y,
+    _, y = UI.Check(panel, "Ride mounts with the speed key", "Tap while standing outdoors to ride. Hold for the mount wheel. On the move, indoors" .. (ns.Client.retail and "" or ", in water") .. " or in combat the key uses class movement.", y,
         on, function(v) cfg().enabled = v; ns.refreshSpeedButton() end)
     _, y = UI.Check(panel, "Tap again to dismount", "Tap the speed key while mounted to get off.", y,
         function() return cfg().dismount end, function(v) cfg().dismount = v end)
     _, y = UI.Check(panel, "Copy your target's mount", "Target a mounted player and tap to ride the same mount. If you don't have it, you get one from the same family, or your usual mount.", y,
         function() return cfg().copy end, function(v) cfg().copy = v end)
-    _, y = UI.Check(panel, "Fastest mounts only", "Once you can ride faster mounts, automatic picks and the wheel leave the slower ones out.", y,
-        function() return cfg().fastest end, function(v) cfg().fastest = v end)
+    if ns.Client.retail then
+        local function check(label, hint, key)
+            _, y = UI.Check(panel, label, hint, y, function() return cfg()[key] end, function(v) cfg()[key] = v; ns.refreshOptions() end)
+        end
+        check("Dismount in the air", "Tapping the speed key while flying drops you off your mount. Mind the gap.", "air_dismount")
+        check("Mount while swimming", "Tap at the surface or under water to ride. Turn off to use class movement there.", "swim")
+        _, y = Choices.Header(panel, "Right mount for the place", y, MARKS, PIN)
+        check("Flying mounts where you can fly", "Automatic picks and the wheel offer only flying mounts where flying is allowed. A mount you've chosen yourself still comes first.", "fly")
+        check("Ground mounts where you can't", "Automatic picks and the wheel leave flying mounts out where flying isn't allowed.", "ground_only")
+        check("Aquatic mounts under water", "Automatic picks and the wheel offer aquatic mounts under water. It has its own choice on the Choices tab.", "water")
+    else _, y = UI.Check(panel, "Fastest mounts only", "Once you can ride faster mounts, automatic picks and the wheel leave the slower ones out.", y,
+        function() return cfg().fastest end, function(v) cfg().fastest = v end) end
 
     _, y = Choices.Header(panel, "Mount selection", y, MARKS, STAR)
     _, y = UI.Dropdown(panel, "Default choice", "What a tap does where the Choices tab has nothing set. Smart pick goes by where, when and with whom you've ridden each mount.", y,
@@ -176,6 +186,10 @@ local function riding(panel, y)
     _, y = UI.Slider(panel, "Wheel size", nil, y, 0.7, 1.4, 0.05,
         function() return cfg().wheel_scale end, function(v) cfg().wheel_scale = v end,
         function(v) return ("%d%%"):format(math.floor(v * 100 + 0.5)) end)
+    if ns.Client.retail then
+        _, y = UI.Slider(panel, "Mounts per family", "The most one family fans out to. Favourites come first, then the mounts you ride most.", y, 6, 24, 1,
+            function() return cfg().wheel_most end, function(v) cfg().wheel_most = v end)
+    end
     _, y = UI.Check(panel, "Show mount details", "The note beside the wheel also shows how often you ride a mount and where it's remembered.", y,
         function() return cfg().details end, function(v) cfg().details = v end)
     local hint = "Open the mount wheel. Needs the riding skill and a mount."

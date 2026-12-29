@@ -5,7 +5,7 @@
 package.path = "./tests/hammercore/?.lua;" .. package.path
 local wow = require("wow")
 
-local S = { wow = wow, TOCS = { "Speedster_Camelot.toc" } }
+local S = { wow = wow, TOCS = { "Speedster_Camelot.toc", "Speedster.toc" } }
 
 function S.equal(actual, expected, label)
     if actual ~= expected then
@@ -67,8 +67,10 @@ function S.load(options)
     IsSpellKnown, IsPlayerSpell = nil, nil
     Enum = { SpellBookSpellBank = { Player = 0 } }
     C_Spell = { GetSpellInfo = function(id) return { name = "Spell " .. id, iconID = 1 } end }
-    GetSpellInfo = function(id) return "Spell " .. id end
-    GetBuildInfo = function() return "1.16.1", "1", "Nov 1 2026", 16001 end
+    local retail = not toc:find("Camelot")
+    GetSpellInfo = not retail and function(id) return "Spell " .. id end or nil
+    if retail then C_Spell.GetSpellName = function(id) return "Spell " .. id end end
+    GetBuildInfo = function() return retail and "12.1.7" or "1.16.1", "1", "Nov 1 2026", retail and 120107 or 16001 end
     SpeedsterDB = options.saved
     local ns = {}
     for line in io.lines(toc) do

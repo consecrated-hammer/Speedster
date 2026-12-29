@@ -26,10 +26,12 @@ jobs:
       - name: Verify release metadata
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          toc=$(sed -n 's/^## Version:[[:space:]]*//p' Speedster_Camelot.toc | tr -d '[:space:]')
-          test "$tag" = "$toc"
+          for file in Speedster.toc Speedster_Camelot.toc; do
+            toc=$(sed -n 's/^## Version:[[:space:]]*//p' "$file" | tr -d '[:space:]')
+            test "$tag" = "$toc"
+            grep -q '^## X-Curse-Project-ID: 1469829$' "$file"
+          done
           grep -qE "^## \[$tag\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md
-          grep -q '^## X-Curse-Project-ID: 1469829$' Speedster_Camelot.toc
       # Every CurseForge release gets a What's new entry, fixes included.
       # HammerCore is cloned outside the workspace so it can't be packaged.
       - name: What's new covers this release

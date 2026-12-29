@@ -3,14 +3,8 @@
 local S = dofile("tests/support.lua")
 local equal, contains, wow = S.equal, S.contains, S.wow
 
--- Speedster ships one TOC, for WoW Forever. If a Retail TOC ever comes
--- back, add it to S.TOCS and every test here runs on both.
-equal(#S.TOCS, 1, "one TOC")
-do
-    local handle = io.open("Speedster.toc")
-    equal(handle, nil, "no Retail TOC ships")
-    if handle then handle:close() end
-end
+-- One TOC for each client, and every test that loops over S.TOCS runs on both.
+equal(#S.TOCS, 2, "a TOC for each client")
 
 for _, toc in ipairs(S.TOCS) do
     local meta = {}
@@ -18,10 +12,11 @@ for _, toc in ipairs(S.TOCS) do
         local key, value = line:match("^## ([%w%-]+):%s*(.-)%s*$")
         if key then meta[key] = value end
     end
-    equal(meta.Interface, "16001", toc .. ": WoW Forever interface")
-    equal(meta.AllowLoadGameType, "camelot", toc .. ": loads on Camelot only")
+    local retail = toc == "Speedster.toc"
+    equal(meta.Interface, retail and "120107" or "16001", toc .. ": interface")
+    equal(meta.AllowLoadGameType, not retail and "camelot" or nil, toc .. ": loads on its own client only")
     equal(meta.SavedVariablesPerCharacter, "SpeedsterDB", toc .. ": per-character saved variables")
-    equal(meta["X-Speedster-Target"], "Camelot", toc .. ": target")
+    equal(meta["X-Speedster-Target"], not retail and "Camelot" or nil, toc .. ": target")
 
     -- Fresh install.
     local ns, HC = S.load({ toc = toc, saved = nil, version = "1.3.0" })
@@ -36,7 +31,7 @@ for _, toc in ipairs(S.TOCS) do
     equal(wow.LastPrint(), "Speedster v1.3.0 loaded - type /speedster for settings, /speedster help for commands",
         toc .. ": login message")
     equal(HC.name, "Speedster", toc .. ": HammerCore knows the addon")
-    equal(HC.VERSION, "0.5.5", toc .. ": vendored HammerCore 0.5.5")
+    equal(HC.VERSION, "0.5.6", toc .. ": vendored HammerCore 0.5.6")
 
     -- Secure buttons and their binding names.
     local primary = S.primary()
@@ -50,7 +45,7 @@ for _, toc in ipairs(S.TOCS) do
         assert(_G[name], toc .. ": " .. id .. " has a button")
         assert(_G["BINDING_NAME_CLICK " .. name .. ":LeftButton"], toc .. ": " .. id .. " has a binding name")
     end
-    equal(#ns.getUtilityActionIDs(), 9, toc .. ": nine extra movement actions")
+    equal(#ns.getUtilityActionIDs(), retail and 44 or 9, toc .. ": extra movement actions")
     local floating = S.floating()
     equal(floating:IsShown(), false, toc .. ": the floating button starts hidden")
     equal(floating:GetAttribute("type"), "macro", toc .. ": the floating button runs the same macro")

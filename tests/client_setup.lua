@@ -3,7 +3,8 @@
 -- that has only Blizzard's real functions and widget methods.
 local wow, client = ...
 local world = client.world
-local TYPES = { 469, 459, 455, 460, 463, 470, 466, 468, 474 }
+local RETAIL = select(4, GetBuildInfo()) >= 100000
+local TYPES = RETAIL and { 230, 402, 254, 424, 407, 241, 231, 436, 424 } or { 469, 459, 455, 460, 463, 470, 466, 468, 474 }
 local mounts, active, pointer = {}, nil, { 960, 540 }
 for id = 1, 24 do mounts[id] = { "Sample Mount " .. id, TYPES[id % #TYPES + 1] } end
 for _, id in ipairs({ 55, 81, 85, 107, 125 }) do mounts[id] = { "Missing Mount " .. id, 458, missing = true } end
@@ -16,7 +17,8 @@ end
 C_MountJournal.GetMountInfoByID = function(id)
     return mounts[id][1], id, 1, active == id, true, 0, id % 7 == 0, false, nil, false, not mounts[id].missing, id, false
 end
-C_MountJournal.GetMountInfoExtraByID = function(id) return 1000 + id, "", "", false, mounts[id][2], 1 end
+C_MountJournal.GetMountInfoExtraByID = function(id) return 1000 + id, "Sample words.",
+		RETAIL and "|cFFFFD200Vendor:|r Mei Francis|n|cFFFFD200Zone:|r Dalaran|n|cFFFFD200Cost:|r 2000|TINTERFACE\\MONEYFRAME\\UI-GOLDICON.BLP:0|t" or "", false, mounts[id][2], 1 end
 C_MountJournal.GetMountUsabilityByID = function() return not world.combat, nil end
 C_MountJournal.SummonByID = function(id) active, world.mounted = id, true end
 C_MountJournal.Dismiss = function() active, world.mounted = nil, false end
