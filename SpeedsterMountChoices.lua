@@ -4,7 +4,7 @@ local UI, T = HC.UI, HC.Theme
 local M, Art = ns.Mounts, ns.MountArt
 
 -- The Choices tab: which mount Speedster picks for a group, a zone and
--- everywhere else, and the picker those rows share. Also the notices and gold
+-- everywhere else, each from a HammerCore dropdown. Also the notices and gold
 -- section icons it has in common with the Riding tab.
 local Choices = {}
 ns.MountChoices = Choices
@@ -47,7 +47,7 @@ end
 local NOTICES = {
     { text = "Mounting is turned off. These settings will apply when you turn it back on.",
         when = function() return not M.cfg().enabled end },
-    { text = "Practice mode active  \194\183  Nothing you pick is ridden or saved.", when = function() return M.InPractice() and not M.Previewing() end,
+    { text = "Practice mode active  \194\183  Nothing you pick is ridden or saved.", when = M.InPractice,
         link = "Exit practice", click = function() M.SetPractice(false); ns.refreshOptions() end },
 }
 
@@ -102,11 +102,11 @@ end
 local function portrait(parent, size)
     local node = Art.Node(parent, size, parent:GetFrameLevel() + 2)
     node.glow:Hide()
-    node.star:SetSize(size * 0.45, size * 0.45)
+    node.star:Hide()
     return node
 end
 
-local function paintPortrait(node, choice, star)
+local function paintPortrait(node, choice)
     local mount, mine
     if type(choice) == "number" then mount, mine = M.Known(choice) end
     local emblem = choice == M.RANDOM and Art.DICE or choice == M.FAVOURITE and Art.STAR or nil
@@ -114,7 +114,6 @@ local function paintPortrait(node, choice, star)
     node.icon:SetShown(mount ~= nil)
     node.border:SetShown(mount ~= nil)
     node.emblem:SetShown(emblem ~= nil)
-    node.star:SetShown(star and mine and M.IsFavourite(mount) or false)
     if emblem then Art.Emblem(node.emblem, emblem) end
     if mount then
         node.icon:SetTexture(mount.icon)
@@ -122,155 +121,11 @@ local function paintPortrait(node, choice, star)
     end
 end
 
--- The picker ------------------------------------------------------------
+-- What the dropdowns offer ----------------------------------------------
 
-local PICK_W, PICK_ROWS, PICK_H, EDGE = 330, 9, 34, 16
-local picker
-
-local function listPicker()
-    local text = strtrim(picker.search:GetText() or ""):lower()
-    local found = {}
-    for _, item in ipairs(picker.items) do
-        if text == "" or item.label:lower():find(text, 1, true) then found[#found + 1] = item end
-    end
-    local most = math.max(0, #found - PICK_ROWS)
-    picker.at = math.max(0, math.min(most, picker.at))
-    for index, row in ipairs(picker.rows) do
-        local item = found[picker.at + index]
-        row.item = item
-        row:SetShown(item ~= nil)
-        if item then
-            local pictured = item.value ~= "none" and not picker.plain
-            row.label:SetText(item.label)
-            row.label:SetPoint("LEFT", pictured and 40 or 10, 0)
-            row.chosen:SetShown(item.value == picker.value)
-            T.Text(row.label, item.value == picker.value and "accent" or "text")
-            if pictured then paintPortrait(row.node, item.value, true) else row.node:Hide() end
-        end
-    end
-    picker.nothing:SetShown(#found == 0)
-    picker.bar:SetShown(most > 0)
-    picker.syncing = true
-    picker.bar:SetMinMaxValues(0, math.max(1, most))
-    picker.bar:SetValue(picker.at)
-    picker.syncing = false
-end
-
-local function buildPicker()
-    local dismiss = CreateFrame("Button", nil, HC.Settings.window)
-    dismiss:SetFrameStrata("FULLSCREEN_DIALOG")
-    dismiss:SetFrameLevel(100)
-    dismiss:SetAllPoints(UIParent)
-    dismiss:Hide()
-    picker = CreateFrame("Frame", "SpeedsterMountPicker", HC.Settings.window)
-    picker:SetFrameStrata("FULLSCREEN_DIALOG")
-    picker:SetFrameLevel(110)
-    picker:SetClampedToScreen(true)
-    picker:EnableMouse(true)
-    picker:SetSize(PICK_W, EDGE * 2 + 26 + 36 + PICK_ROWS * PICK_H)
-    picker:Hide()
-    Art.Plaque(picker)
-    dismiss:SetScript("OnClick", function() picker:Hide() end)
-    picker:SetScript("OnShow", function() dismiss:Show() end)
-    picker:SetScript("OnHide", function(self) self:Hide(); dismiss:Hide(); self.search:ClearFocus(); self.owner = nil end)
-
-    picker.title = UI.FontString(picker, "GameFontNormal", "accent")
-    picker.title:SetPoint("TOPLEFT", EDGE, -EDGE)
-    picker.title:SetWidth(PICK_W - EDGE * 2)
-    picker.title:SetJustifyH("LEFT")
-    picker.title:SetWordWrap(false)
-
-    local search = CreateFrame("EditBox", nil, picker, "BackdropTemplate")
-    search:SetSize(PICK_W - EDGE * 2, 28)
-    search:SetPoint("TOPLEFT", EDGE, -EDGE - 24)
-    search:SetAutoFocus(false)
-    search:SetFontObject(ChatFontNormal)
-    search:SetTextInsets(10, 8, 0, 0)
-    T.Surface(search, "field", "edge")
-    search.prompt = UI.FontString(search, "GameFontHighlightSmall", "muted")
-    search.prompt:SetPoint("LEFT", 10, 0)
-    search:SetScript("OnTextChanged", function(self, typed)
-        self.prompt:SetShown((self:GetText() or "") == "")
-        if typed and picker:IsShown() then picker.at = 0; listPicker() end
-    end)
-    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    search:SetScript("OnEscapePressed", function() picker:Hide() end)
-    picker.search = search
-
-    picker.rows = {}
-    for index = 1, PICK_ROWS do
-        local row = CreateFrame("Button", nil, picker)
-        row:SetSize(PICK_W - EDGE * 2 - 10, PICK_H)
-        row:SetPoint("TOPLEFT", EDGE, -EDGE - 60 - (index - 1) * PICK_H)
-        row:SetFrameLevel(picker:GetFrameLevel() + 2)
-        row.chosen = T.Fill(row:CreateTexture(nil, "BACKGROUND"), "menuActive")
-        row.chosen:SetAllPoints()
-        row.light = T.Fill(row:CreateTexture(nil, "BORDER"), "hover")
-        row.light:SetAllPoints()
-        row.light:Hide()
-        row.node = portrait(row, 28)
-        row.node:SetPoint("LEFT", 4, 0)
-        row.label = UI.FontString(row)
-        row.label:SetPoint("LEFT", 40, 0)
-        row.label:SetPoint("RIGHT", -8, 0)
-        row.label:SetJustifyH("LEFT")
-        row.label:SetWordWrap(false)
-        row:SetScript("OnEnter", function(self) self.light:Show() end)
-        row:SetScript("OnLeave", function(self) self.light:Hide() end)
-        row:SetScript("OnClick", function(self)
-            local pick, value = picker.pick, self.item.value
-            picker:Hide()
-            pick(value)
-        end)
-        picker.rows[index] = row
-    end
-    picker:EnableMouseWheel(true)
-    picker:SetScript("OnMouseWheel", function(self, delta) self.at = self.at - delta * 3; listPicker() end)
-
-    local bar = CreateFrame("Slider", nil, picker)
-    bar:SetOrientation("VERTICAL")
-    bar:SetWidth(4)
-    bar:SetPoint("TOPRIGHT", -EDGE, -EDGE - 60)
-    bar:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
-    T.Fill(bar:CreateTexture(nil, "BACKGROUND"), "edge"):SetAllPoints()
-    local thumb = T.Fill(bar:CreateTexture(nil, "ARTWORK"), "accent")
-    thumb:SetSize(4, 36)
-    bar:SetThumbTexture(thumb)
-    bar:SetScript("OnValueChanged", function(_, value)
-        if picker.syncing then return end
-        picker.at = math.floor(value + 0.5)
-        listPicker()
-    end)
-    picker.bar = bar
-
-    picker.nothing = UI.FontString(picker, "GameFontHighlightSmall", "muted")
-    picker.nothing:SetPoint("TOPLEFT", EDGE + 4, -EDGE - 70)
-end
-
--- spec = { title, prompt, nothing, items, value, pick(value), plain? }; plain
--- lists have no portraits. The same button closes what it opened.
-local function openPicker(owner, spec)
-    if not picker then buildPicker() end
-    if picker:IsShown() and picker.owner == owner then picker:Hide(); return end
-    picker.owner, picker.at = owner, 0
-    picker.items, picker.value, picker.pick, picker.plain = spec.items, spec.value, spec.pick, spec.plain
-    picker.title:SetText(spec.title)
-    picker.search.prompt:SetText(spec.prompt)
-    picker.nothing:SetText(spec.nothing)
-    picker.search:SetText("")
-    picker:ClearAllPoints()
-    picker:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4)
-    -- Open where the current choice can be seen.
-    for index, item in ipairs(spec.items) do
-        if item.value == spec.value then picker.at = index - math.ceil(PICK_ROWS / 2) end
-    end
-    picker:Show()
-    picker.search:SetFocus() -- so you can just type, and Escape closes only this
-    listPicker()
-end
-
--- Everything a tap could ride, or would somewhere you can mount.
-local function mountItems(unset)
+-- Everything a tap could ride, or would somewhere you can mount. A choice that
+-- isn't among them any more stays listed, so its dropdown can still name it.
+local function mountItems(unset, current)
     local items = {
         { value = "none", label = unset },
         { value = M.RANDOM, label = "Random mount" },
@@ -278,26 +133,24 @@ local function mountItems(unset)
     }
     local mounts = M.Usable(false, true)
     if #mounts == 0 then mounts = M.Collected() end
-    for _, mount in ipairs(mounts) do items[#items + 1] = { value = mount.id, label = mount.name } end
+    local listed = type(current) ~= "number"
+    for _, mount in ipairs(mounts) do
+        items[#items + 1] = { value = mount.id, label = mount.name }
+        listed = listed or mount.id == current
+    end
+    if not listed then items[#items + 1] = { value = current, label = M.Describe(current) } end
     return items
 end
 
-local function pickMount(owner, key, title, unset)
-    openPicker(owner, { title = title, prompt = "Find a mount", nothing = "No mount by that name.",
-        items = mountItems(unset), value = M.data().rules[key] or "none",
-        pick = function(value) M.SetRule(key, value ~= "none" and value or nil) end })
-end
-
--- Two steps in one place: the zone, then its mount.
-local function addZone(owner)
-    local items = {}
+-- Zones without a mount yet. The one you're in has its own row further up.
+local function zoneItems()
+    local here, items = M.Zone(), {}
     for _, zone in ipairs(M.Zones()) do
-        if not M.data().rules["zone:" .. zone.id] then items[#items + 1] = { value = zone.id, label = zone.name } end
+        if zone.id ~= here and not M.data().rules["zone:" .. zone.id] then
+            items[#items + 1] = { value = zone.id, label = zone.name }
+        end
     end
-    openPicker(owner, { title = "Add a zone", prompt = "Find a zone", nothing = "No zone by that name.", items = items, plain = true,
-        pick = function(id)
-            pickMount(owner, "zone:" .. id, "Your mount in " .. M.ZoneName(id), "No preference")
-        end })
+    return items
 end
 
 -- Forgetting ------------------------------------------------------------
@@ -305,9 +158,11 @@ end
 -- The last choice cleared, for as long as it can be put back.
 local UNDO_SECONDS = 10
 local forgotten
+local adding -- a zone that's been added and is waiting for its mount
 
 local function forget(key, name)
     local data = M.data()
+    if not data.rules[key] then adding = nil; ns.refreshOptions(); return end
     local mine = { data = data, key = key, name = name, choice = data.rules[key], origin = data.origins[key] or false }
     forgotten = mine
     M.SetRule(key, nil)
@@ -336,56 +191,53 @@ local NOTES = {
     slower = { "Slower mount", "Fastest mounts only is on, so Speedster moves on to the next choice." },
 }
 
--- A note, the mount's portrait, its picker and a small cross, from the right
--- edge of a row.
-local function addControls(row)
-    row.clear = UI.CloseButton(row, function() forget(row.key, row.name) end, 22)
-    row.clear:SetPoint("RIGHT", -10, 0)
-    UI.AttachHint(row.clear, function() return row.key and row.key:find("^zone") and "Forget this zone" or "Clear this choice" end,
-        function() return "Speedster will use your usual selection rules here again." end)
-    row.pick = UI.SelectButton(row, 270, 28)
-    row.pick:SetPoint("RIGHT", row.clear, "LEFT", -8, 0)
-    row.pick:SetScript("OnClick", function(self) pickMount(self, row.key, row.pickTitle, row.unset) end)
-    UI.AttachHint(row.pick, function() return row.pick:GetText() end, function() return row.pickHint end)
-    row.node = portrait(row, 30)
-    row.node:SetPoint("RIGHT", row.pick, "LEFT", -8, 0)
-    row.note = UI.FontString(row, "GameFontHighlightSmall", "muted")
-    row.note:SetPoint("RIGHT", row.pick, "LEFT", -48, 0)
-end
+-- A labelled mount dropdown, with a note and the mount's portrait before it and
+-- a small cross after it. spec = { title, hint, key(), unset, name? }, where
+-- title, hint and unset can be functions.
+local PICK_W = 270
+local function value(of) if type(of) == "function" then return of() end return of end
 
-local function paintControls(row, key, hint)
-    local data = M.data()
-    local choice = key and data.rules[key]
-    row.key = key
-    row.pick:SetText(choice and M.Describe(choice) or row.unset)
-    Choices.Enable(row.pick, key ~= nil)
-    paintPortrait(row.node, choice)
-    row.clear:SetShown(choice ~= nil and choice ~= false)
-    local over = choice and NOTES[M.PassedOver(choice)]
-    local origin = choice and data.origins[key]
-    row.note:SetText(over and LOW .. over[1] .. "|r" or origin == "LEARNED" and "Learned" or origin == "MANUAL" and "Manual" or "")
-    row.pickHint = over and over[2] or hint
+local function mountRow(panel, y, spec)
+    local function chosen() local key = spec.key(); return key and M.data().rules[key] or nil end
+    local over
+    local row, nextY, pick = UI.SearchPicker(panel, spec.title, function() return over and over[2] or value(spec.hint) end, y, {
+        width = PICK_W,
+        items = function() return mountItems(value(spec.unset), chosen()) end,
+        get = function() return chosen() or "none" end,
+        set = function(choice)
+            if spec.key() then M.SetRule(spec.key(), choice ~= "none" and choice or nil) end
+        end,
+    })
+    row.pick = pick
+    row.clear = UI.CloseButton(row, function() forget(spec.key(), spec.name or value(spec.title)) end, 22)
+    row.clear:SetPoint("RIGHT", -10, 0)
+    UI.AttachHint(row.clear, function() return (spec.key() or ""):find("^zone") and "Forget this zone" or "Clear this choice" end,
+        function() return "Speedster will use your usual selection rules here again." end)
+    pick:SetPoint("RIGHT", -40, 0)
+    row.node = portrait(row, 28)
+    row.node:SetPoint("RIGHT", pick, "LEFT", -8, 0)
+    row.note = UI.FontString(row, "GameFontHighlightSmall", "muted")
+    row.note:SetPoint("RIGHT", pick, "LEFT", -46, 0)
+    row.Title:SetPoint("RIGHT", row.note, "LEFT", -12, 0)
+    row.Paint = function()
+        local key, choice = spec.key(), chosen()
+        over = choice and NOTES[M.PassedOver(choice)]
+        local origin = choice and M.data().origins[key]
+        row.hcRefreshTitle()
+        Choices.Enable(pick, key ~= nil)
+        paintPortrait(row.node, choice)
+        row.clear:SetShown(choice ~= nil or adding ~= nil and key == "zone:" .. adding)
+        row.note:SetText(over and LOW .. over[1] .. "|r" or origin == "LEARNED" and "Learned" or origin == "MANUAL" and "Manual" or "")
+    end
+    return row, nextY
 end
 
 -- One step of the priority order.
 local function priority(panel, y, spec)
-    local row = UI.Row(panel, y, 44)
-    row.hcHintTitle = spec.title
-    UI.AttachHint(row, spec.title, spec.hint)
-    row.Title = UI.FontString(row)
-    row.Title:SetPoint("LEFT", UI.CELL_INSET, 0)
-    UI.RegisterRow(panel, row, spec.label)
-    row.unset, row.name = spec.unset or "No preference", spec.name
-    addControls(row)
-    local function paint()
-        local title = spec.title()
-        row.Title:SetText(title)
-        row.name, row.pickTitle = spec.name or title, spec.pickTitle()
-        paintControls(row, spec.key(), spec.empty and spec.empty() or spec.hint)
-    end
-    UI.OnRefresh(panel, paint)
-    paint()
-    return row, row.hcNextY
+    local row, nextY = mountRow(panel, y, spec)
+    UI.OnRefresh(panel, row.Paint)
+    row.Paint()
+    return row, nextY
 end
 
 -- The page --------------------------------------------------------------
@@ -398,10 +250,13 @@ local function remembered()
         local id = tonumber(key:match("^zone:(%d+)$"))
         if id and key ~= here then zones[#zones + 1] = { key = key, name = M.ZoneName(id) } end
     end
+    if adding and (M.data().rules["zone:" .. adding] or "zone:" .. adding == here) then adding = nil end
     table.sort(zones, function(a, b)
         if a.name ~= b.name then return a.name < b.name end
         return a.key < b.key
     end)
+    -- First, right under the dropdown that added it.
+    if adding then table.insert(zones, 1, { key = "zone:" .. adding, name = M.ZoneName(adding), new = true }) end
     return zones, here and M.data().rules[here] ~= nil
 end
 
@@ -428,13 +283,9 @@ local function buildEmpty(panel, y)
     empty.text = line("GameFontHighlightSmall", "text", -162)
     empty.more = line("GameFontHighlightSmall", "text", -178)
     empty.browse = UI.Button(empty, 130, 26)
-    empty.browse:SetPoint("TOPRIGHT", empty, "TOP", -6, -204)
+    empty.browse:SetPoint("TOPRIGHT", empty, "TOP", 65, -204)
     empty.browse:SetText("Browse Stable")
     empty.browse:SetScript("OnClick", function() HC.Settings:Show("Mounts", "Stable") end)
-    empty.add = UI.Button(empty, 130, 26, "primary")
-    empty.add:SetPoint("TOPLEFT", empty, "TOP", 6, -204)
-    empty.add:SetText("Add zone")
-    empty.add:SetScript("OnClick", addZone)
     return empty
 end
 
@@ -454,35 +305,33 @@ local function build(panel, y)
     y = UI.Columns(panel, 1, y)
     _, y = Choices.Header(panel, "Mount priority", y, "MountMarks", 0)
     _, y = UI.Text(panel, "Speedster uses the first available choice, from top to bottom.", y)
-    parts.group, y = priority(panel, y, { label = "In a group", name = "Group mount",
-        title = function() return "In a group" end, pickTitle = function() return "Your mount in a group" end,
+    parts.group, y = priority(panel, y, { title = "In a group", name = "Group mount", unset = "No preference",
         hint = "Comes first while you're grouped.", key = function() return "group" end })
-    parts.zone, y = priority(panel, y, { label = "In this zone", title = zoneName,
-        pickTitle = function() return "Your mount in " .. zoneName() end,
+    parts.zone, y = priority(panel, y, { title = zoneName, unset = "No preference",
         hint = "The mount for the zone you're in now.", key = function() return M.ScopeKey("zone") end })
-    local function default()
-        return M.data().rules.all and "Used where nothing above applies."
-            or ("Your default choice is %s. Change it on the Riding tab."):format(Choices.Default())
-    end
-    parts.all, y = priority(panel, y, { label = "Everywhere else", title = function() return "Everywhere else" end,
-        pickTitle = function() return "Your mount everywhere else" end, unset = "Use default",
-        hint = "Used where nothing above applies.", empty = default, key = function() return "all" end })
+    parts.all, y = priority(panel, y, { title = "Everywhere else", unset = "Use default", key = function() return "all" end,
+        hint = function()
+            return M.data().rules.all and "Used where nothing above applies."
+                or ("Your default choice is %s. Change it on the Riding tab."):format(Choices.Default())
+        end })
     parts.copy, y = UI.Text(panel, "A mounted target takes priority over these choices.", y)
 
     _, y = Choices.Header(panel, "Remembered zones", y, "MountMarks", 4)
-    local add = UI.Button(panel, 100, 24)
-    add:SetPoint("TOPRIGHT", panel, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH, y + 31)
-    add:SetText("+ Add zone")
-    add:SetScript("OnClick", addZone)
-    UI.AttachHint(add, "Add zone", "Choose a mount for a zone you aren't in.")
-    UI.RegisterRow(panel, add, "Add zone")
     local undone = UI.Link(panel, "Undo", undo, "GameFontHighlight")
-    undone:SetPoint("RIGHT", add, "LEFT", -16, 0)
+    undone:SetPoint("TOPRIGHT", panel, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH - UI.CELL_INSET, y + 27)
     local message = UI.FontString(panel, "GameFontHighlight")
     message:SetPoint("RIGHT", undone, "LEFT", -6, 0)
-    parts.add, parts.undo, parts.message = add, undone, message
+    parts.undo, parts.message = undone, message
+    local add
+    parts.add, y, add = UI.SearchPicker(panel, "Add a zone", "Choose a mount for a zone you aren't in.", y, {
+        width = PICK_W, items = zoneItems, get = function() end,
+        set = function(id) adding = id end,
+    })
+    parts.add.pick = add
+    local function prompt() add:SetText("Choose a zone") end
+    UI.OnRefresh(panel, prompt)
+    prompt()
 
-    y = y - 6
     local rows, empty = {}, buildEmpty(panel, y)
     local others = UI.Text(panel, "No other zones yet.", y)
     local reset = UI.Button(panel, 180, 26, "danger")
@@ -499,31 +348,29 @@ local function build(panel, y)
     end)
     parts.rows, parts.empty, parts.others, parts.reset = rows, empty, others, reset
 
+    local pitch = UI.CELL_H + 4
     local function render()
         local zones, current = remembered()
         parts.copy:SetShown(M.cfg().copy)
         for index, zone in ipairs(zones) do
             local row = rows[index]
             if not row then
-                row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-                row:SetSize(UI.CONTENT_WIDTH, 42)
-                row:SetPoint("TOPLEFT", UI.PAD, y - (index - 1) * 46)
-                T.Surface(row, "raised", "edge")
-                row.label = UI.FontString(row)
-                row.label:SetPoint("LEFT", UI.CELL_INSET, 0)
-                row.unset = "No preference"
-                addControls(row)
+                local spec = { hint = "The mount for this zone." }
+                spec.title = function() return spec.zone.name end
+                spec.key = function() return spec.zone and spec.zone.key end
+                spec.unset = function() return spec.zone.new and "Choose a mount" or "No preference" end
+                spec.zone = zone
+                row = mountRow(panel, y - (index - 1) * pitch, spec)
+                row.spec = spec
                 rows[index] = row
             end
-            row.name, row.pickTitle = zone.name, "Your mount in " .. zone.name
-            row.label:SetText(zone.name)
-            paintControls(row, zone.key, "Your mount in " .. zone.name .. ".")
+            row.spec.zone = zone
+            row.Paint()
             row:Show()
         end
         for index = #zones + 1, #rows do rows[index]:Hide() end
         local bare = #zones == 0 and not current
         empty:SetShown(bare)
-        add:SetShown(not bare)
         others:SetShown(#zones == 0 and current)
         if bare then paintEmpty(empty) end
         local last = undoable()
@@ -531,7 +378,7 @@ local function build(panel, y)
         message:SetShown(last ~= nil)
         if last then message:SetText(last.name .. " forgotten.") end
 
-        local bottom = y - (bare and 246 or math.max(#zones * 46, 24)) - 14
+        local bottom = y - (bare and 246 or math.max(#zones * pitch, 24)) - 14
         reset:SetPoint("TOPLEFT", UI.PAD, bottom)
         Choices.Enable(reset, M.HasHistory())
         bottom = bottom - 40

@@ -129,22 +129,34 @@ local function choices(parts)
     local function press(frame) if wow.Visible(frame) then client.Try(wow.Click, frame, "LeftButton") end end
     local function pick(button, index)
         press(button)
-        local picker = _G.SpeedsterMountPicker
-        if not (picker and wow.Visible(picker)) then client.Report("error", "the mount picker didn't open", "") return end
-        for _, delta in ipairs({ -1, 1, 5 }) do client.Try(picker.scripts.OnMouseWheel, picker, delta) end
-        for _, script in ipairs({ "OnEnter", "OnLeave" }) do client.Try(picker.rows[index].scripts[script], picker.rows[index]) end
-        press(picker.rows[index])
-        return picker
+        for _, frame in ipairs(wow.frames) do
+            if frame.search and frame.content and wow.Visible(frame) then
+                local items = {}
+                for _, item in ipairs(wow.frames) do
+                    if rawget(item, "parent") == frame.content and item.label and item:IsShown() then items[#items + 1] = item end
+                end
+                local item = items[math.min(index, #items)]
+                if not item then break end
+                for _, script in ipairs({ "OnEnter", "OnLeave" }) do client.Try(item.scripts[script], item) end
+                press(item)
+                return
+            end
+        end
+        client.Report("error", "a Choices dropdown didn't open, or was empty", "")
     end
     pick(parts.group.pick, 4)
     press(parts.group.clear)
     press(parts.undo)
-    local picker = pick(wow.Visible(parts.add) and parts.add or parts.empty.add, 1)
-    if picker and wow.Visible(picker) then press(picker.rows[4]) end
+    -- The stand-in client has no world map to list zones from.
+    local children = C_Map.GetMapChildrenInfo
+    C_Map.GetMapChildrenInfo = function() return { { mapID = 1446, name = "Tanaris", mapType = 3 } } end
+    pick(parts.add.pick, 1)
+    C_Map.GetMapChildrenInfo = children
     if parts.rows[1] then
-        pick(parts.rows[1].pick, 2)
+        pick(parts.rows[1].pick, 4)
         press(parts.rows[1].clear)
         press(parts.undo)
+        press(parts.rows[1].clear) -- so the next run has a zone to add
     end
     press(parts.reset)
     client.step = step

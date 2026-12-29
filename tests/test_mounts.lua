@@ -1082,6 +1082,29 @@ eq(total(20), 0, "a cancelled summon isn't counted")
 eq(total(21) > 0, true, "the mount you got on is")
 state.mounted, state.active = false, nil
 M.OnMountChanged()
+-- The same, with a journal that's slow to name what turned up.
+timers = {}
+local wrong, right = total(20), total(21)
+M.Summon(M.Find(20), "new")
+state.mounted, state.active = true, nil
+M.OnMountChanged()
+state.active = 21
+for _, timer in ipairs(timers) do timer.fn() end
+eq(total(20), wrong, "a slow journal doesn't credit the cancelled summon")
+eq(total(21) > right, true, "and the mount you got on counts")
+state.mounted, state.active, timers = false, nil, {}
+M.OnMountChanged()
+
+-- A star changed in the journal shows straight away.
+eq(M.IsFavourite(M.Find(21)), false, "not a favourite yet")
+local info = C_MountJournal.GetMountInfoByID
+C_MountJournal.GetMountInfoByID = function(id)
+    local all = { info(id) }
+    if id == 21 then all[7] = true end
+    return unpack(all, 1, 12)
+end
+eq(M.IsFavourite(M.Find(21)), true, "starring it in the journal is enough")
+C_MountJournal.GetMountInfoByID = info
 
 -- Rides from the action bars: swapping without getting off, a journal that's
 -- slow to answer, and nothing counted twice.
@@ -1177,6 +1200,13 @@ local roll, rolls = math.random, 0
 math.random = function(...) rolls = rolls + 1; return roll(...) end
 contains(M.Explain(), "a random mount here", "a random policy names no mount")
 eq(rolls, 0, "and explaining it rolls nothing")
+local before_rules = ns.db.mounts.rules
+for _, policy in ipairs({ "random", "favourite" }) do
+    ns.db.mounts.rules = { ["zone:1426"] = policy }
+    contains(M.Explain(), "the speed key rides a ", "a zone set to " .. policy .. " names the policy")
+end
+eq(rolls, 0, "and rolls nothing either")
+ns.db.mounts.rules = before_rules
 math.random = roll
 ns.db.mounts.new_place = "LEARNED"
 
@@ -1286,7 +1316,7 @@ do
     eq(HC.Settings.selected, "Visibility", "a link still opens its own page")
 end
 
--- The Choices tab: what's picked where, and the picker behind each row.
+-- The Choices tab: what's picked where, from standard dropdowns.
 do
     ns, HC, world, M = load()
     C_Map.GetMapChildrenInfo = function()
@@ -1297,19 +1327,34 @@ do
     eq(S.pageErrors(HC), "", "Choices builds")
     local parts = SpeedsterMountChoices.parts
     local function rows() local n = 0; for _, row in ipairs(parts.rows) do if row:IsShown() then n = n + 1 end end return n end
+    -- The open dropdown's choices, in order.
+    local function listed()
+        local found = {}
+        for _, frame in ipairs(wow.frames) do
+            local list = frame.search and frame.content and wow.Visible(frame) and frame
+            if list then
+                for _, item in ipairs(wow.frames) do
+                    if rawget(item, "parent") == list.content and item.label and item:IsShown() then found[#found + 1] = item end
+                end
+                return found, list
+            end
+        end
+        error("no dropdown is open", 2)
+    end
     local function pick(button, label)
         wow.Click(button)
-        for _, row in ipairs(SpeedsterMountPicker.rows) do
-            if row:IsShown() and row.label:GetText() == label then wow.Click(row); return end
+        for _, item in ipairs((listed())) do
+            if item.label:GetText() == label then wow.Click(item); return end
         end
-        error("the picker has no " .. label, 2)
+        error("the dropdown has no " .. label, 2)
     end
     eq(parts.group.Title:GetText() .. "/" .. parts.zone.Title:GetText() .. "/" .. parts.all.Title:GetText(),
         "In a group/Dun Morogh/Everywhere else", "the order, with the zone's own name")
     eq(parts.group.pick:GetText() .. "/" .. parts.all.pick:GetText(), "No preference/Use default", "nothing set yet")
     contains(parts.all.pick.hcHint(), "Your default choice is Smart pick.", "Use default says what that is")
     eq(parts.copy:IsShown(), true, "copying is said to come first")
-    eq(parts.empty:IsShown() and not parts.add:IsShown(), true, "no zones yet")
+    eq(parts.empty:IsShown() and wow.Visible(parts.add), true, "no zones yet, and one place to add them")
+    eq(parts.add.pick:GetText(), "Choose a zone", "which says what it wants")
     contains(parts.empty.text:GetText(), "Ride the same mount three times in a row", "and how to get one")
     eq(parts.reset.enabled, false, "nothing to reset")
     M.cfg().learn_after, M.cfg().copy = 0, false; ns.refreshOptions()
@@ -1318,20 +1363,28 @@ do
     M.cfg().learn_after = 3; ns.refreshOptions()
 
     pick(parts.zone.pick, "Pinto Horse")
-    eq(data.rules["zone:1426"], 11, "the picker sets the zone")
+    eq(data.rules["zone:1426"], 11, "the dropdown sets the zone")
     eq(parts.zone.note:GetText(), "Manual", "as your own choice")
     eq(rows(), 0, "the zone you're in isn't listed twice"); eq(parts.empty:IsShown(), false, "nor called empty")
     eq(parts.others:IsShown(), true, "there are just no others")
-    wow.Click(parts.add)
-    eq(SpeedsterMountPicker.rows[1].label:GetText(), "Searing Gorge", "Add zone leaves out zones already set")
-    wow.Click(SpeedsterMountPicker.rows[1])
-    contains(SpeedsterMountPicker.title:GetText(), "Searing Gorge", "then asks for its mount")
-    SpeedsterMountPicker.search:SetText("ram"); SpeedsterMountPicker.search:GetScript("OnTextChanged")(SpeedsterMountPicker.search, true)
-    eq(SpeedsterMountPicker.rows[1].label:GetText(), "Black Ram", "which you can search")
-    wow.Click(SpeedsterMountPicker.rows[1])
+    wow.Click(parts.add.pick)
+    local zones = listed()
+    eq(#zones .. zones[1].label:GetText(), "1Searing Gorge", "Add a zone leaves out this zone and zones already set")
+    wow.Click(zones[1])
+    eq(parts.add.pick:GetText(), "Choose a zone", "it's ready for another")
+    eq(rows() .. parts.rows[1].Title:GetText() .. "/" .. parts.rows[1].pick:GetText(), "1Searing Gorge/Choose a mount", "the zone waits for its mount")
+    eq(data.rules["zone:1427"], nil, "with nothing saved")
+    wow.Click(parts.rows[1].clear)
+    eq(rows(), 0, "the cross takes it away again"); eq(parts.undo:IsShown(), false, "with nothing to undo")
+    pick(parts.add.pick, "Searing Gorge")
+    wow.Click(parts.rows[1].pick)
+    local _, list = listed()
+    list.search:SetText("ram"); list.search:GetScript("OnTextChanged")(list.search, true)
+    eq((listed())[1].label:GetText(), "Black Ram", "you can search the mounts")
+    wow.Click((listed())[1])
     eq(data.rules["zone:1427"], 20, "and it's set"); eq(rows(), 1, "and listed")
     local row = parts.rows[1]
-    eq(row.label:GetText() .. "/" .. row.pick:GetText(), "Searing Gorge/Black Ram", "by name")
+    eq(row.Title:GetText() .. "/" .. row.pick:GetText(), "Searing Gorge/Black Ram", "by name")
     pick(row.pick, "Random mount")
     eq(data.rules["zone:1427"], M.RANDOM, "changed in place")
 
@@ -1355,7 +1408,7 @@ do
 
     zone = 1427; ns.refreshOptions()
     eq(parts.zone.Title:GetText(), "Searing Gorge", "the zone row follows you")
-    eq(parts.rows[1].label:GetText(), "Dun Morogh", "and the last zone joins the list")
+    eq(parts.rows[1].Title:GetText(), "Dun Morogh", "and the last zone joins the list")
 
     data.favourites[10], data.chances[10], data.streaks.x = true, 3, { id = 1 }
     data.counts["zone:1426"] = { [20] = 2 }
@@ -1378,6 +1431,7 @@ do
     says("LEARNED", 0, "Zones are only remembered manually. Smart pick still uses your riding history.")
     says("RANDOM", 0, "Zones are only remembered manually.")
     says("RANDOM", 3, "Only mounts you choose yourself count towards remembering a zone.")
+    M.CanRide = function() return true end
     M.cfg().enabled = false; ns.refreshOptions()
     eq(ns.MountTry.enabled, false, "no wheel with mounting off")
     M.cfg().enabled = true; ns.refreshOptions()
@@ -1387,47 +1441,32 @@ do
             if region.GetText and region:GetText() == text and wow.Visible(region) then return region end
         end
     end
-    ns, HC, world, M = load(); M.CanRide = function() return false end
-    local collected = M.Collected
-    M.Collected = function() return M.InPractice() and collected() or {} end
+    ns, HC, world, M = load()
+    local W, collected = ns.MountWheel, M.Collected
     for _, tab in ipairs({ "Stable", "Riding", "Choices" }) do
         HC.Settings:Show("Mounts", tab)
         for _, text in ipairs({ "Practice mode", "Practice mounts" }) do
             eq(shown(text), nil, "practice is only in the command, not on " .. tab)
         end
-        eq(wow.Visible(ns.MountOffer), true, "someone who can't ride yet is offered the wheel on " .. tab)
+        M.CanRide = function() return false end; ns.refreshOptions()
+        eq(ns.MountOffer:IsShown(), false, "no wheel to offer before riding is learned, on " .. tab)
+        M.CanRide, M.Collected = function() return true end, function() return {} end; ns.refreshOptions()
+        eq(ns.MountOffer:IsShown(), false, "or without a mount")
+        M.Collected = collected; ns.refreshOptions()
+        eq(wow.Visible(ns.MountOffer), true, "but with both the link is there")
     end
-    HC.Settings:Show("Mounts", "Riding"); ns.refreshOptions()
-    local W, summons = ns.MountWheel, 0
-    local ride = C_MountJournal.SummonByID
-    C_MountJournal.SummonByID = function() summons = summons + 1 end
+    HC.Settings:Show("Speed")
+    eq(wow.Visible(ns.MountOffer), false, "and not on other pages")
+    HC.Settings:Show("Mounts", "Riding")
     for _, button in ipairs({ ns.MountOffer, ns.MountTry }) do
         button:GetScript("OnClick")(button)
-        eq(W.IsOpen(), true, "the link and the button open the wheel without a mount")
-        eq(#W.Entries() > 1, true, "with mounts to look at")
-        ns.refreshOptions()
-        eq(ns.MountOffer:IsShown(), true, "the link stays put meanwhile")
-        eq(shown("Exit practice"), nil, "and it isn't called practice")
+        eq(W.IsOpen(), true, "the link and the button open the wheel")
+        eq(M.InPractice(), false, "the real one, with your own mounts")
         W.Close()
-        eq(M.InPractice(), false, "closing the wheel ends it")
     end
-    ns.MountOffer:GetScript("OnClick")(ns.MountOffer)
-    for step = 0, 35 do
-        if not W.Selected() then W.Point(110, step * math.pi / 18) end
-    end
-    eq(W.Selected() ~= nil, true, "a mount can be pointed at")
-    local from = #wow.printed
-    W.Release(false)
-    contains(S.printedSince(from), "you'd be riding", "picking one says what you'd ride")
-    eq(M.InPractice(), false, "and ends the look too")
-    eq(summons, 0, "without summoning anything")
-    eq(next(M.cfg().rules), nil, "or remembering it")
-    C_MountJournal.SummonByID = ride
-    HC.Settings:Show("Speed")
-    eq(wow.Visible(ns.MountOffer), false, "the link isn't on other pages")
-    HC.Settings:Show("Mounts", "Riding")
-    M.CanRide, M.Collected = function() return true end, collected; ns.refreshOptions()
-    eq(ns.MountOffer:IsShown(), false, "and goes once they can ride")
+    M.Collected = function() return {} end; ns.refreshOptions()
+    eq(ns.MountTry.enabled, false, "no wheel to open without a mount")
+    M.Collected = collected; ns.refreshOptions()
     eq(shown("Exit practice"), nil, "no practice notice yet")
     M.SetPractice(true); ns.refreshOptions()
     eq(shown("Exit practice") ~= nil, true, "practice says it's on")

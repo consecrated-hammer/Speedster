@@ -72,8 +72,8 @@ Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
 
 `SpeedsterMounts.lua` decides, `SpeedsterMountWheel.lua` draws the wheel and
 card, `SpeedsterMountOptions.lua` is the page and its Riding tab, and
-`SpeedsterMountChoices.lua` is the Choices tab, the mount picker and the notices
-both tabs show.
+`SpeedsterMountChoices.lua` is the Choices tab, with HammerCore dropdowns, and
+the notices both tabs show.
 
 One press of the speed key runs like this:
 
@@ -92,7 +92,6 @@ the next. A mounted player as your target comes before all of that: `M.Copy` rea
 their mount from its buff, and a copied ride isn't learned from. Practice uses its own copy of the lists, which is never saved.
 It never cancels a form.
 Only `/speedster practice` turns it on, and nothing in the settings does.
-**Try the wheel** without a mount uses `M.Preview`: practice that ends when the wheel closes.
 `/speedster practice mine` limits it to the mounts the character owns, starting
 from copies of their favourites and rules. In a `-dev` build it also works on a
 flight, on the move or as a ghost.

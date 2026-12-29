@@ -102,7 +102,7 @@ end
 
 -- `any` reads the ones this character can't have too, for looking through.
 local function readMount(id, sample, any)
-	local name, _, icon, _, usable, _, favourite, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
+	local name, _, icon, _, usable, _, _, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
 	if secret(name) or secret(owned) or not name then return end
 	if not any and (hide or name:find("[PH]", 1, true)) then return end
 	local unfinished = name:find("[PH]", 1, true) and true or nil -- Blizzard's placeholder tag
@@ -118,7 +118,7 @@ local function readMount(id, sample, any)
 	-- Forever leaves these blank so far.
 	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
 	return { id = id, name = name, icon = icon, missing = not owned or nil, unfinished = unfinished,
-		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false, journalFavourite = favourite and true or false,
+		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false,
 		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
 end
 
@@ -133,7 +133,7 @@ function M.DevBuild() return tostring(ns.HammerCore.VERSION_TEXT):find("-dev", 1
 function M.PracticeOwn() return practice ~= nil and practice.own end
 
 -- Every mount this character owns, by name. In practice, every mount its
--- faction could own, unless a dev build is set to owned ones.
+-- faction could own, unless it was asked for just these.
 function M.Collected()
 	if not (C_MountJournal and C_MountJournal.GetMountIDs) then return {} end
 	if collected then return collected end
@@ -194,7 +194,9 @@ end
 function M.IsFavourite(mount)
 	local own = data().favourites[mount.id]
 	if own ~= nil then return own end
-	return mount.journalFavourite
+	-- Asked every time, since a star can change in the journal at any moment.
+	local starred = select(7, C_MountJournal.GetMountInfoByID(mount.id))
+	return not secret(starred) and starred and true or false
 end
 
 function M.SetFavourite(mount, value) data().favourites[mount.id] = value and true or false end
@@ -524,13 +526,15 @@ end
 -- What a tap does here. Returns the mount and why: "group", "zone" or "all"
 -- (remembered), "only", "new" (picked for you) or "ask" (open the wheel).
 -- With peek, a policy that would roll says which kind of roll (fourth value)
--- instead of making it.
+-- instead of making it, and a remembered one comes back without a mount.
 function M.Decide(list, peek)
 	local rules, zone = data().rules, M.Zone()
 	local order = { zone and "zone:" .. zone or false, "all" }
 	if grouped() then table.insert(order, 1, "group") end
 	for _, key in ipairs(order) do
-		local mount = key and rules[key] and M.Resolve(rules[key], list)
+		local rule = key and rules[key]
+		if peek and #list > 0 and (rule == RANDOM or rule == FAVOURITE) then return nil, key:match("^%a+"), rule end
+		local mount = rule and M.Resolve(rule, list)
 		if mount then return mount, key:match("^%a+"), rules[key] end
 	end
 	if #list == 1 then return list[1], "only" end
@@ -644,7 +648,9 @@ local function notice(again)
 	if not ask(IsMounted, false) then riding = nil; return end
 	local summon, active = waiting, activeMount()
 	if summon and GetTime() - summon.at >= 10 then summon, waiting = nil, nil end
-	if not active and not riding and summon then active = summon.mount end
+	-- Only once the journal has had its second chance: the cast may have been
+	-- cut short, and this could be some other mount.
+	if again and not active and not riding and summon then active = summon.mount end
 	if not active or active.id == riding then
 		if not again and not rechecking then
 			rechecking = true
@@ -803,7 +809,7 @@ local function copy(value)
 	return out
 end
 
--- Only /speedster practice leaves this on.
+-- Only /speedster practice turns this on.
 function M.SetPractice(on, own)
 	press, sawDown, waiting, lastRandom = nil, nil, nil, nil
 	M.Forget()
@@ -818,16 +824,6 @@ function M.SetPractice(on, own)
 	if ns.refreshSpeedButton then ns.refreshSpeedButton() end
 end
 
--- One look at the wheel with every mount, for someone with none to ride. It's
--- practice that ends when the wheel closes, however it closes.
-function M.Previewing() return practice ~= nil and practice.preview == true end
-function M.Preview()
-	if InCombatLockdown() then return end
-	M.SetPractice(true)
-	practice.preview = true
-	if not ns.MountWheel.Open(false) then M.SetPractice(false) end
-end
-
 -- Plain words for /speedster mount and the diagnostic report.
 function M.Explain()
 	local cfg = M.cfg()
@@ -837,9 +833,7 @@ function M.Explain()
 	local copied, note = M.Copy()
 	if copied then return ("the speed key rides %s (%s)"):format(copied.name, note:sub(1, 1):lower() .. note:sub(2)) end
 	-- Explaining mustn't use up a random pick, or name one the tap won't make.
-	local last = lastRandom
 	local mount, why, rule, rolled = M.Decide(list, true)
-	lastRandom = last
 	if rolled then return "the speed key rides a " .. describe(rolled):lower() .. " here (nothing remembered here yet)" end
 	if why == "ask" then return "the speed key opens the mount wheel here" end
 	if rule == RANDOM or rule == FAVOURITE then return "the speed key rides a " .. describe(rule):lower() .. " here" end

@@ -58,7 +58,6 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Your choices.** The **Choices** tab shows what a tap will pick, in order: your group's mount, this zone's, then the one for everywhere else. Below that is every zone Speedster remembers. Change its mount, add another zone, or click the cross to forget it, with **Undo** if you didn't mean to.
 - **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
-- **No mount yet?** **Try the wheel** on the **Riding** tab shows every mount your faction can own. Nothing is ridden or saved.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
 - **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are. If you can't ride it yet, it says what you still need.
