@@ -1475,4 +1475,57 @@ do
     eq(S.pageErrors(HC), "", "all without an error")
 end
 
+-- Window themes swap in place. The Stable and the ride card follow.
+do
+    local St, Skin, Card = ns.MountStable, HC.Skin, ns.MountCard
+    local function parts()
+        local stage, bar, cards, shown, chosen = St.Parts()
+        return { stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen }
+    end
+    eq(Skin.Key(), "ivy", "Ivy and bark is the default")
+    HC.Settings:Show("Mounts", "Stable")
+    St.ClearFilters()
+    local first = parts()
+    first.cards[2]:GetScript("OnClick")(first.cards[2], "LeftButton")
+    local picked = St.Parts() and select(5, St.Parts()).id
+    St.SetFilter("text", "r"); first.bar.search:SetText("r")
+    picked = select(5, St.Parts()).id
+    Card.Show(M.Find(20))
+    local card = SpeedsterMountCard
+
+    eq(Skin.Choose("forge"), true, "another theme is picked")
+    local second = parts()
+    eq(second.stage ~= first.stage, true, "with a Stable of its own")
+    eq(wow.Visible(second.stage), true, "which is on screen")
+    eq(wow.Visible(first.stage), false, "in place of the old one")
+    eq(second.chosen.id, picked, "the same mount is on the stage")
+    eq(second.bar.search:GetText(), "r", "the search is still there")
+    Card.Show(M.Find(21))
+    eq(SpeedsterMountCard ~= card, true, "the ride card matches")
+    eq(card:IsShown(), false, "and the old one is gone")
+
+    second.cards[1]:GetScript("OnClick")(second.cards[1], "LeftButton")
+    picked = select(5, St.Parts()).id
+    second.bar.search:SetText("")
+    St.ClearFilters()
+    eq(Skin.Choose("ivy"), true, "and back again")
+    local third = parts()
+    eq(third.stage, first.stage, "to the first window's Stable")
+    eq(third.cards, first.cards, "and its cards")
+    eq(third.chosen.id, picked, "with the mount picked since")
+    eq(third.stage.name:GetText(), M.Find(picked).name, "named on the stage")
+    eq(third.bar.search:GetText(), "", "and the search cleared")
+    eq(SpeedsterMountFilterButton, third.bar.filters, "the Filters button is this window's")
+    St.SetFilter("starred", true); St.ClearFilters()
+    eq(#third.cards > 0 and third.cards[1]:IsShown(), true, "the cards still follow the filters")
+    Card.Show(M.Find(20))
+    eq(card:IsShown(), true, "the first card comes back")
+    Card.Hide()
+    for _, tab in ipairs({ "Riding", "Choices" }) do
+        HC.Settings:Show("Mounts", tab)
+        eq(Skin.Choose("moonwell") and Skin.Choose("ivy"), true, "swaps on " .. tab)
+    end
+    eq(S.pageErrors(HC), "", "all without an error")
+end
+
 print("test_mounts: ok")

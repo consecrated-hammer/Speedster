@@ -558,6 +558,7 @@ end
 
 local card, pips, hideAt
 pips = {}
+local built = {} -- one card for each window theme it's been shown in
 
 local function saveCardPoint()
 	local point, _, relative, x, y = card:GetPoint(1)
@@ -679,9 +680,24 @@ function Card.Update(self)
 	if left <= 0 then self:Hide() else self:SetAlpha(math.min(1, left / 0.4)) end
 end
 
+-- The card's buttons match the window theme, so each theme has its own.
+local function useCard()
+	local theme = HC.Skin.Key()
+	if built[theme] and built[theme].card == card then return end
+	if card then card:Hide() end
+	if built[theme] then
+		card, pips = built[theme].card, built[theme].pips
+		placeCard()
+	else
+		pips = {}
+		buildCard()
+		built[theme] = { card = card, pips = pips }
+	end
+end
+
 -- `note` replaces the zone under the name, for a mount copied from somebody.
 function Card.Show(mount, note)
-	if not card then buildCard() end
+	useCard()
 	card.mount, card.copied = mount, note ~= nil
 	emblem(card.icon, familyEmblem[mount.family] or 11)
 	card.title:SetText(mount.name)

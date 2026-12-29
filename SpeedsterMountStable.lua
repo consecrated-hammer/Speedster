@@ -1139,11 +1139,13 @@ local function buildBar()
 	search:SetScript("OnEditFocusLost", paintBar)
 	UI.AttachHint(search, "Search", "A mount's name or its family.")
 	bar.search = search
+	-- Another theme's window may have left a search running.
+	search:SetText(filter.text)
 end
 
 -- The stage and filters stay put while the cards scroll below them.
 function Stable.Build(content)
-	body, cards, chosen = content, {}, nil
+	body, cards = content, {}
 	pinned = content.hcCreatePinned(-BAR_Y + BAR_H + LINE + 8)
 	pinned.hcColumns = 1
 	buildStage()
@@ -1158,6 +1160,17 @@ function Stable.Build(content)
 	topRow = nil
 	local scroll = content:GetParent()
 	if scroll and scroll.HookScript then scroll:HookScript("OnVerticalScroll", function() fill() end) end
+	-- Each window theme builds its own Stable. When this one's window comes
+	-- back, everything above goes back to its pieces. The mount on the stage,
+	-- the filters and the search carry over.
+	local own = { body, cards, pinned, stage, bar, panel, places, setup, empty }
+	content.hcRestore = function()
+		body, cards, pinned, stage, bar, panel, places, setup, empty = unpack(own, 1, 9)
+		topRow = nil
+		_G.SpeedsterMountFilterButton = bar.filters
+		bar.search:SetText(filter.text)
+		paintTurn()
+	end
 	return arrange()
 end
 

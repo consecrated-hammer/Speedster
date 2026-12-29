@@ -89,6 +89,8 @@ local function buildSpeed(panel, y)
         change:SetText(#labels > 0 and "Change" or "Set key")
     end
     ns.RefreshSpeedKeyStatus = refreshKeyStatus
+    -- Each window theme has its own page, so the one in use takes this back.
+    panel.hcRestore = function() ns.RefreshSpeedKeyStatus = refreshKeyStatus end
     UI.OnRefresh(panel, refreshKeyStatus)
     sy = status.hcNextY
     local reminders

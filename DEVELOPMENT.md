@@ -162,6 +162,8 @@ made with OpenAI's image generator, then cut out and resized. `MountPlaque.tga` 
 glow, icon ring and scroll mark were drawn by script.
 
 The settings window's themes come from HammerCore, switched on by `skins` in
-`Setup.lua` with Stable timber as the default. Their art was made with OpenAI's
+`Setup.lua` with Ivy and bark as the default. Each theme gets its own window, so page
+builds can run more than once: `SpeedsterMountStable.lua` picks its pieces up again
+in `content.hcRestore`. The art was made with OpenAI's
 image generator, and HammerCore's `tools/build_skins.py` cuts it. It adds about
 11 MB to the addon.

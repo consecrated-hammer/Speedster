@@ -64,10 +64,10 @@ local WHATS_NEW = {
         { title = "Horses for courses", text = "Flying mounts where you can fly, seahorses where you can't breathe.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group, under water or everywhere.", kind = "new", page = "Mounts", tab = "Choices" },
         { title = "Show ponies", text = "Your whole collection on stage in the Stable, sorted into fifteen families. Star the best ones and choose where they ride.", kind = "new", page = "Mounts", tab = "Stable" },
-        { title = "Dressed for the ride", text = "Speedster's window comes in eight themes, from stable timber to moonwell silver. Pick yours from Theme at the bottom of the window.", kind = "new" },
+        { title = "Dressed for the ride", text = "Speedster's window comes in eight themes, from ivy and bark to moonwell silver. Switch whenever you like from Theme at the bottom of the window.", kind = "new" },
     } or {
         { title = "Now on Retail too", text = "Speedster also runs on Retail, with the same wheel, Stable and choices. Your Forever mounts have been told not to be jealous.", kind = "new" },
-        { title = "Dressed for the ride", text = "Speedster's window comes in eight themes, from stable timber to moonwell silver. Pick yours from Theme at the bottom of the window.", kind = "new" },
+        { title = "Dressed for the ride", text = "Speedster's window comes in eight themes, from ivy and bark to moonwell silver. Switch whenever you like from Theme at the bottom of the window.", kind = "new" },
     } },
     { version = "2.0.0", date = "2026-12-29", items = {
         { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts", tab = "Riding" },
@@ -152,7 +152,7 @@ HC:Init({
 	db = function() return ns.db end,
 	icon = "Interface\\AddOns\\Speedster\\textures\\Speedster",
 	-- Painted window themes; the player picks in the settings footer.
-	skins = { default = "stable" },
+	skins = { default = "ivy" },
 	legacy = {
 		startupMessage = "show_startup_message",
 		minimap = "show_minimap_button",
