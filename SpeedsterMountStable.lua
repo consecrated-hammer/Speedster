@@ -148,7 +148,7 @@ local function paintCard(card)
 	local mount = card.mount
 	local hidden, favourite, picked = M.IsHidden(mount), M.IsFavourite(mount), mount == chosen
 	mark(card.star.art, favourite and STAR_ON or STAR_OFF)
-	card.star.art:SetAlpha((favourite or card.star.over) and 1 or 0.6)
+	card.star.art:SetAlpha((favourite or card.star.over) and 1 or 0.8)
 	card:SetBackdropColor(T.Unpack(picked and "menuActive" or card.over and "hover" or "raised"))
 	T.Border(card, picked and "accent" or card.over and "menuEdge" or "edge")
 	card.node.glow:SetShown(picked)
@@ -248,6 +248,13 @@ local function paintNotes(mount)
 	return lore
 end
 
+-- Bare icons like the rest of the stage's, a touch bigger under the pointer.
+local ICON, ICON_GAP = 30, 4
+local function sizeIcon(button)
+	local size = (button.over or button.open) and 28 or 24
+	button.art:SetSize(size, size)
+end
+
 local function paintStage()
 	local mount, scene = chosen, M.cfg().stable_scene
 	stage.scene:SetShown(scene ~= "NONE")
@@ -272,7 +279,8 @@ local function paintStage()
 	mark(stage.where.art, M.Places(mount) > 0 and PIN_ON or PIN_OFF)
 	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
-	T.Border(stage.where, places:IsShown() and "accent" or "edge")
+	stage.where.open = places:IsShown()
+	sizeIcon(stage.where)
 end
 
 -- A pin on the seller, with the map open on it. The map opens behind the
@@ -716,13 +724,15 @@ function Stable.ClearFilters()
 	refilter()
 end
 
-local ICON, ICON_GAP = 32, 6
 local function stageButton(parent, fromRight, press)
-	local button = UI.Button(parent, ICON, ICON)
-	button:SetPoint("BOTTOMRIGHT", -10 - fromRight * (ICON + ICON_GAP), 14) -- level with the divider's end
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(ICON, ICON)
+	button:SetPoint("BOTTOMRIGHT", -7 - fromRight * (ICON + ICON_GAP), 14) -- level with the divider's end
 	button.art = button:CreateTexture(nil, "ARTWORK")
-	button.art:SetSize(22, 22)
 	button.art:SetPoint("CENTER")
+	sizeIcon(button)
+	button:SetScript("OnEnter", function(self) self.over = true; sizeIcon(self) end)
+	button:SetScript("OnLeave", function(self) self.over = nil; sizeIcon(self) end)
 	button:SetScript("OnClick", function() if chosen then press(chosen) end end)
 	return button
 end

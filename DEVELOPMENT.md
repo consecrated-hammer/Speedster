@@ -120,6 +120,7 @@ don't move under the pointer. A new filter is one entry in `FILTERS`; give it
 `MountMarks.tga` holds the stars, eyes and pins, the gear and the "i", in eight 64 px cells, and
 `MountMotion.tga` holds pause and play in two. `MountNotes.tga` has the icons beside
 the stage's lines, in the same eight-cell layout: lock, coin, gift, horseshoe, die, book.
+Icons are solid gold with a bronze rim, and dark bronze when off.
 
 The stage depends on the mount. One of yours shows rides, places, how close it is
 to being learned and any raised chance (`M.Usage`). One you could get shows its unmet
