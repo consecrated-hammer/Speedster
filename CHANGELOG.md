@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
 - **Saddle up.** Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down. On the move, indoors, in water or in combat it's the same speed key as ever.
 - **Wheel of steeds.** Hold the speed key, or right-click the floating button, to open the mount wheel. Point at a family and its mounts fan out, with the one you're pointing at turning in the middle and its details beside it. Let go to ride.
 - **It learns.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Mounts you call from your own action bars count too. Or pick one yourself for a zone, for groups or for everywhere. A small card with Keep and Change shows up in new places, then leaves you alone.

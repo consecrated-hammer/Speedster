@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Speedster (WoW Forever)
 ## Author: consecrated-hammer
-## Version: 2.0.0-dev1
+## Version: 2.0.0
 ## X-ReleaseDate: 2026-12-28
 ## IconTexture: Interface\AddOns\Speedster\textures\Speedster.tga
 ## Notes: WoW Forever (Camelot) build using Speedster's Mainline backend.
