@@ -12,7 +12,7 @@ ns.MountStable = Stable
 
 local STAGE_H, BAR_Y, BAR_H = 276, -288, 30
 local COLUMNS, CARD_H, GAP = 3, 74, 8
-local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF = 0, 1, 2, 3 -- cells in MountMarks
+local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF = 0, 1, 2, 3, 4, 5 -- cells in MountMarks
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
 local SORT_NAMES = { "Favourites first", "Most ridden", "Fastest first", "By name" }
@@ -88,7 +88,7 @@ end
 
 local function mark(texture, cell)
 	texture:SetTexture(Art.PATH .. "MountMarks")
-	texture:SetTexCoord(cell / 4, (cell + 1) / 4, 0, 1)
+	texture:SetTexCoord(cell / 8, (cell + 1) / 8, 0, 1)
 end
 
 -- Whether a mount gets through the filters. `with` swaps in another choice for
@@ -215,11 +215,8 @@ local function paintStage()
 		M.IsHidden(mount) and "Benched" or lore.side and lore.side .. " only" }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
 	mark(stage.favourite.art, favourite and STAR_ON or STAR_OFF)
-	-- The button says what a click does. The line under the name says how it is.
-	mark(stage.hide.art, hidden and EYE_ON or EYE_OFF)
-	stage.hide.text:SetText(hidden and "Unbench mount" or "Bench mount")
-	local both = 26 + (stage.hide.text:GetStringWidth() or 80) -- icon and words, centred together
-	stage.hide.art:SetPoint("LEFT", math.floor((stage.hide:GetWidth() - both) / 2), 0)
+	mark(stage.where.art, M.Places(mount) > 0 and PIN_ON or PIN_OFF)
+	mark(stage.hide.art, hidden and EYE_OFF or EYE_ON)
 	for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do button:SetShown(not mount.missing) end
 	stage.map:SetShown(mount.missing == true and lore.at ~= nil)
 	T.Border(stage.where, places:IsShown() and "accent" or "edge")
@@ -585,7 +582,7 @@ end
 
 local function buildPlaces()
 	places = popup("SpeedsterMountPlaces", function() if stage then paintStage() end end)
-	places:SetPoint("TOPLEFT", stage.where, "BOTTOMLEFT", 0, -4)
+	places:SetPoint("TOPRIGHT", stage.hide, "BOTTOMRIGHT", 0, -4)
 	places:SetWidth(PANEL_W)
 	places.width, places.top, places.rows = PANEL_W - EDGE * 2, {}, {}
 	places.title = UI.FontString(places, "GameFontNormal", "accent")
@@ -659,16 +656,34 @@ function Stable.ClearFilters()
 	refilter()
 end
 
-local function stageButton(parent, x, width, press)
-	local button = UI.Button(parent, width, 28)
-	button:SetPoint("BOTTOMLEFT", x, 14)
+local ICON, ICON_GAP = 32, 6
+local function stageButton(parent, fromRight, press)
+	local button = UI.Button(parent, ICON, ICON)
+	button:SetPoint("BOTTOMRIGHT", -10 - fromRight * (ICON + ICON_GAP), 14) -- level with the divider's end
 	button.art = button:CreateTexture(nil, "ARTWORK")
-	button.art:SetSize(20, 20)
-	button.art:SetPoint("LEFT", 8, 0)
-	button.text = UI.FontString(button, "GameFontHighlight")
-	button.text:SetPoint("LEFT", 34, 0)
+	button.art:SetSize(22, 22)
+	button.art:SetPoint("CENTER")
 	button:SetScript("OnClick", function() if chosen then press(chosen) end end)
 	return button
+end
+
+-- What the pin's tooltip says: the mount's places so far.
+local MAX_PLACES = 5
+local function placesHint()
+	local zones, list = {}, {}
+	for key, id in pairs(M.data().rules) do
+		if chosen and id == chosen.id then
+			local text = M.ScopeText(key)
+			if key == "group" or key == "all" then list[#list + 1] = text else zones[#zones + 1] = text end
+		end
+	end
+	table.sort(list, function(a, b) return a > b end) -- in a group, then everywhere else
+	table.sort(zones)
+	for _, text in ipairs(zones) do list[#list + 1] = text end
+	if #list == 0 then return "Make this your mount for a zone, a group or everywhere." end
+	local more = #list - MAX_PLACES
+	if more > 0 then list[MAX_PLACES + 1] = ("and %d more"):format(more) end
+	return "Yours " .. table.concat(list, ", ", 1, math.min(#list, MAX_PLACES + 1)) .. "."
 end
 
 local INFO_X = 322
@@ -769,29 +784,26 @@ local function buildStage()
 		"Turn slowly, or stand in one spot. Drag a mount to turn it yourself.")
 	UI.RegisterRow(info, stage.turn, "Turn the mount")
 	paintTurn()
-	-- One row, end to end: the star, then two buttons sharing what's left.
-	local STAR, SPACE = 36, 6
-	local half = math.floor((wide - STAR - SPACE * 2) / 2)
-	stage.favourite = stageButton(info, 0, STAR, toggleFavourite)
-	UI.AttachHint(stage.favourite, function() return chosen and M.IsFavourite(chosen) and "Favourite" or "Make favourite" end, function() return favouriteHint(chosen) end)
-	stage.hide = stageButton(info, wide - half, half, function(mount)
+	-- Three icons in the corner. Each shows how the mount is now, and its
+	-- tooltip says what a click does.
+	stage.favourite = stageButton(info, 2, toggleFavourite)
+	UI.AttachHint(stage.favourite, function() return chosen and M.IsFavourite(chosen) and "Remove favourite" or "Make favourite" end,
+		"Favourites are picked more often.")
+	stage.where = stageButton(info, 1, openPlaces)
+	UI.AttachHint(stage.where, "Set where to ride", placesHint)
+	UI.RegisterRow(info, stage.where, "Set where to ride")
+	stage.hide = stageButton(info, 0, function(mount)
 		M.SetHidden(mount, not M.IsHidden(mount))
 		paint()
 	end)
-	stage.hide.text:SetPoint("LEFT", stage.hide.art, "RIGHT", 6, 0)
 	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Unbench mount" or "Bench mount" end, function()
 		return chosen and M.IsHidden(chosen) and "Put it back on the wheel, so Speedster can choose it for you again."
 			or "Take it off the wheel, so Speedster never chooses it for you."
 	end)
-	stage.where = stageButton(info, STAR + SPACE, half, openPlaces)
-	stage.where.text:ClearAllPoints()
-	stage.where.text:SetPoint("CENTER")
-	stage.where.text:SetText("Set where to ride")
-	UI.AttachHint(stage.where, "Set where to ride", "Make this your mount for a zone, a group or everywhere.")
-	UI.RegisterRow(info, stage.where, "Set where to ride")
-	stage.map = stageButton(info, 0, 128, showOnMap)
-	stage.map.text:SetPoint("LEFT", 14, 0)
-	stage.map.text:SetText("Show on map")
+	stage.map = UI.Button(info, 128, 28)
+	stage.map:SetPoint("BOTTOMRIGHT", -10, 14)
+	stage.map.Text:SetText("Show on map")
+	stage.map:SetScript("OnClick", showOnMap)
 	UI.AttachHint(stage.map, "Show on map", "Put a pin on the seller and open the map.")
 
 	stage.none = UI.FontString(stage, "GameFontNormalLarge", "accent")

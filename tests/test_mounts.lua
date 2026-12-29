@@ -780,14 +780,25 @@ do
     M.data().rules = { all = 11 }
     M.SetHidden(M.Find(20), true); M.SetHidden(M.Find(20), false)
     click(part("cards")[1]); eq(part("chosen").id, 20, "a mount to place")
+    -- Each icon is a cell of one texture: a half-open eye would mean a wrong cell.
+    local function cell(button) return button.art.cell end
+    for _, button in ipairs({ stage.favourite, stage.where, stage.hide }) do
+        button.art.SetTexCoord = function(self, left) self.cell = left * 8 end
+    end
+    local function places_hint() return stage.where.hcHint() end
+    local function hide_title() return stage.hide.hcHintTitle() end
+    contains(places_hint(), "Make this your mount for a zone", "the pin explains itself")
     click(stage.where)
     eq(places:IsShown(), true, "the places open")
     eq(places.top[1].name, "Here, in Dun Morogh", "this zone first")
     eq(places.top[3].now:GetText(), "Pinto Horse", "each place says what it has now")
     click(places.top[1]); eq(M.data().rules["zone:1426"], 20, "set for this zone")
+    eq(cell(stage.where), 4, "the pin turns gold")
+    eq(places_hint(), "Yours in Dun Morogh.", "and says where")
     contains(part("cards")[1].meta:GetText(), "1 place", "the card counts it")
     click(places.top[3]); eq(M.data().rules.all, 20, "takes over everywhere else")
     click(places.top[2]); eq(M.data().rules.group, 20, "and groups")
+    eq(places_hint(), "Yours in a group, everywhere else, in Dun Morogh.", "every place it has")
     click(places.top[2]); eq(M.data().rules.group, nil, "clicking again clears it")
     local function listed() local out = {} for _, row in ipairs(places.rows) do if row:IsShown() then out[#out + 1] = row.name end end return table.concat(out, ",") end
     eq(listed(), "Dun Morogh,Searing Gorge", "every zone by name")
@@ -808,9 +819,14 @@ do
     eq(part("chosen").id, 20, "clearing a place keeps its mount on the stage")
     click(places.dismiss)
     M.data().counts["zone:1427"] = counted
+    M.data().rules = {}
+    for zone = 1, 7 do M.data().rules["zone:" .. zone] = 20 end
+    contains(places_hint(), "and 2 more.", "a long list is cut short")
     M.data().rules = {}; St.ClearFilters()
-    local spare = ns.HammerCore.UI.CONTENT_WIDTH - 322 - 24 - (stage.favourite:GetWidth() + stage.where:GetWidth() + stage.hide:GetWidth() + 12)
-    eq(spare == 0 or spare == 1, true, "the buttons fill the row, no more and no less")
+    click(part("cards")[1])
+    eq(cell(stage.where), 5, "an outline once it has none")
+    eq(cell(stage.hide), 2, "an open eye")
+    eq(hide_title(), "Bench mount", "that offers the bench")
 
     -- Practice lends every mount, so the whole page can be tried without one.
     local saved = M.cfg().rules
@@ -832,11 +848,12 @@ do
     eq(M.IsHidden(M.Find(20)), true, "the eye hides the mount")
     contains(part("cards")[1].meta:GetText(), "Benched", "and the card says so")
     eq(part("stage").kind:GetText():match("Benched"), "Benched", "and so does the stage")
-    eq(part("stage").hide.text:GetText(), "Unbench mount", "its button offers the way back")
+    eq(cell(stage.hide), 3, "the eye is crossed out")
+    eq(hide_title(), "Unbench mount", "and offers the way back")
     eq(names(), "10 11 21 20", "hidden mounts sort last")
     click(part("stage").hide)
     eq(M.IsHidden(M.Find(20)), false, "and the eye brings it back")
-    eq(part("stage").hide.text:GetText(), "Bench mount", "and offers the bench again")
+    eq(hide_title(), "Bench mount", "and offers the bench again")
     eq(part("stage").kind:GetText():match("Benched"), nil, "with nothing left saying it is benched")
 
     -- A long name has room: it stops before the star.
