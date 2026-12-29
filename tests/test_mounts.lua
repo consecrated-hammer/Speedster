@@ -1391,9 +1391,14 @@ do
         end
     end
     ns, HC, world, M = load(); M.CanRide = function() return false end
+    local link
+    for _, tab in ipairs({ "Stable", "Riding", "Choices" }) do
+        HC.Settings:Show("Mounts", tab); link = ns.MountOffer
+        eq(wow.Visible(link), true, "someone who can't ride yet is offered the wheel on " .. tab)
+    end
+    HC.Settings:Show("Speed")
+    eq(wow.Visible(link), false, "but not on other pages")
     HC.Settings:Show("Mounts", "Riding")
-    local link = ns.MountSaving.try
-    eq(link:IsShown(), true, "someone who can't ride yet is offered the wheel")
     M.CanRide = function() return true end; ns.refreshOptions()
     eq(link:IsShown(), false, "until they can")
     eq(shown("Exit practice"), nil, "no practice notice yet")

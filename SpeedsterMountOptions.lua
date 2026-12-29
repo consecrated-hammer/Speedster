@@ -19,6 +19,25 @@ local function openWheel()
     ns.MountWheel.Open(false)
 end
 
+-- An offer at the right of the tab bar, on every Mounts tab, until this
+-- character has riding and a mount. It belongs to the page, so it goes when
+-- another page opens.
+local function offer(panel)
+    local bar, page = HC.Settings.tabBar, (panel.hcHeaderOwner or panel):GetParent()
+    local link = UI.Link(page, "Want to see how Speedster works? Try the wheel", openWheel, "GameFontHighlight")
+    link:SetPoint("RIGHT", bar, "RIGHT", 0, 2)
+    link:SetFrameLevel(bar:GetFrameLevel() + 5)
+    local function paint()
+        link:SetShown(not M.CanRide() or #M.Collected() == 0)
+        Choices.Enable(link, on())
+    end
+    for _, event in ipairs({ "SKILL_LINES_CHANGED", "NEW_MOUNT_ADDED" }) do pcall(link.RegisterEvent, link, event) end
+    link:SetScript("OnEvent", paint)
+    UI.OnRefresh(panel, paint)
+    paint()
+    ns.MountOffer = link -- for the tests
+end
+
 -- What the next riding skill costs and how close your gold is. It's gone from
 -- the page once you've learned them all.
 local function saving(panel, y)
@@ -26,10 +45,7 @@ local function saving(panel, y)
     if not first then return y end
     _, y = Choices.Header(panel, "Riding skill", y, NOTES, COIN)
     local card
-    -- The last line is for a free class quest and for anyone with no mount yet.
-    local function grounded() return not M.CanRide() or #M.Collected() == 0 end
-    local roomy = first.quest or grounded()
-    card, y = UI.Card(panel, y, roomy and 126 or 100)
+    card, y = UI.Card(panel, y, first.quest and 126 or 100) -- a line for the free class quest
     local art = card:CreateTexture(nil, "BORDER")
     art:SetPoint("TOPRIGHT", -1, -1)
     art:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -68,7 +84,6 @@ local function saving(panel, y)
     card.gold, card.level, card.trainer = fact(NOTES, COIN), fact(NOTES, LOCK), fact(MARKS, PIN)
     card.quest = fact(NOTES, GIFT, -94)
     card.quest:SetText("Your class quest teaches it for free")
-    card.try = UI.Link(card, "Want to see how Speedster works? Try the wheel", openWheel, "GameFontHighlight")
 
     local function paint()
         local skill = ns.MountLore.Riding()
@@ -99,10 +114,6 @@ local function saving(panel, y)
         local quest = skill and skill.quest or false
         card.quest:SetShown(quest)
         card.quest.icon:SetShown(quest)
-        card.try:SetShown(roomy and grounded())
-        card.try:ClearAllPoints()
-        card.try:SetPoint("TOPLEFT", quest and 330 or 14, -95)
-        Choices.Enable(card.try, on())
     end
     card:EnableMouse(true)
     UI.AttachHint(card, "Riding skill", function()
@@ -129,6 +140,7 @@ local function lesson()
 end
 
 local function riding(panel, y)
+    offer(panel)
     y = saving(panel, y)
     local row
     _, y = Choices.Header(panel, "Speed key", y, NOTES, SHOE)
