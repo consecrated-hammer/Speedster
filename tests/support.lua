@@ -37,6 +37,7 @@ function S.load(options)
         falling = false, hooks = {}, bindings = {} }
     S.world = world
     GetTime = function() return world.clock end
+    CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     GetServerTime = function() return 5000 + world.clock end
     UnitOnTaxi = function() return world.taxi end
     hooksecurefunc = function(name, fn) world.hooks[name] = fn end

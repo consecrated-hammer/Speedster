@@ -16,6 +16,7 @@ local function loadAddon(tocName, saved, class, knownSpells, version)
     GetNumShapeshiftForms, GetShapeshiftFormInfo = nil, nil
     IsFalling = function() return movement.falling end
     InCombatLockdown = function() return movement.combat end
+    CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     C_Timer = { After = function() end }
     UnitClass = function() return class, class end
     IsIndoors, IsOutdoors, IsMounted = function() return false end, function() return true end, function() return false end

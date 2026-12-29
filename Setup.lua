@@ -61,7 +61,7 @@ local WHATS_NEW = {
     { version = "2.0.0", date = "2026-12-29", items = {
         { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new", page = "Mounts", tab = "Remembered" },
+        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new", page = "Mounts", tab = "Choices" },
         { title = "I'll have what they're having", text = "Target a mounted player and tap your speed key to ride the same mount, or your closest match.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Show ponies", text = "Every mount you own gets its moment on stage in the Stable. Star it, then choose the zones it rides in, even ones you haven't reached yet.", kind = "new", page = "Mounts", tab = "Stable" },
         { title = "Horse shopping", text = "See the mounts you don't have yet, with what they cost, what they need and who sells them. Click the seller for a pin on your map.", kind = "new", page = "Mounts", tab = "Stable" },
@@ -197,7 +197,7 @@ HC.Commands:Add({ name = "mount", section = "Mounts", help = "Say which mount th
 	run = function() HC.Print(ns.Mounts.Explain()) end })
 HC.Commands:Add({ name = "wheel", section = "Mounts", help = "Open the mount wheel",
 	run = function() ns.MountWheel.Open(false) end })
-HC.Commands:Add({ name = "practice", section = "Mounts", help = "Turn sample mounts on or off",
+HC.Commands:Add({ name = "practice", section = "Mounts", help = "Turn practice mode on or off",
 	run = function()
 		ns.Mounts.SetPractice(not ns.Mounts.InPractice())
 		HC.Print("practice " .. (ns.Mounts.InPractice() and "on: tap or hold your speed key. Nothing is ridden or saved" or "off"))

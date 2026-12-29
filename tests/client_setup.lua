@@ -119,8 +119,40 @@ end
 
 -- The first time the Stable page is up: point at, click and drag all of it,
 -- and search for something that isn't there.
-local advance, visited = client.Advance, false
+local advance, visited, chosen = client.Advance, false, false
+
+-- The first time Choices is up: add a zone, change it, forget it, undo, reset.
+local function choices(parts)
+    chosen = true
+    local step = client.step
+    client.step = "Mount choices"
+    local function press(frame) if wow.Visible(frame) then client.Try(wow.Click, frame, "LeftButton") end end
+    local function pick(button, index)
+        press(button)
+        local picker = _G.SpeedsterMountPicker
+        if not (picker and wow.Visible(picker)) then client.Report("error", "the mount picker didn't open", "") return end
+        for _, delta in ipairs({ -1, 1, 5 }) do client.Try(picker.scripts.OnMouseWheel, picker, delta) end
+        for _, script in ipairs({ "OnEnter", "OnLeave" }) do client.Try(picker.rows[index].scripts[script], picker.rows[index]) end
+        press(picker.rows[index])
+        return picker
+    end
+    pick(parts.group.pick, 4)
+    press(parts.group.clear)
+    press(parts.undo)
+    local picker = pick(wow.Visible(parts.add) and parts.add or parts.empty.add, 1)
+    if picker and wow.Visible(picker) then press(picker.rows[4]) end
+    if parts.rows[1] then
+        pick(parts.rows[1].pick, 2)
+        press(parts.rows[1].clear)
+        press(parts.undo)
+    end
+    press(parts.reset)
+    client.step = step
+end
+
 client.Advance = function(...)
+    local page = not chosen and _G.SpeedsterMountChoices
+    if page and wow.Visible(page) then choices(page.parts) end
     local stage = _G.SpeedsterMountStage
     if visited or not (stage and wow.Visible(stage)) then return advance(...) end
     visited = true

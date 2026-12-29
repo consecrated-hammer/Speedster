@@ -49,27 +49,33 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 
 First in the rail, with the Stable as its first tab. Settings open there once
 the character has learned to ride, and on Speed before that. Everything is under `mounts` in the
-per-character saved settings, and rows dim when the first switch is off.
+per-character saved settings. With the first switch off, a line at the top says
+so and only **Try the wheel** is disabled, since the rest can still be set. A
+second line shows while practice mode is on, with **Exit practice**.
 
 | Tab | Control | Persistence and default |
 | --- | --- | --- |
 | Riding | Riding skill card: next skill, price, gold saved, level, trainer | Not a setting; gone once every skill is learned |
 | Riding | Ride mounts with the speed key | `enabled`, on |
-| Riding | In a new place | `new_place`, Learned pick |
+| Riding | Tap again to dismount | `dismount`, on |
 | Riding | Copy your target's mount | `copy`, on |
-| Riding | Press again to dismount | `dismount`, on |
 | Riding | Fastest mounts only | `fastest`, on |
+| Riding | Default choice | `new_place`, Smart pick |
 | Riding | Remember after | `learn_after`, 3 rides |
 | Riding | Learn from other buttons | `learn_own`, on |
+| Riding | Show mount card | `card`, on |
+| Riding | Line under Mount selection: what the learning settings add up to | Not a setting |
 | Riding | Hold time | `hold`, 0.25 s |
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
-| Riding | Mount details | `details`, on |
-| Riding | Practise with sample mounts, Try the wheel | Not saved; ends at a reload |
+| Riding | Show mount details | `details`, on |
+| Riding | Practice mode, Try the wheel | Not saved; ends at a reload |
 | Riding | Practice mounts (dev builds only) | `practice_mounts`, Every mount |
-| Riding | Show card in new places / Card time | `card` on, `card_seconds` 8 |
-| Remembered | Zone, group and everywhere else mounts | `rules` |
+| Riding | Display time / Card position | `card_seconds` 8; Re-centre clears the dragged position |
+| Choices | Mount priority: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
+| Choices | Remembered zones: add, change, forget with Undo | `rules`, `origins`; Undo lasts 10 s |
+| Choices | Reset riding history | Clears `rules`, `origins`, `counts` and `streaks`; keeps favourites, benched and chances |
 | Stable | Favourite (star) and benched (eye), per mount | `favourites`, `hidden` |
-| Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Remembered |
+| Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Choices |
 | Stable | Seller line | Not saved; sets the map pin |
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Background (gear): each family's own, the stable, or none | `stable_scene`, Family |

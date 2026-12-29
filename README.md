@@ -55,9 +55,10 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **The wheel.** Point at a family, such as horses or sabers, and its mounts fan out. The one you're pointing at turns in the middle, and a note beside it gives its speed, how often you've ridden it and where it's remembered. Let go of the key to ride it, or let go in the centre and use the mouse. The star and die at the top is for random picks, and opens into any mount or favourites only. With eight mounts or fewer they all sit on the ring. Right-clicking the floating button opens it too. The X in the middle or Escape closes it, and the cog opens your Stable.
 - **Remember it.** Scroll to choose what happens to your pick, or click the middle of the wheel: **Just this once**, **Always in this zone**, **Always in groups** or **Everywhere else**. The note and the middle both spell out what each one does. A group's mount comes first, then the zone's, then the one for everywhere. Picking a mount while you're moving remembers it without stopping you.
 - **Learning.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Until then Speedster picks from where, when and with whom you've ridden each one. It learns from every mount you call yourself too, whether from your action bars, a macro or the mount journal, including when you swap straight from one mount to another.
+- **Your choices.** The **Choices** tab shows what a tap will pick, in order: your group's mount, this zone's, then the one for everywhere else. Below that is every zone Speedster remembers. Change its mount, add another zone, or click the cross to forget it, with **Undo** if you didn't mean to.
 - **The card.** In a new place, a small card says what you're riding, with **Keep** and **Change**. It stays for 8 seconds after you mount, and stops appearing once the zone has a mount.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
-- **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
+- **No mount yet?** **Try the wheel** on the **Riding** tab shows every mount your faction can own. Nothing is ridden or saved.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
 - **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are. If you can't ride it yet, it says what you still need.
@@ -68,7 +69,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Out of reach.** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, the original epics retired back in patch 1.4, and ones that aren't in Forever yet. Each says which.
 - **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for collection, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
 
-The **Mounts** page has it all: what a tap does in a new place, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, hidden mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
+The **Mounts** page has it all: the default choice, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, benched mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 
 ## Commands
 
@@ -80,7 +81,7 @@ The **Mounts** page has it all: what a tap does in a new place, copying your tar
 | `/speedster toggle` | Show or hide the floating button |
 | `/speedster mount` | Say which mount the speed key rides here, and why |
 | `/speedster wheel` | Open the mount wheel |
-| `/speedster practice` | Turn sample mounts on or off |
+| `/speedster practice` | Turn practice mode on or off |
 | `/speedster reset position` | Move the floating button back |
 | `/speedster whatsnew` | Show what's new in recent releases |
 | `/speedster whatsnew reset` | Bring back the What's new popup and "!" (for testing) |

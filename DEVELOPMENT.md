@@ -71,7 +71,9 @@ Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
 ## Mounts
 
 `SpeedsterMounts.lua` decides, `SpeedsterMountWheel.lua` draws the wheel and
-card, and `SpeedsterMountOptions.lua` is the settings page.
+card, `SpeedsterMountOptions.lua` is the page and its Riding tab, and
+`SpeedsterMountChoices.lua` is the Choices tab, the mount picker and the notices
+both tabs show.
 
 One press of the speed key runs like this:
 
@@ -119,7 +121,7 @@ don't move under the pointer. A new filter is one entry in `FILTERS`; give it
 `options` and it gets its own line in the Filters panel. `MountStage.tga` is a generated scene and
 `MountMarks.tga` holds the stars, eyes and pins, the gear and the "i", in eight 64 px cells, and
 `MountMotion.tga` holds pause and play in two. `MountNotes.tga` has the icons beside
-the stage's lines, in the same eight-cell layout: lock, coin, gift, horseshoe, die, book.
+the stage's lines, in the same eight-cell layout: lock, coin, gift, horseshoe, die, book, tick.
 Icons are solid gold with a bronze rim, and dark bronze when off.
 
 The stage depends on the mount. One of yours shows rides, places, how close it is
@@ -134,6 +136,9 @@ then hides, if the lines below need the room.
 The family backgrounds (`MountScene_<family>.blp`) were made with OpenAI's image
 generator. They're cropped to 1024x512 and saved as BLP2 with DXT1, 256 KB each.
 The right side stays dark for the text.
+
+`M.SetRule` also keeps who chose a remembered mount in `origins`: `LEARNED` or
+`MANUAL`. Rules from before that have none, and Choices leaves them unlabelled.
 
 Random picks are weighted by `chances`. An ordinary mount never comes up twice in
 a row, a boosted one can, and `M.Odds` works out the share each gets over time.

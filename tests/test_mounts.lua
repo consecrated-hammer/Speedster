@@ -419,7 +419,7 @@ HC.VERSION_TEXT = version; ns.db.mounts.practice_mounts = "ALL"
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "the Mounts page builds")
-for _, tab in ipairs({ "Riding", "Remembered", "Stable" }) do HC.Settings:Show("Mounts", tab) end
+for _, tab in ipairs({ "Riding", "Choices", "Stable" }) do HC.Settings:Show("Mounts", tab) end
 eq(S.pageErrors(HC), "", "every tab builds")
 from = #wow.printed
 SlashCmdList.SPEEDSTER("mount")
@@ -799,8 +799,15 @@ do
     eq(card:IsVisible(), true, "clicking it goes to the Riding tab")
     eq(card.name:GetText() .. ", " .. card.price:GetText(), "Apprentice Riding, 100 gold", "which has the next skill only")
     eq(card.bar.label:GetText(), "45%", "with how much of it you have")
-    contains(card.foot:GetText(), "You have 45 gold", "in gold"); contains(card.foot:GetText(), "|cffff6b5eLevel 40|r", "the level, in red")
-    contains(card.foot:GetText(), "Ultham Ironhorn", "and your own trainer")
+    eq(card.gold:GetText(), "45 / 100 gold", "in gold"); contains(card.level:GetText(), "Needs level 40", "the level you still need")
+    local function icon() return card.level.icon.texCoord[1] end
+    local locked, level = icon(), state.level
+    state.level = 40; card:GetScript("OnEvent")(card, "PLAYER_LEVEL_UP")
+    eq(card.level:GetText(), "Level 40", "which goes quiet once you're there")
+    eq(locked == 0 and icon() == 6 / 8, true, "with a lock, then a tick")
+    state.level = level
+    contains(card.trainer:GetText(), "Ultham Ironhorn", "and your own trainer")
+    eq(card.quest:IsShown(), false, "no class quest for this one")
     contains(card.hcHint(), "90 gold once you're Honored with ", "the discount is in the tooltip")
     purse = 5000 * 10000
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
@@ -1280,6 +1287,121 @@ do
     ns, HC = load(); C_SkillInfo = nil
     HC.Settings:Show("Visibility")
     eq(HC.Settings.selected, "Visibility", "a link still opens its own page")
+end
+
+-- The Choices tab: what's picked where, and the picker behind each row.
+do
+    ns, HC, world, M = load()
+    C_Map.GetMapChildrenInfo = function()
+        return { { mapID = 1426, name = "Dun Morogh", mapType = 3 }, { mapID = 1427, name = "Searing Gorge", mapType = 3 } }
+    end
+    local data = M.data()
+    HC.Settings:Show("Mounts", "Choices")
+    eq(S.pageErrors(HC), "", "Choices builds")
+    local parts = SpeedsterMountChoices.parts
+    local function rows() local n = 0; for _, row in ipairs(parts.rows) do if row:IsShown() then n = n + 1 end end return n end
+    local function pick(button, label)
+        wow.Click(button)
+        for _, row in ipairs(SpeedsterMountPicker.rows) do
+            if row:IsShown() and row.label:GetText() == label then wow.Click(row); return end
+        end
+        error("the picker has no " .. label, 2)
+    end
+    eq(parts.group.Title:GetText() .. "/" .. parts.zone.Title:GetText() .. "/" .. parts.all.Title:GetText(),
+        "In a group/Dun Morogh/Everywhere else", "the order, with the zone's own name")
+    eq(parts.group.pick:GetText() .. "/" .. parts.all.pick:GetText(), "No preference/Use default", "nothing set yet")
+    contains(parts.all.pick.hcHint(), "Your default choice is Smart pick.", "Use default says what that is")
+    eq(parts.copy:IsShown(), true, "copying is said to come first")
+    eq(parts.empty:IsShown() and not parts.add:IsShown(), true, "no zones yet")
+    contains(parts.empty.text:GetText(), "Ride the same mount three times in a row", "and how to get one")
+    eq(parts.reset.enabled, false, "nothing to reset")
+    M.cfg().learn_after, M.cfg().copy = 0, false; ns.refreshOptions()
+    eq(parts.empty.text:GetText():find("in a row"), nil, "no promise to learn when it's off")
+    eq(parts.copy:IsShown(), false, "and no copy line without copying")
+    M.cfg().learn_after = 3; ns.refreshOptions()
+
+    pick(parts.zone.pick, "Pinto Horse")
+    eq(data.rules["zone:1426"], 11, "the picker sets the zone")
+    eq(parts.zone.note:GetText(), "Manual", "as your own choice")
+    eq(rows(), 0, "the zone you're in isn't listed twice"); eq(parts.empty:IsShown(), false, "nor called empty")
+    eq(parts.others:IsShown(), true, "there are just no others")
+    wow.Click(parts.add)
+    eq(SpeedsterMountPicker.rows[1].label:GetText(), "Searing Gorge", "Add zone leaves out zones already set")
+    wow.Click(SpeedsterMountPicker.rows[1])
+    contains(SpeedsterMountPicker.title:GetText(), "Searing Gorge", "then asks for its mount")
+    SpeedsterMountPicker.search:SetText("ram"); SpeedsterMountPicker.search:GetScript("OnTextChanged")(SpeedsterMountPicker.search, true)
+    eq(SpeedsterMountPicker.rows[1].label:GetText(), "Black Ram", "which you can search")
+    wow.Click(SpeedsterMountPicker.rows[1])
+    eq(data.rules["zone:1427"], 20, "and it's set"); eq(rows(), 1, "and listed")
+    local row = parts.rows[1]
+    eq(row.label:GetText() .. "/" .. row.pick:GetText(), "Searing Gorge/Black Ram", "by name")
+    pick(row.pick, "Random mount")
+    eq(data.rules["zone:1427"], M.RANDOM, "changed in place")
+
+    M.SetRule("zone:1427", 20, "LEARNED")
+    eq(row.note:GetText(), "Learned", "a learned one says so")
+    wow.Click(row.clear)
+    eq(data.rules["zone:1427"], nil, "the cross forgets it"); eq(rows(), 0, "straight away")
+    eq(parts.message:GetText(), "Searing Gorge forgotten.", "and says what went")
+    wow.Click(parts.undo)
+    eq(data.rules["zone:1427"], 20, "Undo brings it back"); eq(data.origins["zone:1427"], "LEARNED", "as it was")
+    eq(parts.undo:IsShown(), false, "once")
+    wow.Click(row.clear); timers[#timers].fn()
+    eq(parts.undo:IsShown(), false, "Undo leaves by itself")
+    data.rules["zone:1427"] = 21; ns.refreshOptions()
+    eq(row.note:GetText(), "", "an older choice isn't labelled")
+    MOUNTS[21][3] = false; M.Forget(); ns.refreshOptions()
+    eq(row.pick:GetText(), "White Ram", "a mount that's gone keeps its name")
+    contains(row.note:GetText(), "Unavailable", "and is marked")
+    MOUNTS[21][3] = true; M.Forget(); data.hidden[21] = true; ns.refreshOptions()
+    contains(row.note:GetText(), "Benched", "so is a benched one")
+
+    zone = 1427; ns.refreshOptions()
+    eq(parts.zone.Title:GetText(), "Searing Gorge", "the zone row follows you")
+    eq(parts.rows[1].label:GetText(), "Dun Morogh", "and the last zone joins the list")
+
+    data.favourites[10], data.chances[10], data.streaks.x = true, 3, { id = 1 }
+    data.counts["zone:1426"] = { [20] = 2 }
+    ns.refreshOptions()
+    wow.Click(parts.reset)
+    contains(HC.Dialog.frame.text:GetText(), "ride counts and learning progress", "reset says what goes")
+    eq(next(data.rules) ~= nil, true, "and waits for an answer")
+    wow.Click(HC.Dialog.frame.accept)
+    for _, key in ipairs({ "rules", "origins", "counts", "streaks" }) do eq(next(data[key]), nil, key .. " cleared") end
+    eq(data.favourites[10] and data.hidden[21] and data.chances[10], 3, "favourites, benched and chances stay")
+    eq(parts.reset.enabled, false, "nothing left to reset")
+
+    -- Riding: what the learning settings add up to, and the notices.
+    HC.Settings:Show("Mounts", "Riding")
+    local function says(default, after, text)
+        M.cfg().new_place, M.cfg().learn_after = default, after; ns.refreshOptions()
+        eq(ns.MountLesson:GetText(), text, default .. " after " .. after)
+    end
+    says("LEARNED", 2, "Ride the same mount twice in a row to remember it for that zone.")
+    says("LEARNED", 0, "Zones are only remembered manually. Smart pick still uses your riding history.")
+    says("RANDOM", 0, "Zones are only remembered manually.")
+    says("RANDOM", 3, "Only mounts you choose yourself count towards remembering a zone.")
+    M.cfg().enabled = false; ns.refreshOptions()
+    eq(ns.MountTry.enabled, false, "no wheel with mounting off")
+    M.cfg().enabled = true; ns.refreshOptions()
+    eq(ns.MountTry.enabled, true, "and back with it")
+    local function shown(text)
+        for _, region in ipairs(wow.regions) do
+            if region.GetText and region:GetText() == text and wow.Visible(region) then return region end
+        end
+    end
+    ns, HC, world, M = load(); M.CanRide = function() return false end
+    HC.Settings:Show("Mounts", "Riding")
+    local link = ns.MountSaving.try
+    eq(link:IsShown(), true, "someone who can't ride yet is offered the wheel")
+    M.CanRide = function() return true end; ns.refreshOptions()
+    eq(link:IsShown(), false, "until they can")
+    eq(shown("Exit practice"), nil, "no practice notice yet")
+    M.SetPractice(true); ns.refreshOptions()
+    eq(shown("Exit practice") ~= nil, true, "practice says it's on")
+    M.SetPractice(false); ns.refreshOptions()
+    eq(shown("Exit practice"), nil, "and goes with it")
+    eq(S.pageErrors(HC), "", "all without an error")
 end
 
 print("test_mounts: ok")

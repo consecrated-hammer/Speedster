@@ -5,6 +5,7 @@
 - **Saddle up.** Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down. On the move, indoors, in water or in combat it's the same speed key as ever.
 - **Wheel of steeds.** Hold the speed key, or right-click the floating button, to open the mount wheel. Point at a family and its mounts fan out, with the one you're pointing at turning in the middle and its details beside it. Let go to ride.
 - **It learns.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Mounts you call from your own action bars count too. Or pick one yourself for a zone, for groups or for everywhere. A small card with Keep and Change shows up in new places, then leaves you alone.
+- **No surprises.** The **Choices** tab shows what a tap will pick, in order, and every zone Speedster remembers. Change one, add one, or tell it to forget. There's an Undo, because we've all clicked the wrong horse.
 - **I'll have what they're having.** Target a mounted player and tap your speed key to ride the same mount. If it isn't in your stable, you get its closest cousin, or your usual ride.
 - **Your stable, your rules.** Set favourites, bench the ones you'd rather not be seen on, or go random, from the lot or just your favourites. It's all on the new **Mounts** page.
 - **Show ponies.** The new **Stable** gives every mount you own its moment on stage. Give it a spin, star your favourites, then choose where it rides: here, in groups, everywhere, or a zone you haven't even reached yet.

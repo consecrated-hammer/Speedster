@@ -20,7 +20,7 @@ local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = tru
 local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, NAME = true }
 local STABLE_SCENE = { STABLE = true, FAMILY = true, NONE = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
-local LISTS = { "rules", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
+local LISTS = { "rules", "origins", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
 
 -- Forever's mountTypeID, from the client's mount data. The journal doesn't
 -- give a speed, and two tiers of one colour share a name.
@@ -181,6 +181,14 @@ function M.Find(id)
 	for _, mount in ipairs(M.Collected()) do
 		if mount.id == id then return mount end
 	end
+end
+
+-- A mount by ID, even one this character doesn't have any more. The second
+-- value is whether it's theirs to ride.
+function M.Known(id)
+	local mount = M.Find(id)
+	if mount then return mount, true end
+	return C_MountJournal and C_MountJournal.GetMountInfoByID and readMount(id, true, true) or nil, false
 end
 
 function M.IsFavourite(mount)
@@ -541,10 +549,23 @@ end
 local function describe(choice)
 	if choice == RANDOM then return "Random mount" end
 	if choice == FAVOURITE then return "Random favourite" end
-	local mount = M.Find(choice)
+	local mount = M.Known(choice)
 	return mount and mount.name or "A mount you don't have"
 end
 M.Describe = describe
+
+-- Why a remembered mount is being passed over, wherever you are: "missing",
+-- "benched" or "slower" than what you can ride now. Nothing when it's fine.
+function M.PassedOver(choice)
+	if type(choice) ~= "number" then return end
+	local mount = M.Find(choice)
+	if not mount then return "missing" end
+	if M.IsHidden(mount) then return "benched" end
+	local function has(list)
+		for _, other in ipairs(list) do if other.id == choice then return true end end
+	end
+	if has(M.Usable(true, true)) and not has(M.Usable(false, true)) then return "slower" end
+end
 
 function M.ScopeKey(scope)
 	if scope == "zone" then
@@ -560,9 +581,25 @@ function M.ScopeText(key)
 	return "in " .. M.ZoneName(tonumber(key:match("%d+")))
 end
 
-function M.SetRule(key, choice)
+-- `origin` says who chose it: "LEARNED", or "MANUAL" when it isn't given.
+-- Pass false for a choice from before that was kept.
+function M.SetRule(key, choice, origin)
+	if origin == nil then origin = "MANUAL" end
 	data().rules[key] = choice
+	data().origins[key] = choice and origin or nil
 	data().streaks[key] = nil
+	if ns.refreshOptions then ns.refreshOptions() end
+end
+
+-- Everything a reset clears. Favourites, benched mounts and chances aren't
+-- history, so they stay.
+local HISTORY = { "rules", "origins", "counts", "streaks" }
+function M.HasHistory()
+	for _, key in ipairs(HISTORY) do if next(data()[key]) ~= nil then return true end end
+	return false
+end
+function M.ResetHistory()
+	for _, key in ipairs(HISTORY) do data()[key] = {} end
 	if ns.refreshOptions then ns.refreshOptions() end
 end
 
@@ -586,7 +623,7 @@ local function learn(mount, source)
 	if not streak or streak.id ~= mount.id then streak = { id = mount.id, n = 0 }; streaks[key] = streak end
 	streak.n = streak.n + 1
 	if after > 0 and streak.n >= after and source ~= "all" then
-		M.SetRule(key, mount.id)
+		M.SetRule(key, mount.id, "LEARNED")
 		ns.HammerCore.Print(("%s is now your mount in %s. Hold the speed key to change it."):format(mount.name, M.ZoneName(zone)))
 		if ns.MountCard then ns.MountCard.Hide() end
 	end
