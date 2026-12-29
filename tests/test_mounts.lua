@@ -1482,7 +1482,7 @@ do
         local stage, bar, cards, shown, chosen = St.Parts()
         return { stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen }
     end
-    eq(Skin.Key(), "ivy", "Ivy and bark is the default")
+    eq(Skin.Key(), "ivy", "Ivy is the default")
     HC.Settings:Show("Mounts", "Stable")
     St.ClearFilters()
     local first = parts()

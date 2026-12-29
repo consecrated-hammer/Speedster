@@ -6,7 +6,7 @@
 - **The whole stable came along.** The mount wheel, the Stable, learning, favourites, chances, copying your target's mount and the Choices tab all work on Retail, with its mounts sorted into fifteen families.
 - **Horses for courses.** On Retail, your key picks a flying mount where you can fly and a swimming one under water. Under water is a place of its own, so your seahorse never turns up in Stormwind.
 - **Mind the drop.** On Retail, tapping the key in mid-air won't dismount you unless you ask it to.
-- **Dressed for the ride.** Speedster's window comes in eight themes: Ivy and bark, Stable timber, Forge iron, Crypt bone, Tusk and hide, Castle gold, Moonwell silver, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window.
+- **Dressed for the ride.** Speedster's window comes in eight themes: Ivy, Stable, Forge, Crypt, Tusk, Castle, Moonwell, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window.
 
 ## [2.0.0] - 2026-12-29
 
