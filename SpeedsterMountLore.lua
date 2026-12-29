@@ -288,7 +288,8 @@ end
 -- What still stands between you and the mount, in red like an item's tooltip,
 -- and the first of it in a word or two for the mount's card. A PvP rank stays
 -- plain, because Forever doesn't say whether you've reached it.
-local function needsOf(mount, source, item, now, exalted)
+-- One you already own only waits on your level and riding.
+local function needsOf(mount, source, item, now, exalted, owned)
 	local list, short = {}, nil
 	local function need(text, brief, unsure)
 		list[#list + 1] = unsure and text or unmet(text)
@@ -297,14 +298,14 @@ local function needsOf(mount, source, item, now, exalted)
 	local level, skill = item and item[2] or source and source.level, item and item[3] or source and source.skill
 	if level and levelBelow(level) then need("level " .. level, "Level " .. level) end
 	local riding = Lore.Riding(mount)
-	if skill and not ns.isSpellKnownSafe(skill) then need(SKILLS[skill], SKILLS[skill])
+	if skill and not owned and not ns.isSpellKnownSafe(skill) then need(SKILLS[skill], SKILLS[skill])
 	elseif riding then need(riding.last, riding.last) end
-	if exalted and not (now and now >= EXALTED) then
+	if exalted and not owned and not (now and now >= EXALTED) then
 		local text = "Exalted with " .. source.standing
 		if now then text = ("%s (you're %s)"):format(text, _G["FACTION_STANDING_LABEL" .. now] or STANDINGS[now] or "not there yet") end
 		need(text, "Exalted", now == nil)
 	end
-	if source and source.rank then need(source.rank, source.rank:match("%((.-)%)"), true) end
+	if source and source.rank and not owned then need(source.rank, source.rank:match("%((.-)%)"), true) end
 	if #list == 0 then return end
 	local last = table.remove(list)
 	return "Requires " .. (#list > 0 and table.concat(list, ", ") .. " and " or "") .. last, short
@@ -323,7 +324,10 @@ function Lore.Get(mount)
 	local exalted = source ~= nil and source.standing ~= nil and not own
 	local price, priceHint
 	if source then price, priceHint = priceOf(source, now, exalted) end
-	local needs, short = needsOf(mount, source, item, now, exalted)
+	-- If the game says you can ride it, nothing's in the way.
+	local owned = not (mount.missing or mount.borrowed)
+	local needs, short
+	if not (owned and mount.usable) then needs, short = needsOf(mount, source, item, now, exalted, owned) end
 	return {
 		price = price, priceHint = priceHint,
 		free = own and "Free with " .. source.quest or source and source.free,

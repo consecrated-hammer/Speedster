@@ -837,7 +837,7 @@ do
     -- Standing and the race's free one.
     local L = ns.MountLore
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
-    local function get(id) return L.Get({ id = id, type = MOUNTS[id] and MOUNTS[id][2] or 469 }) end
+    local function get(id) return L.Get({ id = id, missing = true, type = MOUNTS[id] and MOUNTS[id][2] or 469 }) end
     eq(get(11).price, "18 gold", "needing Exalted means the lower price"); eq(get(11).priceHint, "20 gold, less 10% from Honored with Stormwind.", "and the tooltip has the sum")
     contains(get(11).needs, "|cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
     C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
@@ -1004,7 +1004,18 @@ do
     eq(card.meta:GetText(), "6 rides", "and the line below is only what you've done")
     click(part("cards")[1]); contains(stage.notes.rides.text:GetText(), "Ridden 6 times", "which the stage has too")
     M.data().counts = {}; HC.Settings:Show("Mounts", "Stable")
-    eq(card.meta:IsShown(), false, "an unridden mount is just its name"); eq(note("rides"), nil, "on the stage too")
+    eq(card.meta:IsShown(), false, "an unridden mount is just its name"); eq(note("rides"), "Not ridden yet", "and the stage is never blank")
+    -- Kevin's Prideclaw at level 27: owned, but not rideable yet.
+    MOUNTS[3111] = { "Cerulean Prideclaw", 454, true }; state.usable[3111] = false; state.level = 27; M.Forget(); St.ClearFilters()
+    HC.Settings:Show("Mounts", "Stable")
+    for _, one in ipairs(part("cards")) do if one:IsShown() and one.mount.id == 3111 then click(one); card = one end end
+    eq(note("needs"), "Requires |cffff6b5elevel 60|r and |cffff6b5eJourneyman Riding|r", "one of yours you can't ride yet says why")
+    contains(stage.notes.needs.hcHint(), "Riding costs", "with the price of learning")
+    eq(note("price") or note("from") or note("rides"), nil, "and nothing to buy")
+    eq(card.meta:GetText(), "Level 60", "its card too"); eq(card.lock:IsShown(), true, "with a lock")
+    state.usable[3111] = true; M.Forget(); HC.Settings:Show("Mounts", "Stable")
+    eq(note("needs"), nil, "gone once the game lets you ride it"); eq(note("rides"), "Not ridden yet", "ready for its first outing")
+    MOUNTS[3111] = nil; M.Forget(); St.ClearFilters()
     eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
 end
 -- Every family still leaves room to search.

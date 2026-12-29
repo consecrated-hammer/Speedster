@@ -60,7 +60,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **No mount yet?** **Try the wheel** on the **Mounts** page shows every mount your faction can own. Nothing is ridden or saved.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
-- **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are.
+- **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are. If you can't ride it yet, it says what you still need.
 - **At a glance.** Point at the "i" for a mount's type, speed, family, faction and expansion. For your own it adds your rides, its share of random picks, and where it came from.
 - **Saving up.** The **Riding** tab shows your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.

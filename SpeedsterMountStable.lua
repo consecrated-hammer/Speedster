@@ -158,15 +158,16 @@ local function paintCard(card)
 	card.node.icon:SetDesaturated(faded)
 	T.Text(card.name, faded and not picked and "muted" or picked and "accent" or "text")
 	-- A line under the name only when there's something to say.
-	local rides, set, lines, lore = M.Rides(mount), M.Places(mount), {}, mount.missing and ns.MountLore.Get(mount)
+	local rides, set, lines, lore = M.Rides(mount), M.Places(mount), {}, ns.MountLore.Get(mount)
 	if mount.unreachable then lines[1] = select(2, ns.MountLore.Why(mount))
-	elseif lore then lines[1] = lore.short or lore.simple
+	elseif mount.missing then lines[1] = lore.short or lore.simple
 	elseif hidden then lines[1] = "Benched"
+	elseif lore.short and not mount.borrowed then lines[1] = lore.short
 	else
 		if rides > 0 then lines[1] = ("%d ride%s"):format(rides, rides == 1 and "" or "s") end
 		if set > 0 then lines[#lines + 1] = ("%d place%s"):format(set, set == 1 and "" or "s") end
 	end
-	card.lock:SetShown(mount.unreachable or lore and lore.short ~= nil or false)
+	card.lock:SetShown(mount.unreachable or not mount.borrowed and lore.short ~= nil)
 	card.meta:SetText(table.concat(lines, ", "))
 	card.meta:SetShown(#lines > 0)
 	card.text:SetHeight((card.name:GetStringHeight() or 12) + (#lines > 0 and 4 + (card.meta:GetStringHeight() or 10) or 0))
@@ -202,16 +203,19 @@ local function paintNotes(mount)
 		stage.at, stage.riding = lore.at, ns.MountLore.Riding(mount)
 		text.needs, text.price, text.free, text.from = lore.needs, lore.price, lore.free, lore.from
 		tip.price = lore.priceHint
-		if stage.riding then
-			tip.needs = ("%s costs %s%s.\nClick to see how you're going on the Riding tab."):format(stage.riding.name, stage.riding.price,
-				stage.riding.saved and ", and you have " .. stage.riding.saved or "")
-		end
 		if lore.at then tip.from = ("%s, %.1f, %.1f\nClick for a pin on your map."):format(M.ZoneName(lore.at[1]), lore.at[2], lore.at[3]) end
 	end
 	if not mount.missing then
 		local use, chance = M.Usage(mount), M.Chance(mount)
-		text.rides, text.places, text.learning = use.rides, use.places, use.learning
+		-- One you can't ride yet says why, and one you can always says something.
+		if lore.needs and not mount.borrowed then text.needs, stage.riding = lore.needs, ns.MountLore.Riding(mount) end
+		text.rides = use.rides or not text.needs and "Not ridden yet" or nil
+		text.places, text.learning = use.places, use.learning
 		text.chance = chance > 1 and ("%dx as likely when random"):format(chance) or nil
+	end
+	if stage.riding and text.needs then
+		tip.needs = ("%s costs %s%s.\nClick to see how you're going on the Riding tab."):format(stage.riding.name, stage.riding.price,
+			stage.riding.saved and ", and you have " .. stage.riding.saved or "")
 	end
 	local tall = 0
 	for _, note in ipairs(stage.notes) do

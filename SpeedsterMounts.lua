@@ -117,7 +117,7 @@ local function readMount(id, sample, any)
 	-- Forever leaves these blank so far.
 	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
 	return { id = id, name = name, icon = icon, missing = not owned or nil,
-		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = usable, journalFavourite = favourite and true or false,
+		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false, journalFavourite = favourite and true or false,
 		display = display, scene = scene, type = typeID, family = MOUNT_FAMILY[id] or TYPE_FAMILY[typeID] or "other" }
 end
 
