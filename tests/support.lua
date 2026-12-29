@@ -139,4 +139,12 @@ function S.switch(label)
     end
 end
 
+-- The button in the row with this label.
+function S.action(label)
+    for _, frame in ipairs(wow.frames) do
+        local row = rawget(frame, "hcRow")
+        if row and row.Title.text == label then return frame end
+    end
+end
+
 return S

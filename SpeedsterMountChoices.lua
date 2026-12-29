@@ -345,18 +345,14 @@ local function build(panel, y)
 
     local rows, empty = {}, buildEmpty(panel, y)
     local others = UI.Text(panel, "No other zones yet.", y)
-    local reset = UI.Button(panel, 180, 26, "danger")
-    reset:SetText("Reset riding history...")
-    UI.AttachHint(reset, "Reset riding history", function()
-        return M.HasHistory() and "Start again with a clean slate. Favourites, benched mounts and chances stay." or "There's nothing to reset yet."
-    end)
-    UI.RegisterRow(panel, reset, "Reset riding history")
-    reset:SetScript("OnClick", function()
+    local reset = UI.ActionRow(panel, y, "Riding history", "Reset...", function()
         HC.Dialog:Confirm({ title = "Reset riding history?", accept = "Reset history", cancel = "Cancel",
             text = "This removes all remembered mounts, group and default choices, ride counts and learning progress for this character."
                 .. "\n\nYour favourites, benched mounts and random selection chances will be kept.",
             onAccept = function() forgotten = nil; M.ResetHistory() end })
-    end)
+    end, function()
+        return M.HasHistory() and "Start again with a clean slate. Favourites, benched mounts and chances stay." or "There's nothing to reset yet."
+    end, 90, "quietDanger")
     parts.rows, parts.empty, parts.others, parts.reset = rows, empty, others, reset
 
     local pitch = UI.CELL_H + 4
@@ -390,9 +386,9 @@ local function build(panel, y)
         if last then message:SetText(last.name .. " forgotten.") end
 
         local bottom = y - (bare and 246 or math.max(#zones * pitch, 24)) - 14
-        reset:SetPoint("TOPLEFT", UI.PAD, bottom)
+        reset.hcRow:SetPoint("TOPLEFT", UI.PAD, bottom)
         Choices.Enable(reset, M.HasHistory())
-        bottom = bottom - 40
+        bottom = bottom - UI.CELL_H - 4
         if panel.hcSetBottom then panel.hcSetBottom(bottom) end
         return bottom
     end
