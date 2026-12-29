@@ -1302,6 +1302,19 @@ do
     eq(settings.pages.Mounts.selectedTab, "Stable", "on the Stable")
     settings:Hide(); settings:Show("Speed"); settings:Hide(); settings:Show()
     eq(settings.selected, "Speed", "just the once")
+    -- The minimap button always takes a rider to Mounts.
+    local click = HC.Minimap.button:GetScript("OnClick")
+    settings:Hide(); click(HC.Minimap.button, "LeftButton")
+    eq(settings.selected, "Mounts", "the minimap button opens Mounts")
+    settings:Show("Speed"); click(HC.Minimap.button, "LeftButton")
+    eq(settings:IsShown(), false, "and closes settings on any page")
+    S.menuItem(HC, "Speedster settings").func()
+    eq(settings.selected, "Mounts", "so does its menu")
+    settings:Show("Speed"); settings:Hide(); HC.State().minimapRightClick = "settings"; HC.Minimap:RightClick()
+    eq(settings.selected, "Mounts", "and right-click set to settings")
+    settings:Show("Speed"); settings:Hide(); rank = 0; click(HC.Minimap.button, "LeftButton")
+    eq(settings.selected, "Speed", "without riding it's the last page you used")
+    rank = 75
     for _, spell in ipairs({ 33388, 33391 }) do
         ns, HC, world = load()
         C_SkillInfo = nil

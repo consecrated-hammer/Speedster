@@ -159,7 +159,8 @@ HC:Init({
 		minimapAngle = "minimap_angle",
 	},
 	clientLabel = function() return ns.Client.retail and "Retail" or "WoW Forever" end,
-	minimap = { menu = menuItems },
+	-- Riders land on their mounts; everyone else on the last page they used.
+	minimap = { menu = menuItems, page = function() return ns.MountStable and ns.Mounts.CanRide() and "Mounts" or nil end },
 	-- Takeoff and landing only, for Hide on flights; no flight times.
 	flights = { estimates = false },
 	toggle = { help = "Show or hide the floating button", run = function() setFloating(not ns.db.show_floating_button) end },
