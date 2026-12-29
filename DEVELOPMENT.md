@@ -91,10 +91,10 @@ first, then zone, then everywhere; one that can't be ridden here gives way to
 the next. A mounted player as your target comes before all of that: `M.Copy` reads
 their mount from its buff, and a copied ride isn't learned from. Practice uses its own copy of the lists, which is never saved.
 It never cancels a form.
-In a `-dev` build, practice also works on a flight, on the move or as a ghost,
-and **Practice mounts** can limit it to the mounts the character
-owns, starting from copies of their favourites and rules. Releases hide the
-setting and ignore it.
+Only `/speedster practice` turns it on, and nothing in the settings does.
+`/speedster practice mine` limits it to the mounts the character owns, starting
+from copies of their favourites and rules. In a `-dev` build it also works on a
+flight, on the move or as a ghost.
 
 `tests/client_setup.lua` gives `client_check.py` a stable of mounts and drives
 taps, holds and the wheel. It can't prove that a summon works straight after

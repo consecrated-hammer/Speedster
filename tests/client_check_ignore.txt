@@ -1,2 +1,0 @@
-# Practice is meant to end at a reload, so it isn't saved.
-"Practice mode" was on and came back off

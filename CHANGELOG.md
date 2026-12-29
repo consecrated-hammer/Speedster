@@ -14,7 +14,6 @@
 - **Loaded dice.** Got a soft spot for one mount? Make random pick it 2, 3 or 5 times as often.
 - **Look, don't touch.** Curious what the other side rides? **Filters > Out of reach** shows the mounts you can't have, and why. Yes, there are devilsaurs.
 - **Saving up.** The **Riding** tab shows what your next riding skill costs and how close you are, as a gold bar that grows as you loot.
-- **Try before you buy.** No mount yet? **Try the wheel** shows every one your faction can own. Window shopping, with hooves.
 
 ## [1.7.0] - 2026-12-28
 

@@ -392,16 +392,13 @@ eq(M.Plan(false, "LeftButton"), nil, "outside practice a flight is left alone")
 UnitOnTaxi = taxi
 state.moving, state.mounted = false, false
 
--- Dev builds can practise with owned mounts only; releases ignore the setting.
-ns.db.mounts.practice_mounts = "OWN"
+-- /speedster practice mine leaves out mounts this character doesn't own.
 MOUNTS[32] = { "Grey Palomino", 470, false }
-local version = HC.VERSION_TEXT
-HC.VERSION_TEXT = "2.0.0"
-M.SetPractice(true)
-eq(M.Find(32) ~= nil, true, "a release practises with every mount")
-HC.VERSION_TEXT = "2.0.0-dev1"
-M.SetPractice(true)
-eq(M.Find(32), nil, "a dev build can leave out mounts you don't own")
+SlashCmdList.SPEEDSTER("practice")
+eq(M.Find(32) ~= nil, true, "practice lends every mount")
+SlashCmdList.SPEEDSTER("practice mine")
+eq(M.InPractice(), true, "mine switches over rather than off")
+eq(M.Find(32), nil, "and leaves out mounts you don't own")
 eq(M.Find(20) ~= nil, true, "and keeps the ones you do")
 eq(M.data().rules["zone:1426"], rules, "with what you've had remembered")
 M.data().rules["zone:1426"] = 11
@@ -412,9 +409,9 @@ eq(seen, true, "even somewhere you can't ride")
 state.usable[20] = nil
 eq(ns.db.mounts.rules["zone:1426"], rules, "and still saves nothing")
 eq(ns.db.mounts.counts["zone:1426"] ~= nil, true, "in any list")
-M.SetPractice(false)
+SlashCmdList.SPEEDSTER("practice mine")
+eq(M.InPractice(), false, "the same command again turns it off")
 MOUNTS[32] = nil; M.Forget()
-HC.VERSION_TEXT = version; ns.db.mounts.practice_mounts = "ALL"
 
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
@@ -1391,16 +1388,17 @@ do
         end
     end
     ns, HC, world, M = load(); M.CanRide = function() return false end
-    local link
+    M.Collected = function() return {} end
     for _, tab in ipairs({ "Stable", "Riding", "Choices" }) do
-        HC.Settings:Show("Mounts", tab); link = ns.MountOffer
-        eq(wow.Visible(link), true, "someone who can't ride yet is offered the wheel on " .. tab)
+        HC.Settings:Show("Mounts", tab)
+        for _, text in ipairs({ "Practice mode", "Practice mounts", "Want to see how Speedster works? Try the wheel" }) do
+            eq(shown(text), nil, "practice is only in the command, not on " .. tab)
+        end
     end
-    HC.Settings:Show("Speed")
-    eq(wow.Visible(link), false, "but not on other pages")
-    HC.Settings:Show("Mounts", "Riding")
-    M.CanRide = function() return true end; ns.refreshOptions()
-    eq(link:IsShown(), false, "until they can")
+    HC.Settings:Show("Mounts", "Riding"); ns.refreshOptions()
+    eq(ns.MountTry.enabled, false, "no wheel to open without a mount")
+    ns.MountTry:GetScript("OnClick")(ns.MountTry)
+    eq(M.InPractice(), false, "and opening it never starts practice")
     eq(shown("Exit practice"), nil, "no practice notice yet")
     M.SetPractice(true); ns.refreshOptions()
     eq(shown("Exit practice") ~= nil, true, "practice says it's on")

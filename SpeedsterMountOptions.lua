@@ -14,29 +14,7 @@ local STAR, PIN, GEAR = 0, 4, 6 -- cells in MountMarks
 local function cfg() return M.cfg() end
 local function on() return cfg().enabled end
 
-local function openWheel()
-    if not M.InPractice() and #M.Usable() == 0 then M.SetPractice(true); ns.refreshOptions() end
-    ns.MountWheel.Open(false)
-end
-
--- An offer at the right of the tab bar, on every Mounts tab, until this
--- character has riding and a mount. It belongs to the page, so it goes when
--- another page opens.
-local function offer(panel)
-    local bar, page = HC.Settings.tabBar, (panel.hcHeaderOwner or panel):GetParent()
-    local link = UI.Link(page, "Want to see how Speedster works? Try the wheel", openWheel, "GameFontHighlight")
-    link:SetPoint("RIGHT", bar, "RIGHT", 0, 2)
-    link:SetFrameLevel(bar:GetFrameLevel() + 5)
-    local function paint()
-        link:SetShown(not M.CanRide() or #M.Collected() == 0)
-        Choices.Enable(link, on())
-    end
-    for _, event in ipairs({ "SKILL_LINES_CHANGED", "NEW_MOUNT_ADDED" }) do pcall(link.RegisterEvent, link, event) end
-    link:SetScript("OnEvent", paint)
-    UI.OnRefresh(panel, paint)
-    paint()
-    ns.MountOffer = link -- for the tests
-end
+local function openWheel() ns.MountWheel.Open(false) end
 
 -- What the next riding skill costs and how close your gold is. It's gone from
 -- the page once you've learned them all.
@@ -140,7 +118,6 @@ local function lesson()
 end
 
 local function riding(panel, y)
-    offer(panel)
     y = saving(panel, y)
     local row
     _, y = Choices.Header(panel, "Speed key", y, NOTES, SHOE)
@@ -179,26 +156,15 @@ local function riding(panel, y)
         function(v) return ("%d%%"):format(math.floor(v * 100 + 0.5)) end)
     _, y = UI.Check(panel, "Show mount details", "The note beside the wheel also shows how often you ride a mount and where it's remembered.", y,
         function() return cfg().details end, function(v) cfg().details = v end)
-    _, y = UI.Check(panel, "Practice mode", "Try the wheel and the speed key with every mount your faction can own. Nothing is ridden or saved. Lasts until you turn it off or reload.", y,
-        M.InPractice, function(v) M.SetPractice(v); ns.refreshOptions() end)
-    local hint = "Open the mount wheel. With no mount to ride yet, it turns on practice first."
+    local hint = "Open the mount wheel, once you have a mount to ride."
     row = UI.Row(panel, y, nil, "Try the wheel", hint)
     y = row.hcNextY
     local try = UI.CellAction(row, "Open", 90, hint)
     try:SetScript("OnClick", openWheel)
-    UI.OnRefresh(panel, function() Choices.Enable(try, on()) end)
-    Choices.Enable(try, on())
+    local function paintTry() Choices.Enable(try, on() and #M.Collected() > 0) end
+    UI.OnRefresh(panel, paintTry)
+    paintTry()
     ns.MountTry = try -- for the tests
-    if M.DevBuild() then
-        _, y = UI.Dropdown(panel, "Practice mounts", "Dev builds only. My mounts shows the wheel with just the ones this character owns, wherever you are.", y,
-            { "ALL", "OWN" }, { "Every mount", "My mounts" },
-            function() return cfg().practice_mounts end, function(v)
-                cfg().practice_mounts = v
-                if M.InPractice() then M.SetPractice(true) end
-                ns.refreshOptions()
-            end)
-    end
-
     _, y = Choices.Header(panel, "Mount card", y, NOTES, BOOK)
     _, y = UI.Slider(panel, "Display time", "How long the card stays after you've mounted. Point at it to keep it open.", y, 3, 20, 1,
         function() return cfg().card_seconds end, function(v) cfg().card_seconds = v end,
