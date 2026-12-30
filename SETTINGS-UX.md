@@ -65,7 +65,7 @@ second line shows while practice mode is on, with **Exit practice**.
 | Riding | Default choice | `new_place`, Smart pick |
 | Riding | Remember after | `learn_after`, 3 rides |
 | Riding | Learn from other buttons | `learn_own`, on |
-| Riding | Show mount card | `card`, on; asks once per place (`answered`), until its mount is forgotten or the history is reset |
+| Riding | Show mount card | `card`, on; the card's x also turns it off; asks once per place (`answered`), until its mount is forgotten or the history is reset |
 | Riding | Mount journal: Add a Stable button / Open the Stable instead / Leave it alone | `journal`, `BUTTON` |
 | Riding | Line under Mount selection: what the learning settings add up to | Not a setting |
 | Riding | Hold time | `hold`, 0.25 s |

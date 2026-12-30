@@ -1548,7 +1548,13 @@ local function asked(ns) return ns.MountCard.IsShown() and SpeedsterMountCard.ke
 for name, answer in pairs({
     Yes = function(card) card.keep.scripts.OnClick(card.keep) end,
     ["Pick another"] = function(card, ns) card.change.scripts.OnClick(card.change); ns.MountWheel.Close() end,
-    x = function(card) card.no.scripts.OnClick(card.no) end,
+    x = function(card)
+        local open, items = HC.Menu.Open
+        HC.Menu.Open = function(_, list) items = list end
+        card.no.scripts.OnClick(card.no); HC.Menu.Open = open
+        eq(items[1].text, "Don't ask in Dun Morogh", "the x offers this place"); eq(#items, 2, "or everywhere")
+        items[1].func()
+    end,
 }) do
     ns, HC, world, M = load()
     ns.db.mounts.learn_after = 0
@@ -1563,6 +1569,18 @@ for name, answer in pairs({
     if name == "x" then M.ResetHistory() else M.SetRule("zone:1426", nil) end
     ns.MountCard.Hide(); eq(ride(), true, name .. ": and forgetting lets it ask again")
 end
+
+-- Or never again, from any card.
+ns, HC, world, M = load()
+ns.MountCard.Show(M.Find(21), "Same as Bianca", true)
+local offered
+local openMenu = HC.Menu.Open
+HC.Menu.Open = function(_, list) offered = list end
+SpeedsterMountCard.no.scripts.OnClick(SpeedsterMountCard.no); HC.Menu.Open = openMenu
+eq(#offered, 1, "a card with no question only offers never")
+offered[1].func()
+eq(ns.MountCard.IsShown(), false, "never puts it away"); eq(ns.db.mounts.card, false, "and turns the setting off")
+tap(); eq(#summoned, 1, "the key still rides"); eq(ns.MountCard.IsShown(), false, "without a card")
 
 -- Forever has its own links, and one row in the wheel.
 HC.Settings:Show("Mounts", "Stable")

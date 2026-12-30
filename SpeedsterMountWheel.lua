@@ -767,12 +767,22 @@ local function buildCard()
 	card.change = UI.Button(card, 98, 24)
 	card.keep:SetPoint("RIGHT", card.change, "LEFT", -4, 0)
 	card.change:SetText("Pick another")
+	card.change:SetPoint("RIGHT", -40, 0)
 	card.no = UI.CloseButton(card, function()
-		M.Answer(M.ScopeKey("zone"))
-		card:Hide()
+		local key, items = M.ScopeKey("zone"), {}
+		if card.asks and key then
+			items[1] = { text = "Don't ask " .. M.ScopeText(key), func = function() M.Answer(key); Card.Hide() end }
+		end
+		items[#items + 1] = { text = "Never show this card", func = function()
+			M.cfg().card = false
+			Card.Hide()
+			ns.refreshOptions()
+			HC.Print("mount card off. Show mount card in Mounts > Riding brings it back.")
+		end }
+		HC.Menu:Open(items, card.no, 210)
 	end, 20)
 	card.no:SetPoint("RIGHT", -14, 0)
-	UI.AttachHint(card.no, "Don't ask here again", "Speedster keeps choosing for you here, without the question.")
+	UI.AttachHint(card.no, "Hide the card", "Stop it asking here, or turn it off everywhere.")
 	-- The dots are tiny, so the hover area is a little bigger than they are.
 	card.learning = CreateFrame("Frame", nil, card)
 	card.learning:SetPoint("BOTTOMLEFT", 64, 5)
@@ -819,9 +829,7 @@ local function fitCard()
 	card.title:SetWidth(wide)
 	card.sub:SetWidth(wide)
 	-- 70 for the emblem, the rest for the buttons and the gap before them.
-	card:SetWidth(70 + wide + (card.asks and 212 or 128))
-	card.change:ClearAllPoints()
-	card.change:SetPoint("RIGHT", card.asks and -40 or -18, 0)
+	card:SetWidth(70 + wide + (card.asks and 212 or 152))
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.
@@ -888,7 +896,7 @@ function Card.Show(mount, note, telling)
 	end
 	fitCard()
 	card.keep:SetShown(card.asks)
-	card.no:SetShown(card.asks)
+	card.no:Show()
 	showPips()
 	-- Up through the cast, then for the full time once mounted.
 	hideAt = GetTime() + M.cfg().card_seconds + (M.InPractice() and 0 or 3)
