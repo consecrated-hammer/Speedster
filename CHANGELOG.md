@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.0] - 2026-12-31
 
 - **Speedster rides on Retail.** Tap your speed key to mount up, or for your class's best dash on the move. The mount wheel and the Stable came along too.
 - **Room for the whole herd.** Browse your Stable as an icon grid, right-click a mount to ride it, and on Retail have a repair mount turn up when your gear wears thin.

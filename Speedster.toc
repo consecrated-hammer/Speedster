@@ -2,7 +2,7 @@
 ## Title: Speedster
 ## Author: consecrated-hammer
 ## Version: 2.1.0
-## X-ReleaseDate: 2026-12-29
+## X-ReleaseDate: 2026-12-31
 ## IconTexture: Interface\AddOns\Speedster\textures\Speedster.tga
 ## Notes: One key for mounts, movement spells and travel forms.
 ## X-License: GPL-3.0
