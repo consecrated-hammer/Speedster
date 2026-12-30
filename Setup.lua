@@ -60,9 +60,11 @@ end
 local WHATS_NEW = {
     { version = "2.1.0", date = "2026-12-29", items = ns.Client.retail and {
         { title = "Speedster rides on Retail", text = "Tap your speed key to mount up, or for your class's best dash on the move. Hold it for the mount wheel.", kind = "new", page = "Mounts", tab = "Riding" },
+        { title = "Patch-up on the go", text = "Name a repair mount and it turns up when your gear wears thin.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } or {
         { title = "Now on Retail too", text = "Same wheel, same Stable. Your Forever mounts have been told not to be jealous.", kind = "new" },
+        { title = "Room for the whole herd", text = "The Stable has an icon grid now, and a stage that folds away.", kind = "new", page = "Mounts", tab = "Stable" },
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } },
     { version = "2.0.0", date = "2026-12-29", items = {
@@ -217,6 +219,6 @@ HC.Commands:Add({ name = "practice", args = "[mine]", section = "Mounts", help =
 	end })
 HC.Commands:AddAction({ section = "Speed", usage = "Press your speed key", help = "Ride, or use the fastest known movement" })
 HC.Commands:AddAction({ section = "Mounts", usage = "Hold your speed key", help = "Open the mount wheel" })
-HC.Commands:AddAction({ section = "Mounts", usage = "Right-click the floating button", help = "Open the mount wheel" })
+HC.Commands:AddAction({ section = "Mounts", usage = "Right-click the floating button", help = "Open the mount wheel, Stable, settings or menu" })
 HC.Commands:AddAction({ section = "Speed", usage = "Click the floating button", help = "Use the speed key" })
 HC.Commands:AddAction({ section = "Speed", usage = "Shift-drag the floating button", help = "Move it" })

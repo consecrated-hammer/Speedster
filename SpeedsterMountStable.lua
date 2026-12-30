@@ -11,9 +11,11 @@ local M, Art = ns.Mounts, ns.MountArt
 local Stable = {}
 ns.MountStable = Stable
 
-local STAGE_H, BAR_Y, BAR_H = 276, -288, 30
-local COLUMNS, CARD_H, GAP = 3, 64, 8
+local STAGE_H, STRIP_H, STAGE_GAP, BAR_H = 276, 44, 12, 30
+local GAP, TILE = 8, 52
+local COLUMNS, CELL_H = 3, 64 -- the cards; Stable.Layout changes them for the grid
 local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF, GEAR, INFO = 0, 1, 2, 3, 4, 5, 6, 7 -- cells in MountMarks
+local VIEW_CARDS, VIEW_GRID, FOLD, UNFOLD = 0, 1, 2, 3 -- cells in MountViews
 local LOCK, COIN, GIFT, SHOE, DIE, BOOK = 0, 1, 2, 3, 4, 5 -- cells in MountNotes
 
 local SORTS = { "FAVOURITE", "RIDDEN", "FASTEST", "NAME" }
@@ -30,8 +32,11 @@ for _, entry in ipairs(M.families) do family[entry.id] = entry end
 -- Filters last until you log out. Only the order is saved, so mounts never
 -- seem to go missing because of something picked last week.
 local filter = { text = "" }
-local cards, shown = {}, {}
+-- `pools` keeps the cards and the grid's tiles; `cards` is the one in use.
+local cards, shown, pools = {}, {}, nil
 local pinned, body, stage, bar, panel, places, setup, empty, chosen
+-- The mount you picked, while pointing at a tile puts another on the stage.
+local kept
 
 local function zoneData(id)
 	local data = M.data()
@@ -99,7 +104,8 @@ end
 
 local function mark(texture, cell, sheet)
 	texture:SetTexture(Art.PATH .. (sheet or "MountMarks"))
-	texture:SetTexCoord(cell / 8, (cell + 1) / 8, 0, 1)
+	local cells = sheet == "MountViews" and 4 or 8
+	texture:SetTexCoord(cell / cells, (cell + 1) / cells, 0, 1)
 end
 
 -- Whether a mount gets through the filters. `with` swaps in another choice for
@@ -150,9 +156,29 @@ function Stable.List()
 	return list
 end
 
+local function grid() return M.cfg().stable_view == "GRID" end
+local function folded() return M.cfg().stable_folded end
+
+-- Just the icon, with a star on favourites and a lock on what you could get.
+local function paintTile(tile)
+	local mount = tile.mount
+	local picked = mount == (kept or chosen)
+	local faded = M.IsHidden(mount) or mount.missing == true
+	tile.icon:SetDesaturated(faded)
+	tile.icon:SetAlpha(faded and not (picked or tile.over) and 0.45 or 1)
+	T.Border(tile, picked and "accent" or tile.over and "menuEdge" or "edge")
+	tile.lit:SetShown(picked)
+	tile.star:SetShown(M.IsFavourite(mount) and not mount.missing)
+	local locked
+	if mount.unreachable then locked = select(3, ns.MountLore.Why(mount)) == true
+	else locked = not mount.borrowed and ns.MountLore.Get(mount).short ~= nil end
+	tile.lock:SetShown(locked)
+end
+
 -- Colours and icons only. Changing a favourite repaints without sorting, so a
 -- card never jumps away from the pointer.
 local function paintCard(card)
+	if card.tile then return paintTile(card) end
 	local mount = card.mount
 	local hidden, favourite, picked = M.IsHidden(mount), M.IsFavourite(mount), mount == chosen
 	mark(card.star.art, favourite and STAR_ON or STAR_OFF)
@@ -271,6 +297,7 @@ end
 
 -- Bare icons like the rest of the stage's, a touch bigger under the pointer.
 local ICON, ICON_GAP = 30, 4
+local INFO_X = 322 -- where the words start, right of the mount
 local function sizeIcon(button)
 	local size = (button.over or button.open) and 28 or 24
 	button.art:SetSize(size, size)
@@ -280,19 +307,24 @@ local function paintStage()
 	local mount, scene = chosen, M.cfg().stable_scene
 	stage.scene:SetShown(scene ~= "NONE")
 	stage.scene:SetTexture(sceneArt(scene))
-	Art.Show(stage.model, mount)
-	stage.shadow:SetShown(mount ~= nil)
+	if not folded() then Art.Show(stage.model, mount) end
+	stage.shadow:SetShown(mount ~= nil and not folded())
 	stage.info:SetShown(mount ~= nil)
 	stage.none:SetShown(mount == nil)
 	if not mount then return end
 	local speed = M.Details(mount)
 	local lore = paintNotes(mount)
+	if folded() then
+		stage.quote:Hide()
+		for _, note in ipairs(stage.notes) do note:Hide() end
+	end
 	Art.Emblem(stage.emblem, family[mount.family].emblem)
 	stage.name:SetText(mount.name)
 	-- Large, or a little less so for the longest names.
-	T.Font(stage.name, 20)
+	T.Font(stage.name, folded() and 16 or 20)
 	local long = stage.name.GetUnboundedStringWidth and stage.name:GetUnboundedStringWidth() or 0
-	if long > stage.name:GetWidth() then T.Font(stage.name, 16) end
+	if folded() then stage.name:SetWidth(math.min(math.ceil(long) + 2, UI.CONTENT_WIDTH - 320))
+	elseif long > stage.name:GetWidth() then T.Font(stage.name, 16) end
 	stage.kind:SetText(table.concat({ family[mount.family].name, speed,
 		M.IsHidden(mount) and "Benched" or lore.side }, "  \194\183  "))
 	local favourite, hidden = M.IsFavourite(mount), M.IsHidden(mount)
@@ -325,8 +357,59 @@ local function paint()
 end
 
 local function choose(mount)
-	chosen = mount
+	chosen, kept = mount, nil
 	paint()
+end
+
+-- Pointing at a tile shows it on the stage, and moving off brings back the one
+-- you picked. That waits a moment, so crossing to the next tile doesn't load it
+-- in between.
+local function preview(mount)
+	if places:IsShown() or setup:IsShown() then return end
+	kept = kept or chosen
+	chosen = mount
+	paintStage()
+end
+
+local function settle()
+	if not kept then return end
+	chosen, kept = kept, nil
+	paintStage()
+end
+
+local function buildTile(index)
+	local tile = CreateFrame("Button", nil, body, "BackdropTemplate")
+	tile.tile = true
+	tile:SetSize(TILE, TILE)
+	-- Spread over the whole width, so the last column meets the edge.
+	tile.x = UI.PAD + math.floor((index - 1) % COLUMNS * (UI.CONTENT_WIDTH - TILE) / (COLUMNS - 1) + 0.5)
+	T.Surface(tile, "raised", "edge")
+	tile.icon = tile:CreateTexture(nil, "ARTWORK")
+	tile.icon:SetPoint("TOPLEFT", 2, -2)
+	tile.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+	tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	tile.lit = tile:CreateTexture(nil, "BACKGROUND", nil, -1)
+	tile.lit:SetTexture(Art.PATH .. "MountGlow")
+	tile.lit:SetBlendMode("ADD")
+	tile.lit:SetPoint("CENTER")
+	tile.lit:SetSize(TILE * 1.7, TILE * 1.7)
+	tile.star = tile:CreateTexture(nil, "OVERLAY")
+	tile.star:SetSize(18, 18)
+	tile.star:SetPoint("TOPRIGHT", 2, 2)
+	mark(tile.star, STAR_ON)
+	tile.lock = tile:CreateTexture(nil, "OVERLAY")
+	tile.lock:SetSize(18, 18)
+	tile.lock:SetPoint("BOTTOMRIGHT", 1, -1)
+	mark(tile.lock, LOCK, "MountNotes")
+	tile:SetScript("OnEnter", function(self) self.over = true; preview(self.mount); paintTile(self) end)
+	tile:SetScript("OnLeave", function(self)
+		self.over = false
+		paintTile(self)
+		local from = chosen
+		C_Timer.After(0.12, function() if chosen == from and not self.over then settle() end end)
+	end)
+	tile:SetScript("OnClick", function(self) choose(self.mount) end)
+	return tile
 end
 
 local function toggleFavourite(mount)
@@ -341,7 +424,7 @@ end
 local function buildCard(index)
 	local width = math.floor((UI.CONTENT_WIDTH - (COLUMNS - 1) * GAP) / COLUMNS)
 	local card = CreateFrame("Button", nil, body, "BackdropTemplate")
-	card:SetSize(width, CARD_H)
+	card:SetSize(width, CELL_H)
 	card.x = UI.PAD + (index - 1) % COLUMNS * (width + GAP)
 	T.Surface(card, "raised", "edge")
 	card.node = Art.Node(card, 46, card:GetFrameLevel() + 1)
@@ -402,10 +485,12 @@ local function paintSwitch(button, on, over)
 end
 
 local function paintBar()
-	local owned, x, line, collection = {}, 37, 0, FILTERS[1]
+	local owned, x, line, collection, many = {}, 37, 0, FILTERS[1], 0
 	for _, mount in ipairs(M.Everyone()) do
 		if collection.match(mount, current(collection)) then owned[mount.family] = true end
 	end
+	for _ in pairs(owned) do many = many + 1 end
+	local pitch = many > 9 and 27 or 30 -- a full row sits closer, to leave room to search
 	-- Only families there's something in. With just one there's nothing to choose between.
 	local several = next(owned) ~= nil and next(owned, (next(owned))) ~= nil
 	for _, button in ipairs(bar.families) do
@@ -416,7 +501,7 @@ local function paintBar()
 				line = line + 30
 			else
 				button:SetPoint("LEFT", bar, "LEFT", x, 0)
-				x = x + 30
+				x = x + pitch
 			end
 			local on = filter.family == button.id
 			button.lit:SetShown(on)
@@ -432,7 +517,8 @@ local function paintBar()
 	bar.filters:SetText(on > 0 and ("Filters (%d)"):format(on) or "Filters")
 	T.Border(bar.filters, (on > 0 or panel:IsShown()) and "accent" or "edge")
 	-- Search takes what's left, up to a sensible width.
-	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 132 - 6 - bar.filters:GetWidth() - 6 - x))
+	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 34 - 132 - 6 - bar.filters:GetWidth() - 6 - x))
+	mark(bar.view.art, grid() and VIEW_CARDS or VIEW_GRID, "MountViews")
 	paintSwitch(bar.all, not filtering())
 	bar.search.prompt:SetShown(filter.text == "" and not bar.search:HasFocus())
 end
@@ -711,20 +797,25 @@ local topRow
 local function fill(again)
 	local scroll = body:GetParent()
 	local offset = scroll and scroll.GetVerticalScroll and tonumber(scroll:GetVerticalScroll()) or 0
-	local last = math.max(0, math.ceil(#shown / COLUMNS) - ROWS)
-	local first = math.max(0, math.min(last, math.floor(offset / (CARD_H + GAP)) - SPARE))
+	-- A tall window with the stage folded has room for more than usual.
+	local tall = scroll and tonumber(scroll:GetHeight()) or 0
+	local rows = math.max(ROWS, math.ceil(tall / (CELL_H + GAP)) + 1 + SPARE * 2)
+	local last = math.max(0, math.ceil(#shown / COLUMNS) - rows)
+	local first = math.max(0, math.min(last, math.floor(offset / (CELL_H + GAP)) - SPARE))
 	if first == topRow and not again then return end
 	topRow = first
-	for index = 1, math.max(#cards, math.min(#shown, ROWS * COLUMNS)) do
+	for index = 1, math.max(#cards, math.min(#shown, rows * COLUMNS)) do
 		local mount = shown[first * COLUMNS + index]
 		if mount then
-			cards[index] = cards[index] or buildCard(index)
+			cards[index] = cards[index] or (grid() and buildTile or buildCard)(index)
 			local card = cards[index]
 			card.mount = mount
-			card:SetPoint("TOPLEFT", card.x, -4 - (first + math.floor((index - 1) / COLUMNS)) * (CARD_H + GAP))
-			card.node.icon:SetTexture(mount.icon)
-			card.name:SetText(mount.name)
+			card:SetPoint("TOPLEFT", card.x, -4 - (first + math.floor((index - 1) / COLUMNS)) * (CELL_H + GAP))
+			;(card.icon or card.node.icon):SetTexture(mount.icon)
+			if card.name then card.name:SetText(mount.name) end
 			card:Show()
+			-- Scrolling slides another mount under the pointer.
+			if not again and card.tile and card.over then preview(mount) end
 			if not again then paintCard(card) end
 		elseif cards[index] then cards[index]:Hide() end
 	end
@@ -733,6 +824,7 @@ end
 -- Sort and lay the cards out again.
 local function arrange()
 	if not (stage and body) then return end
+	if kept then chosen, kept = kept, nil end
 	shown = Stable.List()
 	local still
 	for _, mount in ipairs(shown) do
@@ -747,7 +839,7 @@ local function arrange()
 	Stable.PaintPanel()
 	paint()
 	paintPlaces()
-	local bottom = -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CARD_H + GAP)
+	local bottom = -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CELL_H + GAP)
 	if body.hcSetBottom then body.hcSetBottom(bottom) end
 	return bottom
 end
@@ -757,6 +849,54 @@ local function refilter()
 	arrange()
 	local scroll = body:GetParent()
 	if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll(0) end
+end
+
+-- Cards or the grid, and the whole stage or just a strip of it.
+function Stable.Layout()
+	local tiles, strip = grid(), folded()
+	cards = pools[tiles and "GRID" or "CARDS"]
+	for _, card in ipairs(pools[tiles and "CARDS" or "GRID"]) do card.over = false; card:Hide() end
+	COLUMNS = tiles and math.floor((UI.CONTENT_WIDTH + GAP) / (TILE + GAP)) or 3
+	CELL_H = tiles and TILE or 64
+	topRow = nil
+
+	local tall = strip and STRIP_H or STAGE_H
+	stage:SetHeight(tall)
+	stage.scene:SetTexCoord(0, 1, strip and 0.42 or 0, strip and 0.58 or 1)
+	stage.scene:SetAlpha(strip and 0.35 or 1)
+	for _, part in ipairs({ stage.model, stage.turner, stage.rule, stage.facts, stage.gear, stage.turn }) do part:SetShown(not strip) end
+	if strip then setup:Hide() end
+	stage.info:SetPoint("TOPLEFT", strip and 14 or INFO_X, 0)
+	for _, point in ipairs({ stage.name, stage.emblem, stage.kind }) do point:ClearAllPoints() end
+	if strip then
+		stage.emblem:SetPoint("LEFT", -3, 0)
+		stage.name:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
+		stage.kind:SetPoint("LEFT", stage.name, "RIGHT", 14, -1)
+	else
+		stage.name:SetPoint("TOPLEFT", 0, -14)
+		stage.name:SetWidth(UI.CONTENT_WIDTH - INFO_X - 24 - 101) -- clear of the corner icons
+		stage.emblem:SetPoint("TOPLEFT", -3, -39)
+		stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
+	end
+	-- Folded, the three buttons make room for the one that unfolds.
+	for index, button in ipairs({ stage.hide, stage.where, stage.favourite }) do
+		button:SetPoint("BOTTOMRIGHT", (strip and -27 or -7) - (index - 1) * (ICON + ICON_GAP), strip and 7 or 14)
+	end
+	mark(stage.fold.art, strip and UNFOLD or FOLD, "MountViews")
+	bar:SetPoint("TOPLEFT", UI.PAD, -(tall + STAGE_GAP))
+	pinned.hcSetHeight(tall + STAGE_GAP + BAR_H + LINE + 8)
+end
+
+function Stable.SetView(view)
+	M.cfg().stable_view = view
+	Stable.Layout()
+	refilter()
+end
+
+function Stable.SetFolded(on)
+	M.cfg().stable_folded = on
+	Stable.Layout()
+	arrange()
 end
 
 function Stable.SetFilter(key, value)
@@ -923,7 +1063,6 @@ local function buildSetup()
 	setup.odds:SetJustifyH("LEFT")
 end
 
-local INFO_X = 322
 local function buildStage()
 	stage = CreateFrame("Frame", "SpeedsterMountStage", pinned)
 	stage:SetPoint("TOPLEFT", UI.PAD, 0)
@@ -965,16 +1104,13 @@ local function buildStage()
 	stage.info = info
 	local wide = UI.CONTENT_WIDTH - INFO_X - 24
 	stage.name = UI.FontString(info, "GameFontNormalLarge", "accent")
-	stage.name:SetPoint("TOPLEFT", 0, -14)
-	stage.name:SetWidth(wide - 76) -- clear of the corner icons
 	stage.name:SetJustifyH("LEFT")
 	if stage.name.SetWordWrap then stage.name:SetWordWrap(false) end
 	stage.emblem = info:CreateTexture(nil, "ARTWORK")
 	stage.emblem:SetSize(32, 32)
-	stage.emblem:SetPoint("TOPLEFT", -3, -39)
 	stage.kind = UI.FontString(info, "GameFontHighlight")
-	stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 	local rule = info:CreateTexture(nil, "ARTWORK")
+	stage.rule = rule
 	rule:SetTexture(Art.PATH .. "MountDivider")
 	rule:SetSize(wide, 14)
 	rule:SetPoint("TOPLEFT", 0, -72)
@@ -1025,16 +1161,21 @@ local function buildStage()
 		button:SetScript("OnLeave", function(self) self:SetAlpha(0.4) end)
 		return button
 	end
-	stage.facts = cornerButton(2)
+	stage.facts = cornerButton(3)
 	mark(stage.facts.art, INFO)
 	stage.facts:HookScript("OnEnter", showFacts)
 	stage.facts:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
-	stage.gear = cornerButton(1)
+	stage.gear = cornerButton(2)
 	mark(stage.gear.art, GEAR)
 	stage.gear:SetScript("OnClick", function() setup:Show(); paintSetup() end)
 	UI.AttachHint(stage.gear, "Stable options", "Change the background, or have random pick this mount more often.")
 	UI.RegisterRow(info, stage.gear, "Stable background and random chance")
-	stage.turn = cornerButton(0)
+	stage.fold = cornerButton(0)
+	stage.fold:SetScript("OnClick", function() Stable.SetFolded(not folded()) end)
+	UI.AttachHint(stage.fold, function() return folded() and "Unfold the stage" or "Fold the stage" end,
+		"Fold it down to a strip for a longer list.")
+	UI.RegisterRow(info, stage.fold, "Fold the stage")
+	stage.turn = cornerButton(1)
 	stage.turn:SetScript("OnClick", function()
 		M.cfg().stable_turn = not M.cfg().stable_turn
 		paintTurn()
@@ -1080,7 +1221,6 @@ end
 
 local function buildBar()
 	bar = CreateFrame("Frame", nil, pinned)
-	bar:SetPoint("TOPLEFT", UI.PAD, BAR_Y)
 	bar:SetSize(UI.CONTENT_WIDTH, BAR_H)
 	bar.all = UI.Button(bar, 34, BAR_H)
 	bar.all:SetPoint("LEFT")
@@ -1112,9 +1252,16 @@ local function buildBar()
 	sort.hcTitle:Hide() -- the choice says what it does
 	sort:SetHeight(BAR_H)
 	sort:ClearAllPoints()
-	sort:SetPoint("RIGHT")
+	sort:SetPoint("RIGHT", -34, 0)
 	UI.RegisterRow(bar, sort, "Sort mounts")
 	bar.sort = sort
+
+	-- Shows the view a click would give you.
+	bar.view = iconButton(20, function() Stable.SetView(grid() and "CARDS" or "GRID") end)
+	bar.view:SetPoint("RIGHT", 2, 0)
+	UI.AttachHint(bar.view, function() return grid() and "Show as cards" or "Show as icons" end,
+		function() return grid() and "Names, rides and places at a glance." or "Many more mounts at once. Point at one to see it on the stage." end)
+	UI.RegisterRow(bar, bar.view, "Icon grid or cards")
 
 	local filters = UI.SelectButton(bar, 98, BAR_H)
 	filters:SetPoint("RIGHT", sort, "LEFT", -6, 0)
@@ -1145,8 +1292,8 @@ end
 
 -- The stage and filters stay put while the cards scroll below them.
 function Stable.Build(content)
-	body, cards = content, {}
-	pinned = content.hcCreatePinned(-BAR_Y + BAR_H + LINE + 8)
+	body, pools = content, { CARDS = {}, GRID = {} }
+	pinned = content.hcCreatePinned(STAGE_H + STAGE_GAP + BAR_H + LINE + 8)
 	pinned.hcColumns = 1
 	buildStage()
 	buildBar()
@@ -1156,17 +1303,17 @@ function Stable.Build(content)
 	empty = UI.FontString(body, "GameFontHighlight", "muted")
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
 	empty:SetText("Nothing matches. All clears the filters.")
+	Stable.Layout()
 	UI.OnRefresh(content, arrange)
-	topRow = nil
 	local scroll = content:GetParent()
 	if scroll and scroll.HookScript then scroll:HookScript("OnVerticalScroll", function() fill() end) end
 	-- Each window theme builds its own Stable. When this one's window comes
 	-- back, everything above goes back to its pieces. The mount on the stage,
 	-- the filters and the search carry over.
-	local own = { body, cards, pinned, stage, bar, panel, places, setup, empty }
+	local own = { body, pools, pinned, stage, bar, panel, places, setup, empty }
 	content.hcRestore = function()
-		body, cards, pinned, stage, bar, panel, places, setup, empty = unpack(own, 1, 9)
-		topRow = nil
+		body, pools, pinned, stage, bar, panel, places, setup, empty = unpack(own, 1, 9)
+		Stable.Layout()
 		_G.SpeedsterMountFilterButton = bar.filters
 		bar.search:SetText(filter.text)
 		paintTurn()

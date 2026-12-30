@@ -350,6 +350,11 @@ HC.spec.visibility = function(panel, y)
         function() return select(2, HC.Masque.OutlineChoices("Speedster")) end,
         function() return ns.db.floating_button_outline end,
         function(v) ns.db.floating_button_outline = v; ns.refreshSpeedButton() end)
+    _, y = UI.Dropdown(panel, "Right-click opens", "What right-clicking the floating button opens. Menu has the Stable, settings and quick switches together.", y,
+        { "WHEEL", "STABLE", "SETTINGS", "MENU" },
+        { WHEEL = "Mount wheel", STABLE = "Stable", SETTINGS = "Settings", MENU = "Menu" },
+        function() return ns.db.floating_right_click end,
+        function(v) ns.db.floating_right_click = v end)
     local flights
     flights, y = UI.Check(panel, "Hide on flights", "Hide the floating button from takeoff to landing on a flight path. Requires Show floating button; protected visibility changes wait until combat ends.", y,
         function() return ns.db.hide_on_flights end,

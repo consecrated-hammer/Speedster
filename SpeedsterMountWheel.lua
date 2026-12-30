@@ -14,6 +14,7 @@ local emblem, createNode, plaque = Art.Emblem, Art.Node, Art.Plaque
 local HUB = 70                     -- inside this the pointer picks nothing
 local RING_R, RING_OUT = 112, 150  -- families
 local FAN_R, FAN_OUT = 192, 230    -- the open family's mounts
+local FAR_R, FAR_OUT = 244, 282    -- Retail: a second row, for the ones that fly
 local FAN_STEP = math.rad(14.5)
 local FULL = math.pi * 2
 local TIP_WIDTH = 244
@@ -243,18 +244,25 @@ end
 -- its place. Random opens like a family, into any mount or favourites only.
 -- A few mounts sit on the ring themselves. So does the only one of its family,
 -- wearing the family's emblem to match its neighbours.
-local crop
+local split
 local function gather()
 	local most = ns.Client.retail and M.cfg().wheel_most
-	local list = M.Usable()
-	local ranked = M.Rank(list)
+	-- Everything you could choose here, with the ones made for the place first.
+	local list, suited, fits = M.Offered(), M.Usable(), {}
+	for _, mount in ipairs(suited) do fits[mount] = true end
+	local ranked = {}
+	for _, want in ipairs({ true, false }) do
+		for _, mount in ipairs((M.Rank(list))) do
+			if (fits[mount] == true) == want then ranked[#ranked + 1] = mount end
+		end
+	end
 	local groups, out = {}, {}
 	for _, mount in ipairs(list) do
 		groups[mount.family] = groups[mount.family] or {}
 		table.insert(groups[mount.family], mount)
 	end
 	local starred = 0
-	for _, mount in ipairs(list) do if M.IsFavourite(mount) then starred = starred + 1 end end
+	for _, mount in ipairs(suited) do if M.IsFavourite(mount) then starred = starred + 1 end end
 	out[1] = { kind = "random", choice = M.RANDOM, emblem = LUCK, name = "Random", reason = "Any mount you can ride", picks = {
 		{ kind = "random", choice = M.RANDOM, emblem = DICE, name = "Random", reason = "Any mount you can ride" },
 		{ kind = "random", choice = M.FAVOURITE, emblem = STAR, name = "Favourites only", none = starred == 0,
@@ -265,7 +273,8 @@ local function gather()
 	for _, family in ipairs(M.families) do
 		local mounts = groups[family.id]
 		local total = mounts and #mounts
-		if most and mounts and total > most then mounts = crop(mounts, most, place) end
+		local near
+		if mounts and #list > FEW then mounts, near = split(mounts, most, place) end
 		if mounts and (#list <= FEW or #mounts == 1) then
 			for _, mount in ipairs(mounts) do
 				out[#out + 1] = { kind = "mount", mount = mount, choice = mount.id, name = mount.name,
@@ -276,7 +285,7 @@ local function gather()
 			for _, mount in ipairs(ranked) do
 				if mount.family == family.id then best = mount; break end
 			end
-			out[#out + 1] = { kind = "family", mounts = mounts, total = total, mount = best, choice = best.id,
+			out[#out + 1] = { kind = "family", mounts = mounts, near = near, total = total, mount = best, choice = best.id,
 				emblem = family.emblem, name = family.name, reason = best.name }
 		end
 	end
@@ -284,9 +293,10 @@ local function gather()
 	return out
 end
 
--- A family too big to fan out keeps its favourites, then the mounts you ride
--- most, still in their usual order.
-function crop(mounts, most, place)
+-- A family too big to fan out keeps its favourites, then the ones made for the
+-- place, then the mounts you ride most, still in their usual order.
+local function crop(mounts, most, place)
+	if not most or #mounts <= most then return mounts end
 	local best, keep, out = {}, {}, {}
 	for index, mount in ipairs(mounts) do best[index] = mount end
 	table.sort(best, function(a, b)
@@ -299,16 +309,40 @@ function crop(mounts, most, place)
 	return out
 end
 
+-- Ground mounts take the near row and flying ones the far row. A family with
+-- only one kind keeps to one row, as does everybody with rows turned off.
+-- Returns the mounts and, with two rows, how many are in the near one.
+function split(mounts, most, place)
+	local ground, flying = {}, {}
+	if ns.Client.retail and M.cfg().wheel_rows then
+		for _, mount in ipairs(mounts) do
+			table.insert(ns.Client.Able(mount.type).fly and flying or ground, mount)
+		end
+	end
+	if #ground == 0 or #flying == 0 then return crop(mounts, most, place) end
+	local out = {}
+	ground, flying = crop(ground, most, place), crop(flying, most, place)
+	for _, mount in ipairs(ground) do out[#out + 1] = mount end
+	for _, mount in ipairs(flying) do out[#out + 1] = mount end
+	return out, #ground
+end
+
+-- How far out the open fan's last row sits.
+local function fanReach() return openFamily and openFamily.near and FAR_R or FAN_R end
+
 local function openFan(entry)
 	if openFamily == entry then return end
 	openFamily, fanFrom = entry, GetTime()
 	local picks = entry and entry.picks
 	local mounts = picks or entry and entry.mounts or {}
-	local step = math.min(FAN_STEP, FULL / math.max(1, #mounts))
+	local near = entry and entry.near or #mounts
 	for index, mount in ipairs(mounts) do
+		local far = index > near
+		local count, spot = far and #mounts - near or near, far and index - near or index
+		local step = math.min(far and FAN_STEP * FAN_R / FAR_R or FAN_STEP, FULL / count)
 		if not fanNodes[index] then fanNodes[index] = createNode(frame, 42, frame:GetFrameLevel() + 6) end
 		local item = picks and mount or { kind = "mount", mount = mount, choice = mount.id, name = mount.name }
-		item.angle, item.reach = entry.angle + (index - (#mounts + 1) / 2) * step, step * 0.6
+		item.angle, item.reach, item.far = entry.angle + (spot - (count + 1) / 2) * step, step * 0.6, far
 		setNode(fanNodes[index], item)
 	end
 	for index = #mounts + 1, #fanNodes do fanNodes[index]:Hide(); fanNodes[index].entry = nil end
@@ -325,15 +359,21 @@ end
 
 -- What the pointer is on, from its distance and clockwise angle.
 function W.Point(distance, angle)
-	if distance < HUB or distance > FAN_OUT then selected = nil; return end
+	local two = openFamily and openFamily.near
+	if distance < HUB or distance > (two and FAR_OUT or FAN_OUT) then selected = nil; return end
 	if distance > RING_OUT and openFamily then
-		local best, gap
-		for _, node in ipairs(fanNodes) do
-			local entry = node.entry
-			local away = entry and math.abs(turn(entry.angle, angle))
-			if away and away <= entry.reach and (not gap or away < gap) then best, gap = entry, away end
+		-- The row you're in, or the other one where this row has nothing, so
+		-- crossing to the end of a long row never lands on another family.
+		local far = two and distance > (FAN_R + FAR_R) / 2 or false
+		for _, row in ipairs({ far, not far }) do
+			local best, gap
+			for _, node in ipairs(fanNodes) do
+				local entry = node.entry
+				local away = entry and (entry.far or false) == row and math.abs(turn(entry.angle, angle))
+				if away and away <= entry.reach and (not gap or away < gap) then best, gap = entry, away end
+			end
+			if best then selected = best; return end
 		end
-		if best then selected = best; return end
 	end
 	selected = ringEntryAt(angle)
 	openFan((selected.picks or selected.kind == "family") and selected or nil)
@@ -394,6 +434,7 @@ local function fillTip(entry)
 	elseif entry.kind == "family" then
 		sub = entry.total > #entry.mounts and ("%d of %d mounts"):format(#entry.mounts, entry.total) or entry.total .. " mounts"
 		lines = { "Let go here for " .. entry.mount.name }
+		if entry.near then lines[2] = "Ground mounts inside, flying outside" end
 	end
 	if not M.cfg().details then lines = {} end
 	emblem(tip.emblem, entry.emblem or familyEmblem[mount.family] or 11)
@@ -412,9 +453,9 @@ end
 -- swaps sides rather than leave the screen.
 local function placeTip(entry)
 	local fan = openFamily and true or false
-	local reach, half = fan and FAN_R + 30 or RING_OUT + 6, tip:GetHeight() / 2
+	local reach, half = fan and fanReach() + 30 or RING_OUT + 6, tip:GetHeight() / 2
 	local angle = (openFamily or entry).angle
-	local y = math.cos(angle) * (fan and FAN_R or RING_R)
+	local y = math.cos(angle) * (fan and fanReach() or RING_R)
 	y = math.max(half - FAN_OUT, math.min(FAN_OUT - half, y))
 	local near = math.max(0, math.abs(y) - half)
 	local away = math.sqrt(math.max(0, reach * reach - near * near))
@@ -461,7 +502,7 @@ function W.Update(elapsed)
 	end
 	local fan = openFamily and ease(fanFrom, 0.16) or 0
 	for _, node in ipairs(fanNodes) do
-		if node.entry then place(node, RING_R + (FAN_R - RING_R) * fan, grown, fan) end
+		if node.entry then place(node, RING_R + ((node.entry.far and FAR_R or FAN_R) - RING_R) * fan, grown, fan) end
 	end
 	local lit = litEntry()
 	frame.pointer:SetShown(lit ~= nil)
@@ -481,7 +522,7 @@ function W.Describe()
 		placeTip(selected)
 		emblem(frame.hubEmblem, selected.emblem or mount and familyEmblem[mount.family] or 11)
 	else
-		idle.title:SetText(M.InPractice() and "Practice mode" or held and "Point and let go" or "Point and click")
+		idle.title:SetText(M.InPractice() and "Practice mode" or "Choose a mount")
 		idle.scope.scroll:SetText(hovered and hovered.label or SCROLL)
 	end
 end
@@ -522,8 +563,11 @@ function W.Open(fromKey)
 		x, y = cursorX / ui, cursorY / ui
 	end
 	-- Keep all of it on screen.
-	x = math.max(FAN_OUT, math.min(width - FAN_OUT, x))
-	y = math.max(FAN_OUT, math.min(height - FAN_OUT, y))
+	local out = FAN_OUT
+	for _, entry in ipairs(entries) do if entry.near then out = FAR_OUT end end
+	frame:SetSize(out * 2, out * 2) -- so a click on the far row lands
+	x = math.max(out, math.min(width - out, x))
+	y = math.max(out, math.min(height - out, y))
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
 	frame:Show()
@@ -591,22 +635,22 @@ local function buildCard()
 	card.icon = card:CreateTexture(nil, "ARTWORK")
 	card.icon:SetSize(44, 44)
 	card.icon:SetPoint("LEFT", 16, 0)
-	card.title = UI.FontString(card, "GameFontNormalLarge", "accent")
-	card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 10, -4)
+	card.title = UI.FontString(card, "GameFontNormal", "accent")
+	card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 10, -5)
 	card.title:SetWidth(134)
 	card.title:SetJustifyH("LEFT")
 	card.title:SetWordWrap(false)
-	card.sub = UI.FontString(card, "GameFontHighlightSmall", "muted")
+	card.sub = UI.FontString(card, "GameFontHighlight", "text")
 	card.sub:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 10, 7)
 	card.sub:SetWidth(134)
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetWordWrap(false)
-	card.keep = UI.Button(card, 60, 24)
-	card.keep:SetPoint("RIGHT", -82, 0)
-	card.keep:SetText("Keep")
-	card.change = UI.Button(card, 60, 24)
+	card.keep = UI.Button(card, 56, 24)
+	card.keep:SetPoint("RIGHT", -120, 0)
+	card.keep:SetText("Yes")
+	card.change = UI.Button(card, 98, 24)
 	card.change:SetPoint("RIGHT", -18, 0)
-	card.change:SetText("Change")
+	card.change:SetText("Pick another")
 	-- The dots are tiny, so the hover area is a little bigger than they are.
 	card.learning = CreateFrame("Frame", nil, card)
 	card.learning:SetPoint("BOTTOMLEFT", 64, 5)
@@ -618,12 +662,15 @@ local function buildCard()
 		return ("%d of %d rides in a row. Ride %s %s %s and Speedster remembers it there."):format(
 			n, after, card.mount.name, left == 1 and "once more" or left .. " more times", place)
 	end)
-	UI.AttachHint(card.keep, "Keep", function() return "Always ride this " .. M.ScopeText(M.ScopeKey("zone")) .. "." end)
-	UI.AttachHint(card.change, "Change", "Open the mount wheel. Holding the speed key does the same.")
+	UI.AttachHint(card.keep, "Yes", function()
+		return ("Your speed key rides %s every time %s. Not sure? Leave it and nothing's set."):format(card.mount.name, M.ScopeText(M.ScopeKey("zone")))
+	end)
+	UI.AttachHint(card.change, "Pick another", "Open the mount wheel. Holding the speed key does the same.")
 	card.keep:SetScript("OnClick", function()
 		local key = M.ScopeKey("zone")
 		if key then M.SetRule(key, card.mount.id) end
-		card.sub:SetText("Remembered")
+		card.asks = false
+		card.title:SetText(("Set: your mount %s"):format(M.ScopeText(key)))
 		for _, pip in ipairs(pips) do pip:Hide() end
 		card.learning:Hide()
 		card.keep:Hide()
@@ -645,8 +692,8 @@ local function fitCard()
 	wide = math.min(wide, 340)
 	card.title:SetWidth(wide)
 	card.sub:SetWidth(wide)
-	-- 70 for the emblem, 154 for the buttons and the gap before them.
-	card:SetWidth(70 + wide + 154)
+	-- 70 for the emblem, the rest for the buttons and the gap before them.
+	card:SetWidth(70 + wide + (card.asks and 188 or 128))
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.
@@ -655,7 +702,7 @@ local function showPips()
 	local key = M.ScopeKey("zone")
 	local streak = key and M.data().streaks[key]
 	local n = streak and streak.id == card.mount.id and streak.n or 0
-	local learning = M.cfg().new_place == "LEARNED" and not card.copied
+	local learning = M.cfg().new_place == "LEARNED" and card.asks and not card.copied
 	card.rides = n
 	card.learning:SetWidth(math.max(1, after) * 10 + 8)
 	card.learning:SetShown(learning and after > 0)
@@ -695,15 +742,24 @@ local function useCard()
 	end
 end
 
--- `note` replaces the zone under the name, for a mount copied from somebody.
-function Card.Show(mount, note)
+-- The card asks one question, whether this is your mount here from now on, with
+-- the mount's name below it. `note` says why it was picked, such as a copy. With
+-- `telling`, or when it's already your mount here, there's nothing to ask.
+function Card.Show(mount, note, telling)
 	useCard()
 	card.mount, card.copied = mount, note ~= nil
 	emblem(card.icon, familyEmblem[mount.family] or 11)
-	card.title:SetText(mount.name)
-	card.sub:SetText(note or M.HereName())
+	local key = M.ScopeKey("zone")
+	card.asks = not telling and key ~= nil and M.data().rules[key] ~= mount.id
+	if card.asks then
+		card.title:SetText(("Always ride this %s?"):format(M.ScopeText(key)))
+		card.sub:SetText(note and mount.name .. ", " .. note:sub(1, 1):lower() .. note:sub(2) or mount.name)
+	else
+		card.title:SetText(mount.name)
+		card.sub:SetText(note or M.HereName())
+	end
 	fitCard()
-	card.keep:Show()
+	card.keep:SetShown(card.asks)
 	showPips()
 	-- Up through the cast, then for the full time once mounted.
 	hideAt = GetTime() + M.cfg().card_seconds + (M.InPractice() and 0 or 3)

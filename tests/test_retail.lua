@@ -152,6 +152,63 @@ state.flying = false; macro = tap(world)
 eq(macro, "/cancelform", "back on the ground the form goes")
 eq(#summoned, 2, "and the mount comes")
 
+-- The wheel offers it all -------------------------------------------------------
+ns, HC, world, M = load()
+at("sky")
+local W = ns.MountWheel
+eq(ids(M.Usable()), "129 130", "the key flies where you can")
+eq(ids(M.Offered()), "6 129 130 230", "but the wheel has the ground mounts too")
+W.Open(false)
+local found
+for _, entry in ipairs(W.Entries()) do if entry.mount and entry.mount.id == 6 then found = entry end end
+eq(found ~= nil, true, "a horse is on the ring in a flying zone")
+W.Point(112, found.angle)
+local hit
+for _, frame in ipairs(wow.frames) do if frame.parent == SpeedsterMountWheel and frame.scripts.PostClick then hit = frame end end
+hit.scripts.PostClick(hit, "LeftButton")
+eq(summoned[#summoned], 6, "and choosing it rides it")
+
+-- Repairs -----------------------------------------------------------------------
+local worn = { 100, 80 }
+GetInventoryItemDurability = function(slot) if worn[slot] then return worn[slot], 100 end end
+MOUNTS[280] = { "Traveler's Tundra Mammoth", 230, true, nil, 1 }
+MOUNTS[460] = { "Grand Expedition Yak", 230, true }
+M.Forget(); at("land")
+eq(M.Durability(), 80, "the most worn item counts")
+eq(M.cfg().repair, false, "off until you ask")
+worn[2] = 20; eq(M.Repair(), nil, "so worn gear changes nothing")
+M.cfg().repair, M.cfg().repair_mount = true, 460
+local mender, why = M.Repair()
+eq(mender.id, 460, "the one you chose"); contains(why, "20% left", "and says why")
+local before = #summoned
+tap(world); eq(summoned[before + 1], 460, "a tap calls it")
+eq(SpeedsterMountCard.title:GetText(), "Grand Expedition Yak", "the card says what came")
+contains(SpeedsterMountCard.sub:GetText(), "20% left", "and why")
+eq(SpeedsterMountCard.keep:IsShown(), false, "with nothing to answer")
+eq(M.data().rules["zone:2248"], 6, "without changing the zone's mount")
+state.usable[460] = false; world.clock = world.clock + 5
+eq((M.Repair() or {}).id ~= 460, true, "one you can't ride here is passed over")
+state.usable[460] = nil; worn[2] = 31; world.clock = world.clock + 5
+eq(M.Repair(), nil, "above the mark, it's your usual mount")
+M.cfg().repair_at = 35; eq(M.Repair().id, 460, "and the mark is yours to set")
+worn = {}; eq(M.Repair(), nil, "with nothing that wears, nothing to mend")
+
+-- Right-clicking the floating button --------------------------------------------
+W.Close()
+local opened
+HC.Settings.Show = function(_, page, tab) opened = (page or "") .. "/" .. (tab or "") end
+local function right()
+    opened = nil
+    local button = S.floating()
+    button.scripts.PreClick(button, "RightButton", true); button.scripts.PostClick(button, "RightButton", true)
+    button.scripts.PreClick(button, "RightButton", false); button.scripts.PostClick(button, "RightButton", false)
+end
+ns.db.floating_right_click = "STABLE"; right()
+eq(opened, "Mounts/Stable", "right-click can open the Stable")
+eq(W.IsOpen(), false, "instead of the wheel")
+ns.db.floating_right_click = "MENU"; right()
+eq(HC.Menu.frame:IsShown(), true, "or a menu"); HC.Menu.frame:Hide()
+
 -- Each class's own spell ----------------------------------------------------
 for _, case in ipairs({
     { "WARRIOR", { 6544 }, "/cast [@cursor] Spell 6544" }, { "PALADIN", { 190784 }, "/cast Spell 190784" },
@@ -204,13 +261,57 @@ HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "a thousand mounts open")
 local St = ns.MountStable
 eq(#St.List(), 600, "every owned mount is listed")
-local _, _, cards = St.Parts()
-local built = 0
-for _ in pairs(cards) do built = built + 1 end
-eq(built <= 60, true, "with a handful of cards, not " .. built)
+local function parts() return select(3, St.Parts()) end
+local function count(list) local n = 0; for _ in pairs(list) do n = n + 1 end; return n end
+local tiles = parts()
+eq(count(tiles) <= 260, true, "with a few rows of icons, not " .. count(tiles))
+eq(tiles[1].x < tiles[2].x and tiles[12].x + 52 <= HC.UI.PAD + HC.UI.CONTENT_WIDTH, true, "a full row fits")
+eq(tiles[13].x, tiles[1].x, "twelve across")
+
+-- Pointing at an icon previews it; clicking picks it.
+tiles[1].scripts.OnClick(tiles[1])
+local function chosen() return (select(5, St.Parts())) end
+local first, second = tiles[1].mount, tiles[2].mount
+eq(chosen(), first, "a click picks")
+tiles[2].scripts.OnEnter(tiles[2])
+eq(chosen(), second, "pointing shows it on the stage")
+timers = {}
+tiles[2].scripts.OnLeave(tiles[2])
+for _, fn in ipairs(timers) do fn() end
+eq(chosen(), first, "and moving off brings yours back")
+tiles[2].scripts.OnEnter(tiles[2]); tiles[2].scripts.OnClick(tiles[2]); timers = {}
+tiles[2].scripts.OnLeave(tiles[2]); for _, fn in ipairs(timers) do fn() end
+eq(chosen(), second, "unless you clicked it")
+
+-- Folding the stage, and swapping to cards and back.
+local stage = St.Parts()
+St.SetFolded(true)
+eq(stage:GetHeight(), 44, "folded to a strip"); eq(stage.model:IsShown(), false, "without the model")
+eq(stage.favourite:IsShown(), true, "with its star")
+St.SetFolded(false)
+eq(stage:GetHeight(), 276, "and back"); eq(stage.model:IsShown(), true, "model and all")
+St.SetView("CARDS")
+eq(parts() ~= tiles, true, "cards are their own"); eq(tiles[1]:IsShown(), false, "and the icons go")
+eq(count(parts()) <= 60, true, "with a handful of cards")
+eq(parts()[1].name ~= nil, true, "cards have names")
+St.SetView("GRID"); eq(parts(), tiles, "the icons come back")
+eq(S.pageErrors(HC), "", "without an error")
 local before = #wow.frames
 ns.MountWheel.Open(false)
 eq(SpeedsterMountWheel:IsShown(), true, "the wheel opens")
 eq(#wow.frames - before < 400, true, "without a button for every mount")
+
+-- A family with both kinds has ground mounts inside and flying ones outside.
+local wheel, both = ns.MountWheel
+for _, entry in ipairs(wheel.Entries()) do if entry.near and entry.near > 0 and entry.near < #entry.mounts then both = entry; break end end
+eq(both ~= nil, true, "a family with two rows")
+wheel.Point(112, both.angle)
+wheel.Point(206, both.angle); local near = wheel.Selected().mount
+wheel.Point(256, both.angle); local far = wheel.Selected().mount
+eq(ns.Client.Able(near.type).fly or false, false, "the inner row stays on the ground")
+eq(ns.Client.Able(far.type).fly, true, "the outer row flies")
+eq(SpeedsterMountWheel:GetWidth() >= 2 * 282, true, "and clicks reach it")
+M.cfg().wheel_rows = false; wheel.Open(false)
+for _, entry in ipairs(wheel.Entries()) do eq(entry.near, nil, "one row when the setting's off") end
 
 print("test_retail: ok")

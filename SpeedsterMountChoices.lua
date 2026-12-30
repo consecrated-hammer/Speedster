@@ -325,7 +325,7 @@ local function build(panel, y)
             return M.data().rules.all and "Used where nothing above applies."
                 or ("Your default choice is %s. Change it on the Riding tab."):format(Choices.Default())
         end })
-    parts.copy, y = UI.Text(panel, "A mounted target takes priority over these choices.", y)
+    parts.copy, y = UI.Text(panel, ns.Client.retail and "Repairs and a mounted target take priority over these choices." or "A mounted target takes priority over these choices.", y)
 
     _, y = Choices.Header(panel, "Remembered zones", y, "MountMarks", 4)
     local undone = UI.Link(panel, "Undo", undo, "GameFontHighlight")

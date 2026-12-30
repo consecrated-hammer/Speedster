@@ -32,6 +32,7 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 | Clear all | Same page, confirmed | A | Every Speedster action, including unavailable spells; unrelated bindings preserved |
 | Visibility: Show floating button | Visibility: Floating button | S | `show_floating_button`, unchanged; Shift-left-drag explained |
 | Visibility: Hide on flights | Same section | S | `hide_on_flights`, unchanged; disabled when button hidden |
+| Visibility: Right-click opens | Visibility: Floating button | S | `floating_right_click`, mount wheel; or the Stable, settings or the minimap menu |
 | Re-centre button | Same section | S | Clears only `floating_button_point`; retains settings, bindings and shared preferences |
 | Show minimap button | Visibility: Minimap button | S | `hammerCore.minimap` plus angle; existing legacy migration preserved |
 | Minimap right-click | Same section | S | `hammerCore.minimapRightClick`, menu/settings |
@@ -70,6 +71,8 @@ second line shows while practice mode is on, with **Exit practice**.
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
 | Riding | Show mount details | `details`, on |
 | Riding | Try the wheel | A button; needs riding, a mount and mounting on. Practice mode is only `/speedster practice [mine]`, never saved |
+| Riding | Retail: Flying mounts in their own row / Mounts per row | `wheel_rows`, on; `wheel_most`, 12 |
+| Riding | Retail: Repair mount when worn / Repair at / Repair mount | `repair`, off; `repair_at`, 30%; `repair_mount`, any you own |
 | Riding | Display time / Card position | `card_seconds` 8; Re-centre clears the dragged position |
 | Choices | Mount priority dropdowns: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
 | Choices | Remembered zones: Add a zone dropdown, then a mount dropdown for each; forget with Undo | `rules`, `origins`; Undo lasts 10 s |
@@ -82,6 +85,8 @@ second line shows while practice mode is on, with **Exit practice**.
 | Stable | Chance when random (gear), per mount: Normal, 2x, 3x or 5x | `chances`, Normal |
 | Stable | What you still need (line on the stage) | Not saved; opens the Riding tab |
 | Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
+| Stable | Icon grid or cards (icon beside the sort) | `stable_view`, icons on Retail and cards on Forever |
+| Stable | Fold the stage (chevron on the stage) | `stable_folded`, off |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
 | Stable | Family and favourites icons, search, and the Filters panel (collection, with Out of reach; speed, zone, not ridden yet, benched) | Not saved; clear at a reload |
 

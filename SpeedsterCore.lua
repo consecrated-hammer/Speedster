@@ -484,6 +484,15 @@ local function styleFloatingButton()
 	if not icon:GetTexture() then icon:SetTexture(FALLBACK_ICON_PATH) end
 end
 
+-- What right-clicking the floating button opens, as its tooltip says it.
+ns.RIGHT_CLICKS = { WHEEL = "mount wheel", STABLE = "Stable", SETTINGS = "settings", MENU = "menu" }
+function ns.openFromButton(what)
+	local HC = ns.HammerCore
+	if what == "STABLE" then HC.Settings:Show("Mounts", "Stable")
+	elseif what == "SETTINGS" then HC.Minimap.OpenSettings()
+	else HC.Minimap:OpenMenu(floatingButton) end
+end
+
 local function createFloatingButton()
 	floatingButton = CreateFrame("Button", addon.."FloatingButton", UIParent,
 		"SecureActionButtonTemplate,SecureHandlerBaseTemplate,BackdropTemplate")
@@ -518,7 +527,10 @@ local function createFloatingButton()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Speedster")
 		GameTooltip:AddLine("Left-click: use speed key", 0.85, 0.85, 0.85)
-		if ns.db.mounts.enabled and #ns.Mounts.Collected() > 0 then GameTooltip:AddLine("Right-click: mount wheel", 0.85, 0.85, 0.85) end
+		local what = ns.db.floating_right_click
+		if what ~= "WHEEL" or ns.db.mounts.enabled and #ns.Mounts.Collected() > 0 then
+			GameTooltip:AddLine("Right-click: " .. ns.RIGHT_CLICKS[what], 0.85, 0.85, 0.85)
+		end
 		GameTooltip:AddLine("Shift + left-drag: move button", 0.85, 0.85, 0.85)
 		GameTooltip:Show()
 	end)
@@ -685,6 +697,7 @@ core:SetScript("OnEvent", function(_, event, ...)
 			db.movement_reminder_style = db.masque_movement_reminders and "MASQUE" or "DEFAULT"
 		end
 		db.masque_movement_reminders = nil
+		if not ns.RIGHT_CLICKS[db.floating_right_click] then db.floating_right_click = "WHEEL" end
 		if type(db.hide_on_flights) ~= "boolean" then
 			db.hide_on_flights = true
 		end

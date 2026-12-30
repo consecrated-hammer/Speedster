@@ -44,6 +44,16 @@ local ABLE = {
 }
 function D.Able(typeID) return ABLE[typeID] or FLYING end
 
+-- The mounts with someone aboard who repairs. A new one needs adding here.
+D.REPAIRS = {
+	[280] = true, [284] = true, -- Traveler's Tundra Mammoth, Alliance and Horde
+	[460] = true,  -- Grand Expedition Yak
+	[1039] = true, -- Mighty Caravan Brutosaur
+	[2237] = true, -- Grizzly Hills Packmaster
+	[2982] = true, -- Hearthkeeper's Wandering Caravan
+	[3137] = true, -- Sporebearer Fungal Strider
+}
+
 D.RIDING_SPELLS = { 33388, 33391, 34090, 90265 }
 D.WORLD = 946 -- the cosmic map: every world
 

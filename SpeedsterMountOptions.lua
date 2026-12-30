@@ -138,6 +138,30 @@ local function lesson()
     return ("Ride the same mount %s in a row to remember it for that zone."):format(Choices.Times())
 end
 
+-- Retail: a repair mount once your gear is worn.
+local function repairs(panel, y)
+    _, y = Choices.Header(panel, "Repairs", y, MARKS, GEAR)
+    local parts = {}
+    parts.on, y = UI.Check(panel, "Repair mount when worn", "Once your gear is worn enough, the speed key rides a mount with someone aboard to repair it. It comes before your usual mount until you've repaired.", y,
+        function() return cfg().repair end, function(v) cfg().repair = v; ns.refreshOptions() end)
+    parts.at, y = UI.Slider(panel, "Repair at", "How much is left of your most worn item.", y, 5, 95, 5,
+        function() return cfg().repair_at end, function(v) cfg().repair_at = v end, function(v) return v .. "%" end)
+    local function name(id)
+        for _, mount in ipairs(M.Repairers()) do if mount.id == id then return mount.name end end
+        return #M.Repairers() > 0 and "Any you own" or "None owned yet"
+    end
+    parts.mount, y = UI.SearchPicker(panel, "Repair mount", "Only mounts that can repair are listed. If this one can't be ridden where you are, another you own fills in.", y, {
+        width = 220, get = function() return cfg().repair_mount end, label = name,
+        set = function(id) cfg().repair_mount = id; ns.refreshOptions() end,
+        items = function()
+            local items = { { value = 0, label = name(0) } }
+            for _, mount in ipairs(M.Repairers()) do items[#items + 1] = { value = mount.id, label = mount.name } end
+            return items
+        end })
+    ns.MountRepairs = parts -- for the tests
+    return y
+end
+
 local function riding(panel, y)
     offer(panel)
     y = saving(panel, y)
@@ -156,9 +180,10 @@ local function riding(panel, y)
         check("Dismount in the air", "Tapping the speed key while flying drops you off your mount. Mind the gap.", "air_dismount")
         check("Mount while swimming", "Tap at the surface or under water to ride. Turn off to use class movement there.", "swim")
         _, y = Choices.Header(panel, "Right mount for the place", y, MARKS, PIN)
-        check("Flying mounts where you can fly", "Automatic picks and the wheel offer only flying mounts where flying is allowed. A mount you've chosen yourself still comes first.", "fly")
-        check("Ground mounts where you can't", "Automatic picks and the wheel leave flying mounts out where flying isn't allowed.", "ground_only")
+        check("Flying mounts where you can fly", "Automatic picks keep to flying mounts where flying is allowed. The wheel still has the rest, and a mount you've chosen yourself comes first.", "fly")
+        check("Ground mounts where you can't", "Automatic picks leave flying mounts out where flying isn't allowed. The wheel still has them.", "ground_only")
         check("Aquatic mounts under water", "Automatic picks and the wheel offer aquatic mounts under water. It has its own choice on the Choices tab.", "water")
+        y = repairs(panel, y)
     else _, y = UI.Check(panel, "Fastest mounts only", "Once you can ride faster mounts, automatic picks and the wheel leave the slower ones out.", y,
         function() return cfg().fastest end, function(v) cfg().fastest = v end) end
 
@@ -187,7 +212,9 @@ local function riding(panel, y)
         function() return cfg().wheel_scale end, function(v) cfg().wheel_scale = v end,
         function(v) return ("%d%%"):format(math.floor(v * 100 + 0.5)) end)
     if ns.Client.retail then
-        _, y = UI.Slider(panel, "Mounts per family", "The most one family fans out to. Favourites come first, then the mounts you ride most.", y, 6, 24, 1,
+        _, y = UI.Check(panel, "Flying mounts in their own row", "A family with both kinds fans out into two rows: ground mounts inside, flying mounts outside.", y,
+            function() return cfg().wheel_rows end, function(v) cfg().wheel_rows = v end)
+        _, y = UI.Slider(panel, "Mounts per row", "The most a family shows in one row. Favourites come first, then the mounts you ride most.", y, 6, 24, 1,
             function() return cfg().wheel_most end, function(v) cfg().wheel_most = v end)
     end
     _, y = UI.Check(panel, "Show mount details", "The note beside the wheel also shows how often you ride a mount and where it's remembered.", y,

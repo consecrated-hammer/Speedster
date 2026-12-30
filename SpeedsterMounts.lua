@@ -15,14 +15,16 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
-	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY",
+	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false,
 }
 if D.retail then
-	for key, value in pairs({ fly = true, water = true, ground_only = false, air_dismount = false, wheel_most = 12 }) do DEFAULTS[key] = value end
+	for key, value in pairs({ fly = true, water = true, ground_only = false, air_dismount = false, wheel_most = 12, wheel_rows = true,
+		repair = false, repair_at = 30, repair_mount = 0 }) do DEFAULTS[key] = value end
 end
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, KIND = true, NAME = true }
 local STABLE_SCENE = { STABLE = true, FAMILY = true, NONE = true }
+local STABLE_VIEW = { CARDS = true, GRID = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
 local LISTS = { "rules", "origins", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
 
@@ -65,11 +67,13 @@ function M.InitDB(db)
 		-- Druids swim in Travel Form, so theirs starts off.
 		if type(cfg.swim) ~= "boolean" then cfg.swim = select(2, UnitClass("player")) ~= "DRUID" end
 		cfg.wheel_most = math.max(6, math.min(24, cfg.wheel_most))
+		cfg.repair_at = math.max(5, math.min(95, cfg.repair_at))
 	end
 	if not NEW_PLACE[cfg.new_place] then cfg.new_place = DEFAULTS.new_place end
 	if not SCOPES[cfg.scope] then cfg.scope = DEFAULTS.scope end
 	if not STABLE_SORT[cfg.stable_sort] then cfg.stable_sort = DEFAULTS.stable_sort end
 	if not STABLE_SCENE[cfg.stable_scene] then cfg.stable_scene = DEFAULTS.stable_scene end
+	if not STABLE_VIEW[cfg.stable_view] then cfg.stable_view = DEFAULTS.stable_view end
 	cfg.practice_mounts = nil -- a setting in early dev builds
 	if cfg.wheel_at ~= "SCREEN" then cfg.wheel_at = "CURSOR" end
 	cfg.hold = math.max(0.15, math.min(0.6, cfg.hold))
@@ -311,6 +315,60 @@ function M.Usable(all, anywhere)
 		if speedOf(mount, best) == best then fast[#fast + 1] = mount end
 	end
 	return fast
+end
+
+-- What you can choose for yourself here. Retail's automatic picks keep to the
+-- mounts made for the place, but you may want your saber where you could fly.
+-- Seahorses still wait for water, and under water there's nothing else.
+function M.Offered()
+	if not D.retail or M.Diving() then return M.Usable() end
+	local list = {}
+	for _, mount in ipairs(M.Usable(true)) do
+		local able = D.Able(mount.type)
+		if able.ground or able.fly then list[#list + 1] = mount end
+	end
+	return #list > 0 and list or M.Usable()
+end
+
+-- Repairs ----------------------------------------------------------------
+
+-- The repair mounts this character owns, by name.
+function M.Repairers()
+	local list = {}
+	for _, mount in ipairs(M.Collected()) do
+		if D.REPAIRS and D.REPAIRS[mount.id] then list[#list + 1] = mount end
+	end
+	return list
+end
+
+-- How much is left of your most worn item, from 0 to 100, or nil with nothing
+-- on that wears.
+function M.Durability()
+	local worst
+	for slot = 1, 19 do
+		local left, most = GetInventoryItemDurability(slot)
+		if not secret(left) and not secret(most) and left and most and most > 0 then
+			worst = math.min(worst or 100, left / most * 100)
+		end
+	end
+	return worst
+end
+
+-- The repair mount, once your gear is worn enough to want it. The one you
+-- chose, or any of them if it can't be ridden here.
+function M.Repair()
+	local cfg = M.cfg()
+	if not D.REPAIRS or not cfg.repair or M.Diving() then return end
+	local worn = M.Durability()
+	if not worn or worn > cfg.repair_at then return end
+	local first
+	for _, mount in ipairs(M.Repairers()) do
+		if canRide(mount) then
+			if mount.id == cfg.repair_mount then first = mount; break end
+			first = first or mount
+		end
+	end
+	if first then return first, ("Time for repairs, %d%% left"):format(math.floor(worn)) end
 end
 
 -- Places ---------------------------------------------------------------
@@ -581,14 +639,7 @@ function M.Decide(list, peek)
 	if grouped() then table.insert(order, diving and 2 or 1, "group") end
 	-- On Retail a mount you've named is ridden where you've named it, whether or
 	-- not it flies. Seahorses still wait for water.
-	local named = list
-	if D.retail and not diving then
-		named = {}
-		for _, mount in ipairs(M.Usable(true)) do
-			local able = D.Able(mount.type)
-			if able.ground or able.fly then named[#named + 1] = mount end
-		end
-	end
+	local named = D.retail and not diving and M.Offered() or list
 	for _, key in ipairs(order) do
 		local rule = key and rules[key]
 		if peek and #list > 0 and (rule == RANDOM or rule == FAVOURITE) then return nil, key:match("^%a+"), rule end
@@ -668,9 +719,10 @@ end
 
 -- A mount appeared. Every ride teaches the order; the same unremembered
 -- mount several rides running becomes the zone's mount, and says so. A copied
--- mount was somebody else's taste, so it teaches nothing.
+-- mount was somebody else's taste, and a repair mount an errand, so neither
+-- teaches anything.
 local function learn(mount, source)
-	if source == "copy" then return end
+	if source == "copy" or source == "repair" then return end
 	local where, key = contexts()
 	local counts = data().counts
 	for _, context in ipairs(where) do
@@ -754,7 +806,7 @@ end
 -- On the move it's only remembered, so nobody gets stopped in their tracks.
 function M.Choose(choice, scope)
 	local key = M.ScopeKey(scope)
-	local mount = M.Resolve(choice)
+	local mount = M.Resolve(choice, type(choice) == "number" and M.Offered() or nil)
 	if not mount then return false end
 	if key then
 		M.SetRule(key, choice)
@@ -774,10 +826,21 @@ local function standing()
 	return not moving() and not ask(IsFalling, false) and ask(IsOutdoors, true)
 end
 
+-- What comes before your usual pick: repairs, then your target's mount.
+local function special()
+	local mount, note = M.Repair()
+	if mount then return { action = "ride", mount = mount, why = "repair", note = note } end
+	mount, note = M.Copy()
+	if mount then return { action = "ride", mount = mount, why = "copy", note = note } end
+end
+
 -- What this press will do, or nil to leave it to class movement.
 local function plan(floating, button)
 	local cfg = M.cfg()
-	if not cfg or not ns.db.enabled or not cfg.enabled or InCombatLockdown() then return end
+	if not cfg or not ns.db.enabled or InCombatLockdown() then return end
+	local open = floating and button == "RightButton" and ns.db.floating_right_click
+	if open and open ~= "WHEEL" and not (ns.MountWheel and ns.MountWheel.IsOpen()) then return { action = "open", open = open } end
+	if not cfg.enabled then return end
 	-- For testing, practice in a dev build works anywhere: on a flight, on the
 	-- move or as a ghost. In a release the key keeps its usual rules.
 	local anywhere = practice and M.DevBuild()
@@ -788,8 +851,8 @@ local function plan(floating, button)
 		local list = M.Usable()
 		if #list == 0 or (moving() and not anywhere and button ~= "RightButton") then return end
 		if button == "RightButton" then return { action = "ask" } end
-		local copied, note = M.Copy()
-		if copied then return { action = "ride", mount = copied, why = "copy", note = note } end
+		local first = special()
+		if first then return first end
 		local mount, why = M.Decide(list)
 		return { action = mount and "ride" or "ask", mount = mount, why = why }
 	end
@@ -805,8 +868,8 @@ local function plan(floating, button)
 	if waiting and GetTime() - waiting.at < 4 then
 		return { action = "ride", mount = waiting.mount, why = waiting.source, note = waiting.note }
 	end
-	local copied, note = M.Copy()
-	if copied then return { action = "ride", mount = copied, why = "copy", note = note } end
+	local first = special()
+	if first then return first end
 	local mount, why, rule = M.Decide(list)
 	if rule == RANDOM or rule == FAVOURITE then why = "random" end
 	return { action = mount and "ride" or "ask", mount = mount, why = why }
@@ -843,6 +906,7 @@ function M.Finish()
 	press = nil
 	if not done or InCombatLockdown() then return end
 	if done.held or done.action == "wheel" then ns.MountWheel.Release(done.held)
+	elseif done.action == "open" then ns.openFromButton(done.open)
 	elseif done.action == "ask" then ns.MountWheel.Open(false)
 	elseif done.action == "stay" then return
 	elseif done.action == "dismount" then
@@ -850,7 +914,7 @@ function M.Finish()
 	elseif practice or not moving() then
 		if not done.mount or not M.Summon(done.mount, done.why) then return end
 		if waiting then waiting.note = done.note end
-		if done.why == "copy" and M.cfg().card then ns.MountCard.Show(done.mount, done.note)
+		if done.note and M.cfg().card then ns.MountCard.Show(done.mount, done.note, done.why == "repair")
 		elseif done.why == "new" and M.cfg().card then
 			local key = M.ScopeKey("zone")
 			-- The ride that settles the zone has said so in chat already.
@@ -895,8 +959,8 @@ function M.Explain()
 	if not cfg or not cfg.enabled then return "mounts on the speed key are off" end
 	local list = M.Usable()
 	if #list == 0 then return "no mount you can ride here; the speed key uses class movement" end
-	local copied, note = M.Copy()
-	if copied then return ("the speed key rides %s (%s)"):format(copied.name, note:sub(1, 1):lower() .. note:sub(2)) end
+	local first = special()
+	if first then return ("the speed key rides %s (%s)"):format(first.mount.name, first.note:sub(1, 1):lower() .. first.note:sub(2)) end
 	-- Explaining mustn't use up a random pick, or name one the tap won't make.
 	local mount, why, rule, rolled = M.Decide(list, true)
 	if rolled then return "the speed key rides a " .. describe(rolled):lower() .. " here (nothing remembered here yet)" end

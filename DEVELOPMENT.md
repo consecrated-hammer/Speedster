@@ -128,7 +128,7 @@ favourites, and rides. Changing a favourite repaints without sorting, so cards
 don't move under the pointer. A new filter is one entry in `FILTERS`; give it
 `options` and it gets its own line in the Filters panel. `MountStage.tga` is a generated scene and
 `MountMarks.tga` holds the stars, eyes and pins, the gear and the "i", in eight 64 px cells, and
-`MountMotion.tga` holds pause and play in two. `MountNotes.tga` has the icons beside
+`MountMotion.tga` holds pause and play in two. `MountViews.tga` holds cards, grid, fold and unfold in four. `MountNotes.tga` has the icons beside
 the stage's lines, in the same eight-cell layout: lock, coin, gift, horseshoe, die, book, tick.
 Icons are solid gold with a bronze rim, and dark bronze when off.
 
