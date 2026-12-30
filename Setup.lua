@@ -59,16 +59,11 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.1.0", date = "2026-12-29", items = ns.Client.retail and {
-        { title = "Speedster rides on Retail", text = "One key for everything that gets you there sooner. Tap it while standing to mount up, tap it on the move for your class's best dash, leap or roll.", kind = "new", page = "Speed", tab = "Speed" },
-        { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "Horses for courses", text = "Flying mounts where you can fly, seahorses where you can't breathe.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group, under water or everywhere.", kind = "new", page = "Mounts", tab = "Choices" },
-        { title = "Show ponies", text = "Your whole collection on stage in the Stable, sorted into fifteen families. Star the best ones and choose where they ride.", kind = "new", page = "Mounts", tab = "Stable" },
-        { title = "Dressed for the ride", text = "Speedster's window comes in twelve themes, from leafy Ivy to gnomish Cog. Switch whenever you like from Theme at the bottom of the window, or go Random for a new look every time.", kind = "new" },
+        { title = "Speedster rides on Retail", text = "Tap your speed key to mount up, or for your class's best dash on the move. Hold it for the mount wheel.", kind = "new", page = "Mounts", tab = "Riding" },
+        { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } or {
-        { title = "Now on Retail too", text = "Speedster also runs on Retail, with the same wheel, Stable and choices. Your Forever mounts have been told not to be jealous.", kind = "new" },
-        { title = "Dressed for the ride", text = "Speedster's window comes in twelve themes, from leafy Ivy to gnomish Cog. Switch whenever you like from Theme at the bottom of the window, or go Random for a new look every time.", kind = "new" },
-        { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", kind = "new" },
+        { title = "Now on Retail too", text = "Same wheel, same Stable. Your Forever mounts have been told not to be jealous.", kind = "new" },
+        { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } },
     { version = "2.0.0", date = "2026-12-29", items = {
         { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts", tab = "Riding" },
