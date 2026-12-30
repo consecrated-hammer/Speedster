@@ -6,7 +6,8 @@
 - **The whole stable came along.** The mount wheel, the Stable, learning, favourites, chances, copying your target's mount and the Choices tab all work on Retail, with its mounts sorted into fifteen families.
 - **Horses for courses.** On Retail, your key picks a flying mount where you can fly and a swimming one under water. Under water is a place of its own, so your seahorse never turns up in Stormwind.
 - **Mind the drop.** On Retail, tapping the key in mid-air won't dismount you unless you ask it to.
-- **Dressed for the ride.** Speedster's window comes in eight themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window. Candles flicker, coals spark and leaves sway a little too, and **Theme effects** on Visibility calms them down.
+- **Dressed for the ride.** Speedster's window comes in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window. Candles flicker, coals spark and leaves sway a little too, and **Theme effects** on Visibility calms them down.
+- **Home colours.** On WoW Forever, your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.
 - **New boots.** Speedster's icon has been repainted to match, and it's grown a wing.
 
 ## [2.0.0] - 2026-12-29
