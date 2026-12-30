@@ -9,7 +9,7 @@ local M = ns.Mounts
 local Choices, Art = ns.MountChoices, ns.MountArt
 local NOTES, MARKS = "MountNotes", "MountMarks"
 local LOCK, COIN, GIFT, SHOE, BOOK, TICK = 0, 1, 2, 3, 5, 6 -- cells in MountNotes
-local STAR, PIN, GEAR = 0, 4, 6 -- cells in MountMarks
+local STAR, PIN, GEAR, INFO = 0, 4, 6, 7 -- cells in MountMarks
 
 local function cfg() return M.cfg() end
 local function on() return cfg().enabled end
@@ -195,7 +195,7 @@ local function riding(panel, y)
         function() return cfg().learn_after end, function(v) cfg().learn_after = v; ns.refreshOptions() end)
     _, y = UI.Check(panel, "Learn from other buttons", "Also learn when you mount from your action bars or the mount journal.", y,
         function() return cfg().learn_own end, function(v) cfg().learn_own = v end)
-    _, y = UI.Check(panel, "Show mount card", "A small card when Speedster picks a mount for you or copies your target's, with a way to keep or change it. It stops once the zone's mount is remembered.", y,
+    _, y = UI.Check(panel, "Show mount card", "A small card when Speedster picks a mount for you or copies your target's, with a way to keep or change it. It asks once in each place, then leaves you alone.", y,
         function() return cfg().card end, function(v) cfg().card = v end)
     local sentence
     sentence, y = UI.Text(panel, lesson(), y, "text")
@@ -236,7 +236,14 @@ local function riding(panel, y)
     hint = "Put the card back in its starting place. Drag it to move it."
     row = UI.Row(panel, y, nil, "Card position", hint)
     UI.CellAction(row, "Re-centre", 90, hint):SetScript("OnClick", ns.MountCard.ResetPosition)
-    return row.hcNextY
+    y = row.hcNextY
+
+    _, y = Choices.Header(panel, "Blizzard's mount journal", y, MARKS, INFO)
+    _, y = UI.Dropdown(panel, "Mount journal", "Add a Stable button to Blizzard's mount journal, or open the Stable in its place. An icon on the stage takes you back to Blizzard's.", y,
+        { "BUTTON", "STABLE", "NONE" }, { "Add a Stable button", "Open the Stable instead", "Leave it alone" },
+        function() return cfg().journal end,
+        function(v) cfg().journal = v; ns.MountJournalLink.Refresh(); ns.MountStable.Relayout() end)
+    return y
 end
 
 function ns.addMountSettings()

@@ -16,6 +16,7 @@ local DEFAULTS = {
 	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
 	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false,
+	journal = "BUTTON",
 }
 if D.retail then
 	for key, value in pairs({ fly = true, water = true, ground_only = false, air_dismount = false, wheel_most = 12, wheel_rows = true,
@@ -24,9 +25,10 @@ end
 local NEW_PLACE = { LEARNED = true, FAVOURITE = true, RANDOM = true, WHEEL = true }
 local STABLE_SORT = { FAVOURITE = true, RIDDEN = true, FASTEST = true, KIND = true, NAME = true }
 local STABLE_SCENE = { STABLE = true, FAMILY = true, NONE = true }
+local JOURNAL = { BUTTON = true, STABLE = true, NONE = true }
 local STABLE_VIEW = { CARDS = true, GRID = true }
 local SCOPES = { once = true, zone = true, group = true, all = true }
-local LISTS = { "rules", "origins", "counts", "streaks", "favourites", "hidden", "ridden", "chances" }
+local LISTS = { "rules", "origins", "counts", "streaks", "favourites", "hidden", "ridden", "chances", "answered" }
 
 M.families = D.families
 
@@ -74,6 +76,7 @@ function M.InitDB(db)
 	if not STABLE_SORT[cfg.stable_sort] then cfg.stable_sort = DEFAULTS.stable_sort end
 	if not STABLE_SCENE[cfg.stable_scene] then cfg.stable_scene = DEFAULTS.stable_scene end
 	if not STABLE_VIEW[cfg.stable_view] then cfg.stable_view = DEFAULTS.stable_view end
+	if not JOURNAL[cfg.journal] then cfg.journal = DEFAULTS.journal end
 	cfg.practice_mounts = nil -- a setting in early dev builds
 	if cfg.wheel_at ~= "SCREEN" then cfg.wheel_at = "CURSOR" end
 	cfg.hold = math.max(0.15, math.min(0.6, cfg.hold))
@@ -85,7 +88,7 @@ end
 
 -- `any` reads the ones this character can't have too, for looking through.
 local function readMount(id, sample, any)
-	local name, _, icon, _, usable, origin, _, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
+	local name, spell, icon, _, usable, origin, _, _, faction, hide, owned = C_MountJournal.GetMountInfoByID(id)
 	if secret(name) or secret(owned) or not name then return end
 	if not any and (hide or name:find("[PH]", 1, true)) then return end
 	local unfinished = name:find("[PH]", 1, true) and true or nil -- Blizzard's placeholder tag
@@ -100,7 +103,7 @@ local function readMount(id, sample, any)
 	end
 	-- Forever leaves these blank so far.
 	local function words(text) return not secret(text) and type(text) == "string" and text:find("%S") and text or nil end
-	return { id = id, name = name, icon = icon, missing = not owned or nil, unfinished = unfinished,
+	return { id = id, name = name, icon = icon, spell = not secret(spell) and spell or nil, missing = not owned or nil, unfinished = unfinished,
 		description = words(description), source = words(source), side = faction == 0 and "Horde" or faction == 1 and "Alliance" or nil, usable = not secret(usable) and usable or false,
 		display = display, scene = scene, type = typeID,
 		origin = not secret(origin) and origin or nil, family = D.Family(id, typeID) }
@@ -702,12 +705,18 @@ function M.SetRule(key, choice, origin)
 	data().rules[key] = choice
 	data().origins[key] = choice and origin or nil
 	data().streaks[key] = nil
+	if not choice then data().answered[key] = nil end -- a fresh start, so the card may ask again
 	if ns.refreshOptions then ns.refreshOptions() end
 end
 
+-- Whether the card's question has had its answer for a place: a remembered
+-- mount, or a no. Either way it isn't asked there again.
+function M.Answered(key) return data().rules[key] ~= nil or data().answered[key] == true end
+function M.Answer(key) if key then data().answered[key] = true end end
+
 -- Everything a reset clears. Favourites, benched mounts and chances aren't
 -- history, so they stay.
-local HISTORY = { "rules", "origins", "counts", "streaks" }
+local HISTORY = { "rules", "origins", "counts", "streaks", "answered" }
 function M.HasHistory()
 	for _, key in ipairs(HISTORY) do if next(data()[key]) ~= nil then return true end end
 	return false
@@ -800,6 +809,19 @@ function M.Summon(mount, source)
 	waiting = { mount = mount, source = source, at = GetTime() }
 	C_MountJournal.SummonByID(mount.id)
 	return true
+end
+
+-- Straight from the Stable: just this once, wherever it's usually remembered.
+function M.Ride(mount)
+	local why
+	if not practice then
+		if InCombatLockdown() then why = "you can mount after combat."
+		elseif moving() then why = "stand still to mount."
+		elseif inForm() then why = "leave your form first, then mount."
+		end
+	end
+	if why then ns.HammerCore.Print(why); return false end
+	return M.Summon(mount, "once")
 end
 
 -- A choice from the wheel: remember it for the chosen scope, then ride it.
@@ -918,7 +940,7 @@ function M.Finish()
 		elseif done.why == "new" and M.cfg().card then
 			local key = M.ScopeKey("zone")
 			-- The ride that settles the zone has said so in chat already.
-			if not (key and data().rules[key]) then ns.MountCard.Show(done.mount) end
+			if not (key and M.Answered(key)) then ns.MountCard.Show(done.mount) end
 		end
 	end
 end

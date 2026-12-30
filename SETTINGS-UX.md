@@ -65,7 +65,8 @@ second line shows while practice mode is on, with **Exit practice**.
 | Riding | Default choice | `new_place`, Smart pick |
 | Riding | Remember after | `learn_after`, 3 rides |
 | Riding | Learn from other buttons | `learn_own`, on |
-| Riding | Show mount card | `card`, on |
+| Riding | Show mount card | `card`, on; asks once per place (`answered`), until its mount is forgotten or the history is reset |
+| Riding | Mount journal: Add a Stable button / Open the Stable instead / Leave it alone | `journal`, `BUTTON` |
 | Riding | Line under Mount selection: what the learning settings add up to | Not a setting |
 | Riding | Hold time | `hold`, 0.25 s |
 | Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
@@ -87,6 +88,7 @@ second line shows while practice mode is on, with **Exit practice**.
 | Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
 | Stable | Icon grid or cards (icon beside the sort) | `stable_view`, icons on Retail and cards on Forever |
 | Stable | Fold the stage (chevron on the stage) | `stable_folded`, off |
+| Stable | Right-click a mount: ride now, favourite, benched, use for repairs, where to ride, more options, Wowhead link. Drag it to an action bar | The same settings as the stage; Ride now isn't remembered |
 | Stable | Sort mounts | `stable_sort`, Favourites first |
 | Stable | Family and favourites icons, search, and the Filters panel (collection, with Out of reach; speed, zone, not ridden yet, benched) | Not saved; clear at a reload |
 

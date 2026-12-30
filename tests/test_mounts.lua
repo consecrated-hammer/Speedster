@@ -1543,4 +1543,35 @@ do
     eq(S.pageErrors(HC), "", "all without an error")
 end
 
+-- The card asks once in each place ----------------------------------------------
+local function asked(ns) return ns.MountCard.IsShown() and SpeedsterMountCard.keep:IsShown() or false end
+for name, answer in pairs({
+    Yes = function(card) card.keep.scripts.OnClick(card.keep) end,
+    ["Pick another"] = function(card, ns) card.change.scripts.OnClick(card.change); ns.MountWheel.Close() end,
+    x = function(card) card.no.scripts.OnClick(card.no) end,
+}) do
+    ns, HC, world, M = load()
+    ns.db.mounts.learn_after = 0
+    local function ride() tap(); local id = summoned[#summoned]; mountUp(ns, id); getOff(ns); world.clock = world.clock + 60; return asked(ns) end
+    eq(ride(), true, name .. ": it asks in a new place")
+    ns.MountCard.Hide(); eq(ride(), true, name .. ": and again while it has no answer")
+    answer(SpeedsterMountCard, ns); ns.MountCard.Hide()
+    eq(ride(), false, name .. ": but not once it's answered")
+    ns.MountCard.Show(M.Find(21), "Same as Bianca"); eq(asked(ns), false, name .. ": nor for a copied mount")
+    zone = 1427; if ns.Mounts.OnZone then ns.Mounts.OnZone() end
+    ns.MountCard.Hide(); eq(ride(), true, name .. ": somewhere else is a new question"); zone = 1426
+    if name == "x" then M.ResetHistory() else M.SetRule("zone:1426", nil) end
+    ns.MountCard.Hide(); eq(ride(), true, name .. ": and forgetting lets it ask again")
+end
+
+-- Forever has its own links, and one row in the wheel.
+HC.Settings:Show("Mounts", "Stable")
+local link
+HC.Dialog.Link = function(_, spec) link = spec end
+local stage, _, _, _, chosen = ns.MountStable.Parts()
+stage.link.scripts.OnClick(stage.link)
+eq(link.url, "https://www.wowhead.com/forever/spell=" .. chosen.id * 100, "the Forever link")
+ns.MountWheel.Open(false)
+for _, band in ipairs(ns.MountWheel.Bands()) do eq(band:IsShown(), false, "no ground and flying bands") end
+
 print("test_mounts: ok")

@@ -327,6 +327,99 @@ function split(mounts, most, place)
 	return out, #ground
 end
 
+-- Retail: a band behind each row of a fan, headed with what's in it, so ground
+-- and flying mounts can't be mixed up. Blue flies or swims, brown stays down.
+local BAND, BAND_LONG, BAND_STEP = 80, 56, 48 -- a tile, the art along it, and how far apart they go
+local HEADS = {
+	ground = { art = "Ground", text = "Ground", cell = 3 }, -- cells in MountNotes
+	fly = { art = "Flying", text = "Flying", cell = 7 },
+	water = { art = "Flying", text = "Water", emblem = 20 },
+}
+local bands = {}
+
+local function bandTile(band, index, layer)
+	local tile = band.tiles[index]
+	if not tile then
+		tile = band:CreateTexture(nil, "BACKGROUND", nil, layer)
+		tile:SetSize(BAND, BAND)
+		band.tiles[index] = tile
+	end
+	return tile
+end
+
+-- From one angle to another, with rounded ends.
+local function layBand(index, kind, radius, from, to, headAt, reach, far)
+	local band, head = bands[index], HEADS[kind]
+	if not band then
+		band = CreateFrame("Frame", nil, frame)
+		band:SetAllPoints()
+		band:SetFrameLevel(frame:GetFrameLevel() + 3)
+		band.tiles = {}
+		band.icon = band:CreateTexture(nil, "ARTWORK")
+		band.text = UI.FontString(band, "GameFontNormalSmall", "accent")
+		bands[index] = band
+	end
+	local function put(tile, art, angle, extra)
+		tile:SetTexture(ART .. art .. head.art)
+		tile:SetRotation(extra - angle)
+		tile:ClearAllPoints()
+		tile:SetPoint("CENTER", frame, "CENTER", math.sin(angle) * radius, math.cos(angle) * radius)
+		tile:Show()
+	end
+	put(bandTile(band, 1, -2), "MountRowEnd", from, 0)
+	put(bandTile(band, 2, -2), "MountRowEnd", to, math.pi)
+	local half = math.min(BAND_LONG / 2 / radius, (to - from) / 2)
+	local first, last = from + half, to - half
+	local steps = math.ceil((last - first) * radius / BAND_STEP - 0.01)
+	for step = 0, steps do
+		put(bandTile(band, step + 3, -1), "MountRow", first + (last - first) * (steps > 0 and step / steps or 0), 0)
+	end
+	for extra = steps + 4, #band.tiles do band.tiles[extra]:Hide() end
+	if head.emblem then
+		emblem(band.icon, head.emblem)
+	else
+		band.icon:SetTexture(ART .. "MountNotes")
+		band.icon:SetTexCoord(head.cell / 8, (head.cell + 1) / 8, 0, 1)
+	end
+	band.icon:SetSize(26, 26)
+	local x, y = math.sin(headAt) * radius, math.cos(headAt) * radius
+	band.icon:ClearAllPoints()
+	band.icon:SetPoint("CENTER", frame, "CENTER", x, y + 7)
+	band.text:ClearAllPoints()
+	band.text:SetPoint("CENTER", frame, "CENTER", x, y - 11)
+	band.text:SetText(head.text)
+	band.angle, band.reach, band.far, band.kind, band.dim = headAt, reach, far, kind, nil
+	band:Show()
+end
+
+-- What a row holds, when there's one word for it.
+local function rowKind(mounts, from, to)
+	local fly, ground, water
+	for index = from, to do
+		local kind = M.Kind(mounts[index])
+		if kind == "fly" then fly = true elseif kind == "ground" then ground = true else water = true end
+	end
+	if fly then return not (ground or water) and "fly" or nil end
+	return ground and "ground" or water and "water" or nil
+end
+
+-- The row you're pointing along stays lit, and the other one steps back.
+local function paintBands(alpha)
+	for _, band in ipairs(bands) do
+		if band:IsShown() then
+			band:SetAlpha(alpha)
+			local dim = selected and selected ~= openFamily and (selected.far or false) ~= band.far or false
+			if band.dim ~= dim then
+				band.dim = dim
+				local tone = dim and 0.55 or 1
+				for _, tile in ipairs(band.tiles) do tile:SetVertexColor(tone, tone, tone) end
+				band.icon:SetVertexColor(tone, tone, tone)
+				band.text:SetAlpha(tone)
+			end
+		end
+	end
+end
+
 -- How far out the open fan's last row sits.
 local function fanReach() return openFamily and openFamily.near and FAR_R or FAN_R end
 
@@ -336,10 +429,26 @@ local function openFan(entry)
 	local picks = entry and entry.picks
 	local mounts = picks or entry and entry.mounts or {}
 	local near = entry and entry.near or #mounts
+	for _, band in ipairs(bands) do band:Hide() end
+	-- The heading takes the first spot in its row: the left end, or the top one
+	-- where the row runs down the side.
+	local rows, last = {}, entry and math.sin(entry.angle - math.pi * 0.75) > 0
+	for index, row in ipairs({ { 1, near }, { near + 1, #mounts } }) do
+		local from, to, far = row[1], row[2], index == 2
+		local kind = ns.Client.retail and not picks and to >= from and rowKind(mounts, from, to)
+		local count = to - from + (kind and 2 or 1)
+		local step = math.min(far and FAN_STEP * FAN_R / FAR_R or FAN_STEP, FULL / count)
+		rows[index] = { count = count, step = step, shift = kind and not last and 1 or 0 }
+		if kind then
+			local half = (count - 1) / 2 * step
+			layBand(index, kind, far and FAR_R or FAN_R, entry.angle - half, entry.angle + half,
+				entry.angle + (last and half or -half), step * 0.6, far)
+		end
+	end
 	for index, mount in ipairs(mounts) do
 		local far = index > near
-		local count, spot = far and #mounts - near or near, far and index - near or index
-		local step = math.min(far and FAN_STEP * FAN_R / FAR_R or FAN_STEP, FULL / count)
+		local row = rows[far and 2 or 1]
+		local count, step, spot = row.count, row.step, (far and index - near or index) + row.shift
 		if not fanNodes[index] then fanNodes[index] = createNode(frame, 42, frame:GetFrameLevel() + 6) end
 		local item = picks and mount or { kind = "mount", mount = mount, choice = mount.id, name = mount.name }
 		item.angle, item.reach, item.far = entry.angle + (spot - (count + 1) / 2) * step, step * 0.6, far
@@ -373,6 +482,13 @@ function W.Point(distance, angle)
 				if away and away <= entry.reach and (not gap or away < gap) then best, gap = entry, away end
 			end
 			if best then selected = best; return end
+			-- On the heading you're still on the family.
+			for _, band in ipairs(bands) do
+				if band:IsShown() and band.far == row and math.abs(turn(band.angle, angle)) <= band.reach then
+					selected = openFamily
+					return
+				end
+			end
 		end
 	end
 	selected = ringEntryAt(angle)
@@ -434,7 +550,6 @@ local function fillTip(entry)
 	elseif entry.kind == "family" then
 		sub = entry.total > #entry.mounts and ("%d of %d mounts"):format(#entry.mounts, entry.total) or entry.total .. " mounts"
 		lines = { "Let go here for " .. entry.mount.name }
-		if entry.near then lines[2] = "Ground mounts inside, flying outside" end
 	end
 	if not M.cfg().details then lines = {} end
 	emblem(tip.emblem, entry.emblem or familyEmblem[mount.family] or 11)
@@ -504,6 +619,7 @@ function W.Update(elapsed)
 	for _, node in ipairs(fanNodes) do
 		if node.entry then place(node, RING_R + ((node.entry.far and FAR_R or FAN_R) - RING_R) * fan, grown, fan) end
 	end
+	paintBands(fan)
 	local lit = litEntry()
 	frame.pointer:SetShown(lit ~= nil)
 	if lit then frame.pointer:SetRotation(-lit.angle) end
@@ -591,6 +707,7 @@ end
 
 function W.Selected() return selected end
 function W.Entries() return entries end
+function W.Bands() return bands end
 function W.Buttons() return closeButton, cogButton end
 W.CycleScope = cycleScope
 function W.Texts()
@@ -646,11 +763,16 @@ local function buildCard()
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetWordWrap(false)
 	card.keep = UI.Button(card, 56, 24)
-	card.keep:SetPoint("RIGHT", -120, 0)
 	card.keep:SetText("Yes")
 	card.change = UI.Button(card, 98, 24)
-	card.change:SetPoint("RIGHT", -18, 0)
+	card.keep:SetPoint("RIGHT", card.change, "LEFT", -4, 0)
 	card.change:SetText("Pick another")
+	card.no = UI.CloseButton(card, function()
+		M.Answer(M.ScopeKey("zone"))
+		card:Hide()
+	end, 20)
+	card.no:SetPoint("RIGHT", -14, 0)
+	UI.AttachHint(card.no, "Don't ask here again", "Speedster keeps choosing for you here, without the question.")
 	-- The dots are tiny, so the hover area is a little bigger than they are.
 	card.learning = CreateFrame("Frame", nil, card)
 	card.learning:SetPoint("BOTTOMLEFT", 64, 5)
@@ -674,9 +796,13 @@ local function buildCard()
 		for _, pip in ipairs(pips) do pip:Hide() end
 		card.learning:Hide()
 		card.keep:Hide()
+		card.no:Hide()
 		hideAt = GetTime() + 1.5
 	end)
-	card.change:SetScript("OnClick", function() W.Open(false) end)
+	card.change:SetScript("OnClick", function()
+		if card.asks then M.Answer(M.ScopeKey("zone")) end
+		W.Open(false)
+	end)
 	card:SetScript("OnUpdate", function(self, elapsed) Card.Update(self, elapsed) end)
 	placeCard()
 end
@@ -693,7 +819,9 @@ local function fitCard()
 	card.title:SetWidth(wide)
 	card.sub:SetWidth(wide)
 	-- 70 for the emblem, the rest for the buttons and the gap before them.
-	card:SetWidth(70 + wide + (card.asks and 188 or 128))
+	card:SetWidth(70 + wide + (card.asks and 212 or 128))
+	card.change:ClearAllPoints()
+	card.change:SetPoint("RIGHT", card.asks and -40 or -18, 0)
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.
@@ -744,13 +872,13 @@ end
 
 -- The card asks one question, whether this is your mount here from now on, with
 -- the mount's name below it. `note` says why it was picked, such as a copy. With
--- `telling`, or when it's already your mount here, there's nothing to ask.
+-- `telling`, or once you've answered here, there's nothing to ask.
 function Card.Show(mount, note, telling)
 	useCard()
 	card.mount, card.copied = mount, note ~= nil
 	emblem(card.icon, familyEmblem[mount.family] or 11)
 	local key = M.ScopeKey("zone")
-	card.asks = not telling and key ~= nil and M.data().rules[key] ~= mount.id
+	card.asks = not telling and key ~= nil and not M.Answered(key)
 	if card.asks then
 		card.title:SetText(("Always ride this %s?"):format(M.ScopeText(key)))
 		card.sub:SetText(note and mount.name .. ", " .. note:sub(1, 1):lower() .. note:sub(2) or mount.name)
@@ -760,6 +888,7 @@ function Card.Show(mount, note, telling)
 	end
 	fitCard()
 	card.keep:SetShown(card.asks)
+	card.no:SetShown(card.asks)
 	showPips()
 	-- Up through the cast, then for the full time once mounted.
 	hideAt = GetTime() + M.cfg().card_seconds + (M.InPractice() and 0 or 3)

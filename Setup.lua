@@ -64,7 +64,7 @@ local WHATS_NEW = {
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } or {
         { title = "Now on Retail too", text = "Same wheel, same Stable. Your Forever mounts have been told not to be jealous.", kind = "new" },
-        { title = "Room for the whole herd", text = "The Stable has an icon grid now, and a stage that folds away.", kind = "new", page = "Mounts", tab = "Stable" },
+        { title = "Room for the whole herd", text = "The Stable has an icon grid now. Right-click a mount to ride it.", kind = "new", page = "Mounts", tab = "Stable" },
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } },
     { version = "2.0.0", date = "2026-12-29", items = {

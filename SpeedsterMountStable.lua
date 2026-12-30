@@ -377,6 +377,32 @@ local function settle()
 	paintStage()
 end
 
+local openMenu -- a mount's right-click menu
+local function pick(self, button)
+	choose(self.mount)
+	if button == "RightButton" then openMenu(self.mount) end
+end
+
+-- Drag one of yours to an action bar. Its spell goes there, so it works like
+-- one dragged from Blizzard's journal.
+local function lift(self)
+	local mount = self.mount
+	if not mount or mount.missing or not mount.spell then return end
+	if InCombatLockdown() then return HC.Print("you can move mounts to your bars after combat.") end
+	local take = C_Spell and C_Spell.PickupSpell or PickupSpell
+	if take then take(mount.spell) end
+end
+
+local function wowhead(mount)
+	return ("https://www.wowhead.com/%sspell=%d"):format(RETAIL and "" or "forever/", mount.spell)
+end
+
+-- WoW can't open a browser or fill the clipboard, so the link comes up
+-- selected, ready for Ctrl+C.
+local function showLink(mount)
+	if mount.spell then HC.Dialog:Link({ title = mount.name .. " on Wowhead", url = wowhead(mount) }) end
+end
+
 local function buildTile(index)
 	local tile = CreateFrame("Button", nil, body, "BackdropTemplate")
 	tile.tile = true
@@ -408,7 +434,10 @@ local function buildTile(index)
 		local from = chosen
 		C_Timer.After(0.12, function() if chosen == from and not self.over then settle() end end)
 	end)
-	tile:SetScript("OnClick", function(self) choose(self.mount) end)
+	tile:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	tile:SetScript("OnClick", pick)
+	tile:RegisterForDrag("LeftButton")
+	tile:SetScript("OnDragStart", lift)
 	return tile
 end
 
@@ -457,7 +486,10 @@ local function buildCard(index)
 	card.meta:SetJustifyH("LEFT")
 	card:SetScript("OnEnter", function(self) self.over = true; paintCard(self) end)
 	card:SetScript("OnLeave", function(self) self.over = false; paintCard(self) end)
-	card:SetScript("OnClick", function(self) choose(self.mount) end)
+	card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	card:SetScript("OnClick", pick)
+	card:RegisterForDrag("LeftButton")
+	card:SetScript("OnDragStart", lift)
 
 	local star = CreateFrame("Button", nil, card)
 	star:SetSize(28, 28)
@@ -752,7 +784,7 @@ local function searchBox(parent, height, hint)
 	search:SetHeight(height)
 	search:SetAutoFocus(false)
 	search:SetFontObject(ChatFontNormal)
-	search:SetTextInsets(10, 8, 0, 0)
+	search:SetTextInsets(10, 24, 0, 0)
 	T.Surface(search, "field", "edge")
 	search.prompt = UI.FontString(search, "GameFontHighlightSmall", "muted")
 	search.prompt:SetPoint("LEFT", 10, 0)
@@ -779,6 +811,7 @@ local function buildPlaces()
 		OnEditFocusLost = function(self) self.prompt:SetShown((self:GetText() or "") == "") end }) do
 		places.search:SetScript(script, function(self) if places:IsShown() then run(self) end end)
 	end
+	UI.ClearButton(places.search)
 	places.scroll = CreateFrame("ScrollFrame", nil, places, "UIPanelScrollFrameTemplate")
 	places.scroll:SetPoint("TOPLEFT", places.search, "BOTTOMLEFT", 0, -8)
 	places.scroll:SetSize(places.width - 24, LIST_ROWS * ROW_H)
@@ -864,8 +897,10 @@ function Stable.Layout()
 	stage:SetHeight(tall)
 	stage.scene:SetTexCoord(0, 1, strip and 0.42 or 0, strip and 0.58 or 1)
 	stage.scene:SetAlpha(strip and 0.35 or 1)
-	for _, part in ipairs({ stage.model, stage.turner, stage.rule, stage.facts, stage.gear, stage.turn }) do part:SetShown(not strip) end
+	for _, part in ipairs({ stage.model, stage.turner, stage.rule, stage.facts, stage.link, stage.gear, stage.turn }) do part:SetShown(not strip) end
 	if strip then setup:Hide() end
+	local journal = M.cfg().journal == "STABLE" and not strip
+	stage.journal:SetShown(journal)
 	stage.info:SetPoint("TOPLEFT", strip and 14 or INFO_X, 0)
 	for _, point in ipairs({ stage.name, stage.emblem, stage.kind }) do point:ClearAllPoints() end
 	if strip then
@@ -874,7 +909,7 @@ function Stable.Layout()
 		stage.kind:SetPoint("LEFT", stage.name, "RIGHT", 14, -1)
 	else
 		stage.name:SetPoint("TOPLEFT", 0, -14)
-		stage.name:SetWidth(UI.CONTENT_WIDTH - INFO_X - 24 - 101) -- clear of the corner icons
+		stage.name:SetWidth(UI.CONTENT_WIDTH - INFO_X - 24 - (journal and 151 or 126)) -- clear of the corner icons
 		stage.emblem:SetPoint("TOPLEFT", -3, -39)
 		stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 	end
@@ -886,6 +921,9 @@ function Stable.Layout()
 	bar:SetPoint("TOPLEFT", UI.PAD, -(tall + STAGE_GAP))
 	pinned.hcSetHeight(tall + STAGE_GAP + BAR_H + LINE + 8)
 end
+
+-- The journal setting adds or removes an icon on the stage.
+function Stable.Relayout() if stage then Stable.Layout() end end
 
 function Stable.SetView(view)
 	M.cfg().stable_view = view
@@ -975,6 +1013,8 @@ local function showFacts(self)
 		fact("Price", lore.price)
 		fact("From", lore.from)
 	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine("Right-click a mount to ride it, or drag it to an action bar.", 0.65, 0.65, 0.65)
 	GameTooltip:Show()
 end
 
@@ -1063,6 +1103,39 @@ local function buildSetup()
 	setup.odds:SetJustifyH("LEFT")
 end
 
+local function toggleHidden(mount)
+	M.SetHidden(mount, not M.IsHidden(mount))
+	paint()
+end
+
+function openMenu(mount)
+	local cfg, items = M.cfg(), { { text = mount.name, title = true } }
+	local function add(text, func, checked) items[#items + 1] = { text = text, func = func, checked = checked } end
+	if mount.missing then
+		if stage.at then add("Show the seller on your map", showOnMap)
+		else items[2] = { text = "Not in your stable yet", disabled = true } end
+	else
+		add("Ride now", function() M.Ride(mount) end)
+		items[#items + 1] = { separator = true }
+		add("Favourite", function() toggleFavourite(mount) end, M.IsFavourite(mount))
+		add("Benched", function() toggleHidden(mount) end, M.IsHidden(mount))
+		if ns.Client.REPAIRS and ns.Client.REPAIRS[mount.id] then
+			local on = cfg.repair and cfg.repair_mount == mount.id
+			add("Use for repairs", function()
+				if on then cfg.repair_mount = 0 else cfg.repair, cfg.repair_mount = true, mount.id end
+				ns.refreshOptions()
+			end, on)
+		end
+		items[#items + 1] = { separator = true }
+		add("Set where to ride", function() choose(mount); openPlaces() end)
+		add("More options", function() choose(mount); setup:Show(); paintSetup() end)
+	end
+	items[#items + 1] = { separator = true }
+	if mount.spell then add("Wowhead link", function() showLink(mount) end) end
+	if cfg.journal == "STABLE" then add("Blizzard's mount journal", ns.MountJournalLink.Back) end
+	HC.Menu:Open(items, nil, 210)
+end
+
 local function buildStage()
 	stage = CreateFrame("Frame", "SpeedsterMountStage", pinned)
 	stage:SetPoint("TOPLEFT", UI.PAD, 0)
@@ -1083,8 +1156,11 @@ local function buildStage()
 	turner:SetAllPoints(stage.model)
 	turner:SetFrameLevel(stage:GetFrameLevel() + 3)
 	turner:EnableMouse(true)
-	turner:SetScript("OnMouseDown", function(self) self.from = GetCursorPosition() end)
-	turner:SetScript("OnMouseUp", function(self) self.from = nil end)
+	turner:SetScript("OnMouseDown", function(self, button) if button ~= "RightButton" then self.from = GetCursorPosition() end end)
+	turner:SetScript("OnMouseUp", function(self, button)
+		self.from = nil
+		if button == "RightButton" and chosen then openMenu(chosen) end
+	end)
 	turner:SetScript("OnHide", function(self) self.from = nil end)
 	turner:SetScript("OnUpdate", function(self, elapsed)
 		if not self.from then
@@ -1161,15 +1237,26 @@ local function buildStage()
 		button:SetScript("OnLeave", function(self) self:SetAlpha(0.4) end)
 		return button
 	end
-	stage.facts = cornerButton(3)
+	stage.facts = cornerButton(4)
 	mark(stage.facts.art, INFO)
 	stage.facts:HookScript("OnEnter", showFacts)
 	stage.facts:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+	stage.link = cornerButton(3)
+	stage.link.art:SetSize(13, 13)
+	T.Icon(stage.link.art, "LinkOut.tga", "accent")
+	stage.link:SetScript("OnClick", function() if chosen then showLink(chosen) end end)
+	UI.AttachHint(stage.link, "Wowhead link", "Opens the link ready to copy.")
+	UI.RegisterRow(info, stage.link, "Wowhead link")
 	stage.gear = cornerButton(2)
 	mark(stage.gear.art, GEAR)
 	stage.gear:SetScript("OnClick", function() setup:Show(); paintSetup() end)
 	UI.AttachHint(stage.gear, "Stable options", "Change the background, or have random pick this mount more often.")
 	UI.RegisterRow(info, stage.gear, "Stable background and random chance")
+	-- Only while the Stable stands in for Blizzard's journal, as the way back.
+	stage.journal = cornerButton(5)
+	mark(stage.journal.art, BOOK, "MountNotes")
+	stage.journal:SetScript("OnClick", function() ns.MountJournalLink.Back() end)
+	UI.AttachHint(stage.journal, "Blizzard's mount journal", "Open the original, with your pets, toys and the rest of your collections.")
 	stage.fold = cornerButton(0)
 	stage.fold:SetScript("OnClick", function() Stable.SetFolded(not folded()) end)
 	UI.AttachHint(stage.fold, function() return folded() and "Unfold the stage" or "Fold the stage" end,
@@ -1192,10 +1279,7 @@ local function buildStage()
 	stage.where = stageButton(info, 1, openPlaces)
 	UI.AttachHint(stage.where, "Set where to ride", placesHint)
 	UI.RegisterRow(info, stage.where, "Set where to ride")
-	stage.hide = stageButton(info, 0, function(mount)
-		M.SetHidden(mount, not M.IsHidden(mount))
-		paint()
-	end)
+	stage.hide = stageButton(info, 0, toggleHidden)
 	UI.AttachHint(stage.hide, function() return chosen and M.IsHidden(chosen) and "Unbench mount" or "Bench mount" end, function()
 		return chosen and M.IsHidden(chosen) and "Put it back on the wheel, so Speedster can choose it for you again."
 			or "Take it off the wheel, so Speedster never chooses it for you."
@@ -1276,7 +1360,7 @@ local function buildBar()
 	bar.filters = filters
 	_G.SpeedsterMountFilterButton = filters
 
-	local search = searchBox(bar, BAR_H, "Search")
+	local search = searchBox(bar, BAR_H, "Search mounts")
 	search:SetPoint("RIGHT", filters, "LEFT", -6, 0)
 	search:SetScript("OnTextChanged", function(self)
 		local text = strtrim(self:GetText() or "")
@@ -1284,7 +1368,8 @@ local function buildBar()
 	end)
 	search:SetScript("OnEditFocusGained", paintBar)
 	search:SetScript("OnEditFocusLost", paintBar)
-	UI.AttachHint(search, "Search", "A mount's name or its family.")
+	UI.ClearButton(search)
+	UI.AttachHint(search, "Search mounts", "A mount's name or its family.")
 	bar.search = search
 	-- Another theme's window may have left a search running.
 	search:SetText(filter.text)

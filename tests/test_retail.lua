@@ -311,7 +311,88 @@ wheel.Point(256, both.angle); local far = wheel.Selected().mount
 eq(ns.Client.Able(near.type).fly or false, false, "the inner row stays on the ground")
 eq(ns.Client.Able(far.type).fly, true, "the outer row flies")
 eq(SpeedsterMountWheel:GetWidth() >= 2 * 282, true, "and clicks reach it")
+local heads = {}
+for _, band in ipairs(wheel.Bands()) do if band:IsShown() then heads[#heads + 1] = band.kind .. "=" .. tostring(band.text:GetText()) end end
+table.sort(heads)
+eq(#heads, 2, "both rows have a band: " .. table.concat(heads, ", "))
+contains(heads[1]:lower(), "fly", "one says flying"); contains(heads[2]:lower(), "ground", "one says ground")
 M.cfg().wheel_rows = false; wheel.Open(false)
 for _, entry in ipairs(wheel.Entries()) do eq(entry.near, nil, "one row when the setting's off") end
+
+-- Right-click, drag and links in the Stable ------------------------------------
+ns, HC, world, M = load("PALADIN", { mounts = {
+    [6] = { "Brown Horse", 230, true }, [230] = { "Big Battle Bear", 230, true }, [363] = { "Invincible", 424, false } } })
+HC.Settings:Show("Mounts", "Stable")
+St = ns.MountStable
+local menu, link, taken
+HC.Menu.Open = function(_, items) menu = {}; for _, item in ipairs(items) do if item.text then menu[item.text] = item end end end
+HC.Dialog.Link = function(_, spec) link = spec end
+C_Spell.PickupSpell = function(id) taken = id end
+local function tileFor(id)
+    for _, tile in ipairs(parts()) do if tile:IsShown() and tile.mount.id == id then return tile end end
+end
+local horse = tileFor(6)
+horse.scripts.OnClick(horse, "RightButton")
+summoned = {}
+menu["Ride now"].func(); eq(summoned[1], 6, "Ride now rides it")
+eq(next(M.data().rules), nil, "and remembers nothing")
+summoned = {}; state.moving = true; menu["Ride now"].func(); eq(#summoned, 0, "not on the move"); state.moving = false
+InCombatLockdown = function() return true end
+menu["Ride now"].func(); eq(#summoned, 0, "nor in combat")
+horse.scripts.OnDragStart(horse); eq(taken, nil, "no dragging in combat")
+InCombatLockdown = function() return false end
+horse.scripts.OnDragStart(horse); eq(taken, 600, "a drag picks up the mount's spell")
+menu.Favourite.func(); eq(M.IsFavourite(M.Find(6)), true, "the menu stars it"); menu.Favourite.func()
+eq(M.IsFavourite(M.Find(6)), false, "and unstars it")
+menu["Wowhead link"].func(); eq(link.url, "https://www.wowhead.com/spell=600", "the Retail link")
+eq(menu["Blizzard's mount journal"], nil, "no way back needed yet")
+St.SetFilter("owned", "MISSING")
+for _, mount in ipairs(M.Everyone()) do
+    if mount.id == 363 then
+        taken = nil
+        horse.scripts.OnDragStart({ mount = mount }); eq(taken, nil, "one you don't own stays put")
+        horse.scripts.OnClick({ mount = mount }, "RightButton")
+        eq(menu["Ride now"], nil, "nor can it be ridden"); eq(menu["Wowhead link"] ~= nil, true, "but has its link")
+    end
+end
+St.ClearFilters()
+local searchBar = select(2, St.Parts()).search
+searchBar:SetText("bear"); searchBar.scripts.OnTextChanged(searchBar, true)
+eq(#St.List(), 1, "a search narrows the list"); eq(searchBar.clear:IsShown(), true, "and shows its x")
+searchBar.clear.scripts.OnClick(searchBar.clear); searchBar.scripts.OnTextChanged(searchBar, true)
+eq(searchBar:GetText(), "", "the x empties the box"); eq(#St.List(), 2, "and the list comes back")
+
+-- Blizzard's mount journal --------------------------------------------------------
+local function later() local due = timers; timers = {}; for _, fn in ipairs(due) do fn() end end
+CollectionsJournal = CreateFrame("Frame"); CollectionsJournal:Hide()
+MountJournal = CreateFrame("Frame", nil, CollectionsJournal)
+MountJournal.MountButton = CreateFrame("Button", nil, MountJournal)
+HideUIPanel = function(frame) frame:Hide() end
+SetCollectionsJournalShown = function() CollectionsJournal:Show(); MountJournal:Hide(); MountJournal:Show() end
+local Journal = ns.MountJournalLink
+Journal.watcher.scripts.OnEvent(Journal.watcher, "ADDON_LOADED", "Blizzard_Collections")
+eq(Journal.button ~= nil, true, "the journal gets a button")
+HC.Settings:Hide(); SetCollectionsJournalShown(true, 1); later()
+eq(CollectionsJournal:IsShown(), true, "by default Blizzard's journal opens as ever")
+eq(Journal.button:IsShown(), true, "with the button")
+Journal.button.scripts.OnClick(Journal.button)
+eq(CollectionsJournal:IsShown(), false, "which swaps it"); eq(HC.Settings:IsShown(), true, "for the Stable")
+HC.Settings:Hide(); M.cfg().journal = "STABLE"; St.Relayout()
+eq(St.Parts().journal:IsShown(), true, "standing in, the Stable shows the way back")
+SetCollectionsJournalShown(true, 1); later()
+eq(CollectionsJournal:IsShown(), false, "the Stable can stand in"); eq(HC.Settings:IsShown(), true, "and opens instead")
+SetCollectionsJournalShown(true, 1); later()
+eq(HC.Settings:IsShown(), false, "the same key closes it again"); eq(CollectionsJournal:IsShown(), false, "and nothing's left open")
+HC.Settings:Show("Mounts", "Stable"); Journal.Back(); later()
+eq(CollectionsJournal:IsShown(), true, "Back opens Blizzard's"); eq(HC.Settings:IsShown(), false, "and puts the Stable away")
+CollectionsJournal:Hide(); CollectionsJournal.scripts.OnHide(CollectionsJournal)
+SetCollectionsJournalShown(true, 1); later()
+eq(HC.Settings:IsShown(), true, "just the once"); HC.Settings:Hide()
+InCombatLockdown = function() return true end
+SetCollectionsJournalShown(true, 1); later()
+eq(CollectionsJournal:IsShown(), true, "in combat it's left alone"); InCombatLockdown = function() return false end
+CollectionsJournal:Hide(); M.cfg().journal = "NONE"; SetCollectionsJournalShown(true, 1); later()
+eq(Journal.button:IsShown(), false, "turned off, the button goes"); eq(CollectionsJournal:IsShown(), true, "and Blizzard's stays")
+CollectionsJournal, MountJournal = nil, nil
 
 print("test_retail: ok")
