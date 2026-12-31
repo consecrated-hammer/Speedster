@@ -10,15 +10,15 @@ Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https:
 
 ---
 
-Speedster builds a movement macro for your class from the spells you know, and puts it on one key. Press it and you get the fastest way to move for where you are. It works on Retail and WoW Forever, and was originally inspired by MountsJournal's keybindable movement macro.
+Speedster puts your fastest way to get around on one key. Press it and you get the right mount, form or spell for where you are, built from the mounts you own and the spells you know. It works on Retail and WoW Forever, and was originally inspired by MountsJournal's keybindable movement macro.
 
 ## What it does
 
+- **Rides your mounts.** Tap the key while standing outdoors to mount, and tap again to get off. Hold it to open the mount wheel. Speedster learns which mount you like where.
 - **Builds the macro for you**, from your class and known spells, and rebuilds it when you learn something new.
 - **Picks the right form for druids.** Aquatic Form while swimming, Cat Form indoors, and Travel Form outdoors (or Flight Form where you can fly, once you have it).
 - **Cats get a second gear.** In Cat Form outdoors, attempt Dash once, then press again for Travel Form (or Flight Form where allowed). Outside combat, an unavailable Dash is skipped immediately; during combat, a failed Dash still lets the next press advance. The key and floating button share the step, which resets when you leave Cat. Requires learned/enabled travel and Dash; indoors or without travel, the existing Cat/Dash action remains. Swimming and falling priorities stay intact. Turn Use Dash in Cat Form off for ordinary form selection.
 - **Covers the other speed classes too:** Shaman Ghost Wolf, Hunter Aspect of the Cheetah, Rogue Sprint and Mage Blink.
-- **Rides your mounts.** Tap the key while standing outdoors to mount, and tap again to get off. Hold it to open the mount wheel. Speedster learns which mount you like where.
 - **Extra movement keys.** Spells you know from the list below each get their own key, so they don't fight with the main one:
   - Druid Dash
   - Hunter Aspect of the Pack (with a daze warning)
@@ -45,8 +45,9 @@ Drag the grip above the icons to move the bar. **Visibility > Preview reminder
 bar** lets you position it while standing still, and the controls there set
 the direction, icon size and grip visibility.
 
-With Masque enabled, **Visibility** can skin the floating button and the
-movement reminders independently. Choose their skins in `/msq`.
+**Visibility** has a set of icon styles for the floating button and the movement
+reminders, such as Soft, Thin and Class colour. With Masque enabled, it can skin
+each of them independently. Choose their skins in `/msq`.
 
 ## Mounts
 
@@ -60,13 +61,15 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Right-click a mount to ride it straight away, or for the same choices in a menu. Drag one to an action bar to keep it handy, or click the link icon for its Wowhead page, ready to copy.
 - **Blizzard's mount journal.** It gets a button to the Stable. Under **Mounts > Riding > Mount journal** you can have the Stable open in its place, with an icon on the stage to go back.
+- **Icons or cards.** The icon beside the sort switches between a compact icon grid and cards. Retail starts on icons and WoW Forever on cards.
+- **Repairs on the road (Retail).** Under **Mounts > Riding > Repairs**, turn on **Repair mount when worn** and choose the mount and how worn your gear gets first. The speed key then rides that mount ahead of your usual one until you've repaired. It starts off, at 30%.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
 - **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are. If you can't ride it yet, it says what you still need.
 - **At a glance.** Point at the "i" for a mount's type, speed, family, faction and expansion. For your own it adds your rides, its share of random picks, and where it came from.
-- **Saving up.** The **Riding** tab shows your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount.
+- **Saving up (WoW Forever).** The **Riding** tab shows your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
-- **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get, with the price, who sells them, and only the requirements you haven't met. Each card has the first thing in your way. Point at the price for your reputation discount, and click the seller for a pin on your map.
-- **Out of reach.** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, the original epics retired back in patch 1.4, and ones that aren't in Forever yet. Each says which.
+- **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get. On Retail that's with where each one comes from. On WoW Forever you also get the price, who sells them, and only the requirements you haven't met. Each card has the first thing in your way. Point at the price for your reputation discount, and click the seller for a pin on your map.
+- **Out of reach (WoW Forever).** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, the original epics retired back in patch 1.4, and ones that aren't in Forever yet. Each says which.
 - **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for collection, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
 
 The **Mounts** page has it all: the default choice, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, benched mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
@@ -126,6 +129,7 @@ preference remains available to switch off if spell data is temporarily missing.
   does not fall back to a class spell on that same press.
 
 - **Hide on flights** is on the Visibility page and starts on. The floating button hides from takeoff to landing on a flight path, then comes back.
+- **Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
 - Lost a setting? Type in the search box at the top of the settings window.
 
 ## Limits
