@@ -12,6 +12,10 @@ Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https:
 
 Speedster puts your fastest way to get around on one key. Press it and you get the right mount, form or spell for where you are, built from the mounts you own and the spells you know. It works on Retail and WoW Forever, and was originally inspired by MountsJournal's keybindable movement macro.
 
+![The mount wheel, with a family of sabers fanned out](.github/images/mount-wheel.png)
+
+![The Stable on Retail, with a mount on its stage above the icon grid](.github/images/stable.jpg)
+
 ## What it does
 
 - **Rides your mounts.** Tap the key while standing outdoors to mount, and tap again to get off. Hold it to open the mount wheel. Speedster learns which mount you like where.
