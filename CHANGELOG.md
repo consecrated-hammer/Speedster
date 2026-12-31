@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.2] - 2027-01-01
+
+- **General tweaks.** A new scene for the Castle theme.
+
 ## [2.1.1] - 2026-12-31
 
 - **General tweaks.** More little scenes in the settings window themes.
