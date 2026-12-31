@@ -58,6 +58,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "2.1.1", date = "2026-12-31", items = {
+        { title = "General tweaks", text = "More little scenes in the settings window themes.", kind = "improved" },
+    } },
     { version = "2.1.0", date = "2026-12-31", items = ns.Client.retail and {
         { title = "Speedster rides on Retail", text = "Tap your speed key to mount up, or for your class's best dash on the move. Hold it for the mount wheel.", kind = "new", page = "Mounts", tab = "Riding" },
         { title = "Patch-up on the go", text = "Name a repair mount and it turns up when your gear wears thin.", kind = "new", page = "Mounts", tab = "Riding" },

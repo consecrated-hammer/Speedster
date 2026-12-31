@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.1] - 2026-12-31
+
+- **General tweaks.** More little scenes in the settings window themes.
+
 ## [2.1.0] - 2026-12-31
 
 - **Speedster rides on Retail.** Tap your speed key to mount up, or for your class's best dash on the move. The mount wheel and the Stable came along too.
