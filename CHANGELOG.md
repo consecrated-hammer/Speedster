@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.0] - 2027-01-01
+
+- **Pick a theme by group.** The Theme list is sorted into General, Races and Seasonal, and you can have a random one from a single group.
+
 ## [2.1.2] - 2027-01-01
 
 - **General tweaks.** New scenes for the themes.

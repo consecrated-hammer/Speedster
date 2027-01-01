@@ -253,7 +253,7 @@ do
     equal(W.frame ~= nil and W.frame.shown, true, "What's new shows after the update")
     assert(wow.FindText("Speedster 1.7.0"), "it lists 1.7.0")
     assert(wow.FindButton("Open Visibility"), "a button opens Visibility")
-    equal(saved.hammerCore.whatsNewSeen, "2.1.2", "showing records the version")
+    equal(saved.hammerCore.whatsNewSeen, "2.2.0", "showing records the version")
     assert(HC.Commands.byName.whatsnew, "/speedster whatsnew is registered")
 
     local fresh = {}

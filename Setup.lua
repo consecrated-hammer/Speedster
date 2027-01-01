@@ -58,6 +58,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "2.2.0", date = "2027-01-01", items = {
+        { title = "Pick a theme by group", text = "The Theme list is sorted into General, Races and Seasonal, and you can have a random one from a single group.", kind = "improved" },
+    } },
     { version = "2.1.2", date = "2027-01-01", items = {
         { title = "General tweaks", text = "New scenes for the themes.", kind = "improved" },
     } },
