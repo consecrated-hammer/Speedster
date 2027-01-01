@@ -808,6 +808,14 @@ do
     contains(card.trainer:GetText(), "Ultham Ironhorn", "and your own trainer")
     eq(card.quest:IsShown(), false, "no class quest for this one")
     contains(card.hcHint(), "90 gold once you're Honored with ", "the discount is in the tooltip")
+    eq(card.offer:GetText(), "90 gold at Honored", "and on the card")
+    local was = state.race
+    state.race = "Skyborne"
+    card:GetScript("OnEvent")(card, "PLAYER_MONEY")
+    eq(card.price:GetText() .. ", " .. card.offer:GetText(), "90 gold, 10% off", "Skyborne pay less at any standing")
+    eq(card.hcHint(), "100 gold, less 10% for Skyborne.", "and the tooltip says why")
+    eq(card.bar.label:GetText(), "50%", "with the bar to match")
+    state.race = was
     purse = 5000 * 10000
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
     eq(card.bar.label:GetText(), "100%", "looting moves the bar, and it stops at full")
@@ -816,6 +824,7 @@ do
     C_Reputation.GetFactionDataByID = function() return { reaction = 6 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
     eq(card.name:GetText() .. ", " .. card.price:GetText(), "Journeyman Riding, 900 gold", "then the one after, less your discount")
+    eq(card.offer:GetText(), "10% off", "which the card mentions")
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
     eq(card.name:GetText(), "Every riding skill learned", "and says when there are none left")

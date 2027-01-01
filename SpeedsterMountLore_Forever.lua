@@ -213,7 +213,9 @@ local function sourceOf(id)
 end
 
 -- Learning to ride. Prices, levels and trainers are the same for every race;
--- Honored with your own race's faction takes 10% off.
+-- Honored with your own race's faction takes 10% off. Skyborne get that from
+-- Genn at any standing: Blizzard's 19 November 2026 hotfix only mentions
+-- Honored, but players pay the lower price without it.
 local RIDING = { { rank = 75, name = "Apprentice", gold = 100, level = 40 }, { rank = 150, name = "Journeyman", gold = 1000, level = 60 } }
 local TRAINERS = {
 	Human = { 72, "Randal Hunter, Eastvale in Elwynn Forest" }, Dwarf = { 47, "Ultham Ironhorn, Amberstill Ranch in Dun Morogh" },
@@ -275,11 +277,13 @@ function Lore.Riding(mount)
 	local trainer = TRAINERS[race()] or SKYBORNE[side() or ""]
 	local now = trainer and reaction(trainer[1])
 	local pay, hint = discounted(full, trainer and trainer[1], now ~= nil and now >= HONORED)
+	if race() == "Skyborne" then pay, hint = full * 0.9, gold(full) .. ", less 10% for Skyborne." end
 	local money = GetMoney and GetMoney()
 	if type(money) ~= "number" or secret(money) then money = nil end
 	return {
 		name = table.concat(names, " and ") .. " Riding", last = names[#names] .. " Riding",
-		price = gold(pay), hint = hint, level = level, young = levelBelow(level),
+		price = gold(pay), hint = hint,
+		offer = pay < full and "10% off" or trainer and gold(full * 0.9) .. " at Honored" or nil, level = level, young = levelBelow(level),
 		saved = money and gold(money / 10000), part = money and math.min(1, money / 10000 / pay),
 		trainer = trainer and trainer[2], quest = TAUGHT[select(2, UnitClass("player"))] or false,
 	}

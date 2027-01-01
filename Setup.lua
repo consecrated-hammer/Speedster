@@ -60,6 +60,7 @@ end
 local WHATS_NEW = {
     { version = "2.2.0", date = "2027-01-01", items = {
         { title = "Theme gallery", text = "Pick your theme from pictures on the new Themes page, or have a random one from just one group.", kind = "improved" },
+        { title = "Riding discounts", text = "The riding skill card shows your 10% off, and Skyborne get it at any standing.", kind = "improved", client = "forever" },
     } },
     { version = "2.1.2", date = "2027-01-01", items = {
         { title = "General tweaks", text = "New scenes for the themes.", kind = "improved" },
