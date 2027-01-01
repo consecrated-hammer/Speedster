@@ -133,7 +133,7 @@ preference remains available to switch off if spell data is temporarily missing.
   does not fall back to a class spell on that same press.
 
 - **Hide on flights** is on the Visibility page and starts on. The floating button hides from takeoff to landing on a flight path, then comes back.
-- **Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
+- **Themes**, in the settings menu, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
 - Lost a setting? Type in the search box at the top of the settings window.
 
 ## Limits
