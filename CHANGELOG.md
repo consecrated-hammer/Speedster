@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.1] - 2027-01-01
+
+- **Class mounts on Retail.** Mounts for other classes move to Out of reach, and ones that need a profession say so.
+
 ## [2.2.0] - 2027-01-01
 
 - **Theme gallery.** Pick your theme from pictures on the new Themes page, or have a random one from just one group.

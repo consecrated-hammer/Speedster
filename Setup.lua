@@ -58,6 +58,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
+    { version = "2.2.1", date = "2027-01-01", items = {
+        { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },
+    } },
     { version = "2.2.0", date = "2027-01-01", items = {
         { title = "Theme gallery", text = "Pick your theme from pictures on the new Themes page, or have a random one from just one group.", kind = "improved" },
         { title = "Riding discounts", text = "The riding skill card shows your 10% off, and Skyborne get it at any standing.", kind = "improved", client = "forever" },
@@ -99,7 +102,7 @@ local WHATS_NEW = {
         { title = "Ready when you are", text = "Dash and the Stopwatch can pop up while you’re running and ready to use. Click either icon to use its action. Drag the gold grip to move the bar, or preview it under Visibility.", kind = "new", page = "Visibility" },
     } },
     { version = "1.4.4", date = "2026-11-17", items = {
-        { title = "Cats get a second gear", text = "Dash once, then press again for your outdoor form. Outside combat, Dash on cooldown is skipped; during combat, a failed Dash no longer traps the next press. The key and floating button share the step.", kind = "fixed", page = "Speed" },
+        { title = "Cats get a second gear", text = "Dash once, then press again for your outdoor form. Outside combat, Dash on cooldown is skipped; during combat, a failed Dash no longer traps the next press. The key and floating button share the step.", kind = "fix", page = "Speed" },
     } },
     { version = "1.4.3", date = "2026-11-15", items = {
         { title = "Zoom, without the furniture", text = "The on-screen speed button starts off for new settings. Enable it on Visibility if you want it; existing choices are kept.", page = "Visibility", kind = "improved" },

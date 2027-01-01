@@ -126,7 +126,7 @@ function M.Collected()
 	if collected then return collected end
 	local list = {}
 	for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
-		local listed = not (D.retail and ns.MountLore.NOT_A_MOUNT[id])
+		local listed = not D.retail or not ns.MountLore.NOT_A_MOUNT[id] and ns.MountLore.Obtainable(id)
 		local mount = listed and readMount(id, practice ~= nil and not M.PracticeOwn())
 		if mount then
 			mount.missing, mount.borrowed = nil, mount.missing -- practice lends you the ones you don't own
@@ -152,7 +152,11 @@ function M.Everyone()
 				local mount = ns.MountLore.Obtainable(id) and readMount(id, true)
 				if not mount then
 					mount = readMount(id, true, true)
-					if mount then mount.unreachable = true end
+					if mount then
+						mount.unreachable = true
+						-- The account has it, but it's another class's to ride.
+						if D.retail and not mount.missing and not ns.MountLore.Obtainable(id) then mount.missing, mount.owned = true, true end
+					end
 				end
 				if mount and mount.missing then list[#list + 1] = mount end
 			end
@@ -818,6 +822,11 @@ function M.Ride(mount)
 		if InCombatLockdown() then why = "you can mount after combat."
 		elseif moving() then why = "stand still to mount."
 		elseif inForm() then why = "leave your form first, then mount."
+		elseif C_MountJournal.GetMountUsabilityByID then
+			local usable, reason = C_MountJournal.GetMountUsabilityByID(mount.id, true)
+			if not secret(usable) and not usable then
+				why = not secret(reason) and type(reason) == "string" and reason ~= "" and reason or "you can't ride that one right now."
+			end
 		end
 	end
 	if why then ns.HammerCore.Print(why); return false end

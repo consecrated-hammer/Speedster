@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Sort Retail's mounts into Speedster's families, from the model each one uses.
+"""Sort Retail's mounts into Speedster's families, from the model each one uses,
+and list the ones only some characters can ride.
 
     python3 tools/retail_mounts.py CACHE_DIR [--list FAMILY] [--write]
 
@@ -12,7 +13,7 @@ import argparse, collections, csv, pathlib, re, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "SpeedsterMountFamilies_Retail.lua"
-TABLES = ("Mount", "MountXDisplay", "CreatureDisplayInfo", "CreatureModelData")
+TABLES = ("Mount", "PlayerCondition", "MountXDisplay", "CreatureDisplayInfo", "CreatureModelData")
 LISTFILE = "https://github.com/wowdev/wow-listfile/releases/latest/download/community-listfile.csv"
 
 # Folders whose names fool the rules below, checked by eye.
@@ -101,6 +102,28 @@ def mounts(cache):
         yield int(r["ID"]), r["Name_lang"], looks.get(r["ID"], "?")
 
 
+CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK",
+           "DRUID", "DEMONHUNTER", "EVOKER")
+
+
+def locks(cache):
+    """Mounts kept to one class, and those that need a profession (a skill line)."""
+    conditions = {r["ID"]: r for r in rows(cache, "PlayerCondition")}
+    classes, skills = collections.defaultdict(list), collections.defaultdict(list)
+    for r in rows(cache, "Mount"):
+        condition = conditions.get(r["PlayerConditionID"])
+        if not condition:
+            continue
+        mask = int(condition["ClassMask"])
+        if mask:
+            if mask & (mask - 1):
+                raise SystemExit(f"{r['Name_lang']} is for more than one class, which Speedster can't say yet")
+            classes[CLASSES[mask.bit_length() - 1]].append(int(r["ID"]))
+        elif int(condition["SkillID_0"]):
+            skills[int(condition["SkillID_0"])].append(int(r["ID"]))
+    return classes, skills
+
+
 def family(mount, folder):
     if mount in BY_ID:
         return BY_ID[mount]
@@ -131,6 +154,11 @@ def main():
                  "-- Made by tools/retail_mounts.py from each mount's 3D model. Don't edit by hand.",
                  "ns.MountFamilies = {"]
         lines += [f'\t{name} = "{" ".join(str(m[0]) for m in sorted(found[name]))}",' for name in ORDER]
+        classes, skills = locks(args.cache)
+        lines += ["}", "", "-- Mounts only one class can ride, though the whole account owns them.", "ns.MountClasses = {"]
+        lines += [f'\t{name} = "{" ".join(map(str, sorted(classes[name])))}",' for name in CLASSES if classes[name]]
+        lines += ["}", "", "-- Mounts that need a profession, by its skill line.", "ns.MountSkills = {"]
+        lines += [f'\t[{skill}] = "{" ".join(map(str, sorted(ids)))}",' for skill, ids in sorted(skills.items())]
         OUT.write_text("\n".join(lines + ["}", ""]))
 
 

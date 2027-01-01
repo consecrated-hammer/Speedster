@@ -252,10 +252,39 @@ for _, mount in ipairs(M.Everyone()) do
     eq(mount.id ~= 1578, true, "abilities stay out of the Stable")
 end
 
+-- Owned by the account, but not for this character ------------------------------
+local shared = { [6] = { "Brown Horse", 230, true }, [83] = { "Dreadsteed", 230, true },
+    [931] = { "Netherlord's Accursed Wrathsteed", 424, false }, [205] = { "Flying Machine", 424, true } }
+LOCALIZED_CLASS_NAMES_MALE = { WARLOCK = "Warlock" }
+local trades = {}
+GetProfessions = function() return trades[1] and 1, trades[2] and 2 end
+GetProfessionInfo = function(index) return "Trade", 1, 1, 1, 0, 0, trades[index] end
+local function inStable(id) for _, mount in ipairs(M.Everyone()) do if mount.id == id then return mount end end end
+ns, HC, world, M = load("DRUID", { mounts = shared })
+eq(M.Find(83), nil, "a warlock's mount isn't a druid's"); eq(M.Find(6) ~= nil, true, "a plain horse is")
+for _, mount in ipairs(M.Usable(true, true)) do eq(mount.id ~= 83, true, "so it's never picked") end
+local steed = inStable(83)
+eq(steed.unreachable and steed.missing, true, "it's out of reach")
+eq(select(2, ns.MountLore.Why(steed)), "Owned, Warlock only", "and says who it's for"); eq(select(3, ns.MountLore.Why(steed)), true, "with a lock")
+eq(ns.MountLore.Why(inStable(931)), "Warlock only", "one nobody has earned only says that")
+local flyer = M.Find(205)
+eq(ns.MountLore.Get(flyer).short, "Needs Engineering", "an engineer's mount says what it needs"); eq(ns.MountLore.Get(M.Find(6)).short, nil, "a horse needs nothing")
+trades = { 202 }; eq(ns.MountLore.Get(flyer).short, nil, "an engineer is fine"); trades = { 197, 202 }; eq(ns.MountLore.Get(flyer).short, nil, "second trade too")
+trades = {}
+local said
+HC.Print = function(text) said = text end
+state.usable[205] = false; eq(M.Ride(flyer), false, "Ride now stops"); contains(said, "can't ride that one", "and says so")
+C_MountJournal.GetMountUsabilityByID = function() return false, "Requires Engineering (1)" end
+M.Ride(flyer); eq(said, "Requires Engineering (1)", "in the game's words when it has some"); eq(#summoned, 0, "nothing is summoned")
+HC.Settings:Show("Mounts", "Stable"); eq(S.pageErrors(HC), "", "the Stable builds"); ns.MountStable.SetFilter("owned", "unreachable")
+eq(S.pageErrors(HC), "", "and shows what's out of reach"); eq(#ns.MountStable.List(), 2, "both warlock mounts")
+ns, HC, world, M = load("WARLOCK", { mounts = shared })
+eq(M.Find(83) ~= nil, true, "a warlock keeps theirs"); eq(inStable(931).unreachable, nil, "and can still earn the rest")
+
 -- A big collection --------------------------------------------------------------
 local many, TYPES = {}, { 230, 424, 402, 254, 407 }
-for id = 1, 1200 do many[id] = { ("Mount %04d"):format(id), TYPES[id % 5 + 1], id % 2 == 0 } end
-for id in pairs({ [1578] = 1 }) do many[id] = nil end
+-- Numbered past the real ones, so none of them is a class mount.
+for id = 1, 1200 do many[id + 20000] = { ("Mount %04d"):format(id), TYPES[id % 5 + 1], id % 2 == 0 } end
 ns, HC, world, M = load("PALADIN", { mounts = many })
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "a thousand mounts open")

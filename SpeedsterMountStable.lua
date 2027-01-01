@@ -1113,7 +1113,7 @@ function openMenu(mount)
 	local function add(text, func, checked) items[#items + 1] = { text = text, func = func, checked = checked } end
 	if mount.missing then
 		if stage.at then add("Show the seller on your map", showOnMap)
-		else items[2] = { text = "Not in your stable yet", disabled = true } end
+		else items[2] = { text = mount.owned and select(2, ns.MountLore.Why(mount)) or "Not in your stable yet", disabled = true } end
 	else
 		add("Ride now", function() M.Ride(mount) end)
 		items[#items + 1] = { separator = true }
