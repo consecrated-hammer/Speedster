@@ -59,7 +59,7 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.2.0", date = "2027-01-01", items = {
-        { title = "Pick a theme by group", text = "The Theme list is sorted into General, Races and Seasonal, and you can have a random one from a single group.", kind = "improved" },
+        { title = "Theme gallery", text = "Pick your theme from pictures on the new Themes page, or have a random one from just one group.", kind = "improved" },
     } },
     { version = "2.1.2", date = "2027-01-01", items = {
         { title = "General tweaks", text = "New scenes for the themes.", kind = "improved" },

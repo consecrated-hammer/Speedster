@@ -2,7 +2,7 @@
 
 ## [2.2.0] - 2027-01-01
 
-- **Pick a theme by group.** The Theme list is sorted into General, Races and Seasonal, and you can have a random one from a single group.
+- **Theme gallery.** Pick your theme from pictures on the new Themes page, or have a random one from just one group.
 
 ## [2.1.2] - 2027-01-01
 
