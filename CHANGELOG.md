@@ -2,7 +2,7 @@
 
 ## [2.1.2] - 2027-01-01
 
-- **General tweaks.** A new scene for the Castle theme.
+- **General tweaks.** New scenes for the themes.
 
 ## [2.1.1] - 2026-12-31
 

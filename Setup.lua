@@ -59,7 +59,7 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.1.2", date = "2027-01-01", items = {
-        { title = "General tweaks", text = "A new scene for the Castle theme.", kind = "improved" },
+        { title = "General tweaks", text = "New scenes for the themes.", kind = "improved" },
     } },
     { version = "2.1.1", date = "2026-12-31", items = {
         { title = "General tweaks", text = "More little scenes in the settings window themes.", kind = "improved" },
