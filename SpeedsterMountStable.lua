@@ -253,8 +253,14 @@ local function paintNotes(mount)
 		text.chance = chance > 1 and ("%dx as likely when random"):format(chance) or nil
 	end
 	if stage.riding and text.needs then
-		tip.needs = ("%s costs %s%s.\nClick to see how you're going on the Riding tab."):format(stage.riding.name, stage.riding.price,
-			stage.riding.saved and ", and you have " .. stage.riding.saved or "")
+		local riding = stage.riding
+		if riding.quest then
+			tip.needs = riding.name .. ". " .. riding.quest.hint
+		else
+			tip.needs = ("%s costs %s%s."):format(riding.name, riding.price,
+				riding.saved and ", and you have " .. riding.saved or "")
+		end
+		tip.needs = tip.needs .. "\nClick to see how you're going on the Riding tab."
 	end
 	-- With no lock, the words start where the icon would have.
 	local needs = stage.notes.needs

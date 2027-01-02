@@ -57,7 +57,7 @@ second line shows while practice mode is on, with **Exit practice**.
 | Tab | Control | Persistence and default |
 | --- | --- | --- |
 | All three | Try the wheel link, right of the tabs | Not a setting; shows once the character has riding and a mount |
-| Riding | Riding skill card: next skill, price, gold saved, level, trainer | Not a setting; gone once every skill is learned |
+| Riding | Riding skill card: next skill, class quest and level progress or trainer price and gold saved | Not a setting; gone once every skill is learned |
 | Riding | Ride mounts with the speed key | `enabled`, on |
 | Riding | Tap again to dismount | `dismount`, on |
 | Riding | Copy your target's mount | `copy`, on |

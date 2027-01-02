@@ -2,6 +2,7 @@
 
 ## [2.2.1] - 2027-01-01
 
+- **Keep your gold (Forever).** Paladins and warlocks see their class quest, its cost and their progress towards level 40 or 60. Pick Train instead for the trainer price and location.
 - **Class mounts on Retail.** Mounts for other classes move to Out of reach, and ones that need a profession say so.
 
 ## [2.2.0] - 2027-01-01

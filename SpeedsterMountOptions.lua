@@ -37,14 +37,13 @@ local function offer(panel)
     ns.MountOffer = link -- for the tests
 end
 
--- What the next riding skill costs and how close your gold is. It's gone from
--- the page once you've learned them all.
+-- Show the class quest first, with the usual trainer and savings a click away.
 local function saving(panel, y)
     local first = ns.MountLore.Riding()
     if not first then return y end
     _, y = Choices.Header(panel, "Riding skill", y, NOTES, COIN)
     local card
-    card, y = UI.Card(panel, y, first.quest and 126 or 100) -- a line for the free class quest
+    card, y = UI.Card(panel, y, first.quest and 126 or 100)
     local art = card:CreateTexture(nil, "BORDER")
     art:SetPoint("TOPRIGHT", -1, -1)
     art:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -83,28 +82,44 @@ local function saving(panel, y)
         return text
     end
     card.gold, card.level, card.trainer = fact(NOTES, COIN), fact(NOTES, LOCK), fact(MARKS, PIN)
-    card.quest = fact(NOTES, GIFT, -94)
-    card.quest:SetText("Your class quest teaches it for free")
-
+    card.quest = fact(NOTES, GIFT)
+    local training, previous
     local function paint()
         local skill = ns.MountLore.Riding()
+        local quest = skill and skill.quest
+        if previous ~= (quest and quest.from) then training = false end
+        previous = quest and quest.from
+        local route = not training and quest
+        card.train:SetShown(quest ~= nil)
+        card.train:SetText(training and "Back to class quest" or "Train instead")
         card.name:SetText(skill and skill.name or "Every riding skill learned")
-        card.price:SetText(skill and skill.price or "")
-        card.offer:SetText(skill and skill.offer or "")
-        local part = skill and skill.part
+        card.price:SetText(route and route.price or skill and skill.price or "")
+        card.offer:SetText(not route and skill and skill.offer or "")
+        local part, label
+        if route then
+            if route.progress then
+                part = route.progress / skill.level
+                label = ("%d / %d"):format(route.progress, skill.level)
+            end
+        elseif skill and skill.part then
+            part = skill.part
+            label = ("%d%%"):format(math.floor(part * 100))
+        end
         bar:SetShown(part ~= nil)
-        bar.label:SetText(part and ("%d%%"):format(math.floor(part * 100)) or "")
+        bar.label:SetText(label or "")
         if part then
             bar.fill:SetShown(part > 0)
             bar.fill:SetWidth(math.max(1, (bar:GetWidth() - 2) * part))
         end
-        card.gold:SetText(skill and skill.saved and skill.saved:gsub(" gold$", "") .. " / " .. skill.price or "")
-        card.level:SetText(skill and (skill.young and "|cffff8c7aNeeds level %d|r" or "Level %d"):format(skill.level) or "")
+        card.quest:SetText(route and route.label or "")
+        card.gold:SetText(not route and skill and skill.saved and skill.saved:gsub(" gold$", "") .. " / " .. skill.price or "")
+        card.level:SetText(not route and skill and (skill.young and "|cffff8c7aNeeds level %d|r" or "Level %d"):format(skill.level) or "")
         Choices.Icon(card.level.icon, NOTES, skill and skill.young and LOCK or TICK)
-        card.trainer:SetText(skill and skill.trainer or "")
+        card.trainer:SetText(route and route.from or skill and skill.trainer or "")
         local before
-        for _, text in ipairs({ card.gold, card.level, card.trainer }) do
+        for _, text in ipairs({ card.quest, card.gold, card.level, card.trainer }) do
             local shown = (text:GetText() or "") ~= ""
+            text:SetShown(shown)
             text.icon:SetShown(shown)
             if shown then
                 text.icon:ClearAllPoints()
@@ -113,13 +128,16 @@ local function saving(panel, y)
                 before = text
             end
         end
-        local quest = skill and skill.quest or false
-        card.quest:SetShown(quest)
-        card.quest.icon:SetShown(quest)
     end
+    card.train = UI.Link(card, "Train instead", function()
+        training = not training
+        paint()
+    end, "GameFontHighlight")
+    card.train:SetPoint("TOPLEFT", 14, -94)
     card:EnableMouse(true)
     UI.AttachHint(card, "Riding skill", function()
         local skill = ns.MountLore.Riding()
+        if skill and skill.quest and not training then return skill.quest.hint end
         return skill and skill.hint or "You can ride every mount you own."
     end)
     UI.RegisterRow(panel, card, "Riding skill cost and savings")

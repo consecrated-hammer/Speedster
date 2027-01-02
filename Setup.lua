@@ -59,6 +59,7 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.2.1", date = "2027-01-01", items = {
+        { title = "Keep your gold", text = "Paladins and warlocks can see their riding quests and how many levels are left on the Riding tab.", kind = "improved", client = "forever" },
         { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },
     } },
     { version = "2.2.0", date = "2027-01-01", items = {

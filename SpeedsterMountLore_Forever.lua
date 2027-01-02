@@ -186,11 +186,11 @@ add({ 3130 }, { cost = "A Forever upgrade, Skyborne Epic Pack or higher", from =
 
 local QUEST = "A class quest"
 add({ 17 }, { class = "WARLOCK", cost = QUEST, level = 40, from = "Strahad Farsan, Ratchet" })
-add({ 83 }, { class = "WARLOCK", cost = "A long class quest, with materials to buy", level = 60, from = "Mor'zul Bloodbringer, Burning Steppes", at = { 1428, 12.6, 31.6 } })
+add({ 83 }, { class = "WARLOCK", questPrice = "Materials to buy", cost = "A long class quest, with materials to buy", level = 60, from = "Mor'zul Bloodbringer, Burning Steppes", at = { 1428, 12.6, 31.6 } })
 add({ 41 }, { class = "PALADIN", side = "Alliance", cost = QUEST, level = 40, from = "Duthorian Rall, Cathedral of Light in Stormwind" })
-add({ 84 }, { class = "PALADIN", side = "Alliance", cost = "A long class quest, 350 gold and materials", level = 60, from = "Lord Grayson Shadowbreaker, Stormwind" })
+add({ 84 }, { class = "PALADIN", side = "Alliance", questPrice = "350 gold and materials", cost = "A long class quest, 350 gold and materials", level = 60, from = "Lord Grayson Shadowbreaker, Stormwind" })
 add({ 2923 }, { class = "PALADIN", side = "Horde", cost = QUEST, level = 40, from = "Danitha Morr, Tirisfal Glades", at = { 1420, 22.0, 44.6 } })
-add({ 3001 }, { class = "PALADIN", side = "Horde", cost = "A long class quest, 350 gold and materials", level = 60, from = "Danitha Morr, Tirisfal Glades", at = { 1420, 22.0, 44.6 } })
+add({ 3001 }, { class = "PALADIN", side = "Horde", questPrice = "350 gold and materials", cost = "A long class quest, 350 gold and materials", level = 60, from = "Danitha Morr, Tirisfal Glades", at = { 1420, 22.0, 44.6 } })
 
 local STANDINGS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 local HONORED, EXALTED = 6, 8
@@ -202,9 +202,14 @@ local function side() return UnitFactionGroup and UnitFactionGroup("player") or 
 
 local function race() return UnitRace and select(2, UnitRace("player")) or "" end
 
-local function levelBelow(level)
+local function playerLevel()
 	local mine = UnitLevel and UnitLevel("player")
-	return type(mine) == "number" and not secret(mine) and mine < level
+	if type(mine) == "number" and not secret(mine) and mine > 0 then return mine end
+end
+
+local function levelBelow(level)
+	local mine = playerLevel()
+	return mine and mine < level or false
 end
 
 local function sourceOf(id)
@@ -224,7 +229,23 @@ local TRAINERS = {
 	Tauren = { 81, "Kar Stormsinger, Bloodhoof Village in Mulgore" }, Scourge = { 68, "Velma Warnam, Brill in Tirisfal Glades" },
 }
 local SKYBORNE = { Alliance = { 2779, GENN }, Horde = { 2778, GENN } }
-local TAUGHT = { PALADIN = true, WARLOCK = true } -- their mount quests teach riding
+-- The same mount quests teach the matching riding skill.
+local function ridingQuest(level)
+	local _, class = UnitClass("player")
+	if class ~= "PALADIN" and class ~= "WARLOCK" then return end
+	for _, source in pairs(SOURCES) do
+		if source.class == class and source.level == level and (not source.side or source.side == side()) then
+			local label = class == "PALADIN" and "Paladin class quest" or "Warlock class quest"
+			local price = source.questPrice or ("Free at level " .. level)
+			local mine = playerLevel()
+			return {
+				label = label, from = source.from, price = price,
+				progress = mine and math.min(mine, level),
+				hint = ("%s at level %d. %s."):format(label, level, source.questPrice or "Free"),
+			}
+		end
+	end
+end
 local NO_SKILL = { [117] = true, [118] = true, [119] = true, [120] = true, [125] = true }
 
 -- Your standing, or nil when the client doesn't say.
@@ -285,7 +306,7 @@ function Lore.Riding(mount)
 		price = gold(pay), hint = hint,
 		offer = pay < full and "10% off" or trainer and gold(full * 0.9) .. " at Honored" or nil, level = level, young = levelBelow(level),
 		saved = money and gold(money / 10000), part = money and math.min(1, money / 10000 / pay),
-		trainer = trainer and trainer[2], quest = TAUGHT[select(2, UnitClass("player"))] or false,
+		trainer = trainer and trainer[2], quest = ridingQuest(level),
 	}
 end
 

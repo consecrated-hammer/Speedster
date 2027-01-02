@@ -809,6 +809,42 @@ do
     eq(card.quest:IsShown(), false, "no class quest for this one")
     contains(card.hcHint(), "90 gold once you're Honored with ", "the discount is in the tooltip")
     eq(card.offer:GetText(), "90 gold at Honored", "and on the card")
+    local class, faction = UnitClass, UnitFactionGroup
+    local function refresh() card:GetScript("OnEvent")(card, "PLAYER_LEVEL_UP") end
+    UnitClass = function() return "Paladin", "PALADIN" end
+    state.level = 30
+    refresh()
+    eq(card.price:GetText(), "Free at level 40", "the paladin quest comes first")
+    eq(card.bar.label:GetText(), "30 / 40", "levels instead of gold")
+    contains(card.trainer:GetText(), "Duthorian Rall", "Alliance quest giver")
+    eq(card.gold:IsShown(), false, "no savings target for the free quest")
+    contains(card.hcHint(), "Free", "the quest tooltip matches")
+    click(card.train)
+    eq(card.price:GetText(), "100 gold", "the trainer is optional")
+    contains(card.trainer:GetText(), "Ultham Ironhorn", "the riding trainer")
+    eq(card.bar.label:GetText(), "45%", "training shows gold progress")
+    click(card.train)
+    UnitFactionGroup = function() return "Horde" end
+    refresh()
+    contains(card.trainer:GetText(), "Danitha Morr", "Horde quest giver")
+    UnitClass = function() return "Warlock", "WARLOCK" end
+    refresh()
+    contains(card.trainer:GetText(), "Strahad Farsan", "the felsteed quest")
+    state.level = 42
+    refresh()
+    eq(card.bar.label:GetText(), "40 / 40", "level progress stops at the goal")
+    C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 75 } end }
+    refresh()
+    contains(card.price:GetText(), "Materials", "the dreadsteed costs materials")
+    contains(card.trainer:GetText(), "Mor'zul", "the dreadsteed quest")
+    UnitClass = function() return "Paladin", "PALADIN" end
+    refresh()
+    contains(card.price:GetText(), "350 gold", "the charger has a cost")
+    UnitFactionGroup = faction
+    refresh()
+    contains(card.trainer:GetText(), "Grayson", "Alliance charger quest")
+    UnitClass, state.level, C_SkillInfo = class, level, nil
+    refresh()
     local was = state.race
     state.race = "Skyborne"
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
