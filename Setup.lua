@@ -49,7 +49,6 @@ local function menuItems()
 	}
 	if ns.MountStable then
 		table.insert(items, 1, { text = "Mount stable", func = ns.MountStable.Open })
-		if not ns.Client.retail then table.insert(items, 2, { text = "Riding skill", func = function() ns.MountStable.Open("Riding skill") end }) end
 	end
 	return items
 end
@@ -60,9 +59,9 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.2.1", date = "2027-01-01", items = {
-        { title = "A stable of your own", text = "Click Mounts to open the Stable and drag a corner to give your herd more room. Shift-P opens Collections. Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
+        { title = "A stable of your own", text = "Click Mounts to open the Stable and drag a corner to fit more of your herd. Shift-P opens Collections. Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
         { title = "Quiet rides", text = "New riders get a quiet ride. Turn on Show mount card in Mounts settings to get a say each time Speedster picks a mount.", kind = "improved" },
-        { title = "Keep your gold", text = "Paladins and warlocks can see their riding quests and how many levels are left on the Stable's Riding skill tab.", kind = "improved", client = "forever" },
+        { title = "Keep your gold", text = "Your next riding skill sits at the top of the Stable until you've learned it. Paladins and warlocks see their class quest first.", kind = "improved", client = "forever" },
         { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },
     } },
     { version = "2.2.0", date = "2027-01-01", items = {

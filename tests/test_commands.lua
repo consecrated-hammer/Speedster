@@ -69,7 +69,7 @@ for _, toc in ipairs(S.TOCS) do
     equal(HC.Minimap.RightClickLabel(), "menu", toc .. ": tooltip says menu")
     local texts = {}
     for _, item in ipairs(HC.Minimap:MenuItems()) do texts[#texts + 1] = item.separator and "-" or item.text end
-    equal(table.concat(texts, ","), "Speedster settings,-," .. (ns.Client.retail and "Mount stable," or "Mount stable,Riding skill,") .. "Speed key,Show floating button,Re-centre button",
+    equal(table.concat(texts, ","), "Speedster settings,-," .. "Mount stable," .. "Speed key,Show floating button,Re-centre button",
         toc .. ": menu items")
     if ns.MountStable then
         S.menuItem(HC, "Mount stable").func()

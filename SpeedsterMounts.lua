@@ -15,7 +15,7 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = false, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
-	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false,
+	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false, stable_riding = true,
 	journal = "STABLE",
 }
 if D.retail then

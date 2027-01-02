@@ -429,7 +429,7 @@ MOUNTS[32] = nil; M.Forget()
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "the Mounts page builds")
-ns.MountStable.Open("Choices"); ns.MountStable.Open(); ns.MountStable.Open("Riding skill")
+ns.MountStable.Open("Choices"); ns.MountStable.Open()
 eq(S.pageErrors(HC), "", "every tab builds")
 from = #wow.printed
 SlashCmdList.SPEEDSTER("mount")
@@ -804,13 +804,12 @@ do
     GetMoney = function() return purse end
     ns.MountStable.Open()
     contains(stage.notes.needs.hcHint(), "Apprentice and Journeyman Riding costs 1,100 gold, and you have 45 gold.", "pointing at it prices the riding too")
-    click(stage.notes.needs)
-    local card = ns.MountStable.window.riding.card
-    eq(S.pageErrors(HC), "", "the Riding tab builds")
-    eq(card:IsVisible(), true, "clicking it opens the Riding skill tab")
-    eq(card.name:GetText() .. ", " .. card.price:GetText(), "Apprentice Riding, 100 gold", "which has the next skill only")
-    eq(card.bar.label:GetText(), "45%", "with how much of it you have")
-    eq(card.gold:GetText(), "45 / 100 gold", "in gold"); contains(card.level:GetText(), "Needs level 40", "the level you still need")
+    local card = select(10, ns.MountStable.Parts())
+    eq(S.pageErrors(HC), "", "the riding skill builds")
+    eq(card:IsVisible(), true, "above the stage")
+    eq(card.name:GetText(), "Apprentice Riding", "with the next skill only")
+    eq(card.bar.label:GetText(), "45 / 100 gold", "and how much of it you have")
+    eq(math.abs(card.bar.fill:GetWidth() / (card.bar:GetWidth() - 2) - 0.45) < 0.01, true, "on the bar too"); contains(card.level:GetText(), "Needs level 40", "the level you still need")
     local function icon() return card.level.icon.texCoord[1] end
     local locked, level = icon(), state.level
     state.level = 40; card:GetScript("OnEvent")(card, "PLAYER_LEVEL_UP")
@@ -820,21 +819,19 @@ do
     contains(card.trainer:GetText(), "Ultham Ironhorn", "and your own trainer")
     eq(card.quest:IsShown(), false, "no class quest for this one")
     contains(card.hcHint(), "90 gold once you're Honored with ", "the discount is in the tooltip")
-    eq(card.offer:GetText(), "90 gold at Honored", "and on the card")
+    eq(card.price:GetText(), "90 gold at Honored", "and on the strip")
     local class, faction = UnitClass, UnitFactionGroup
     local function refresh() card:GetScript("OnEvent")(card, "PLAYER_LEVEL_UP") end
     UnitClass = function() return "Paladin", "PALADIN" end
     state.level = 30
     refresh()
     eq(card.price:GetText(), "Free at level 40", "the paladin quest comes first")
-    eq(card.bar.label:GetText(), "30 / 40", "levels instead of gold")
+    eq(card.bar.label:GetText(), "Level 30 / 40", "levels instead of gold")
     contains(card.trainer:GetText(), "Duthorian Rall", "Alliance quest giver")
-    eq(card.gold:IsShown(), false, "no savings target for the free quest")
     contains(card.hcHint(), "Free", "the quest tooltip matches")
     click(card.train)
-    eq(card.price:GetText(), "100 gold", "the trainer is optional")
     contains(card.trainer:GetText(), "Ultham Ironhorn", "the riding trainer")
-    eq(card.bar.label:GetText(), "45%", "training shows gold progress")
+    eq(card.bar.label:GetText(), "45 / 100 gold", "training shows gold progress")
     click(card.train)
     UnitFactionGroup = function() return "Horde" end
     refresh()
@@ -844,7 +841,7 @@ do
     contains(card.trainer:GetText(), "Strahad Farsan", "the felsteed quest")
     state.level = 42
     refresh()
-    eq(card.bar.label:GetText(), "40 / 40", "level progress stops at the goal")
+    eq(card.bar.label:GetText(), "Level 40 / 40", "level progress stops at the goal")
     C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 75 } end }
     refresh()
     contains(card.price:GetText(), "Materials", "the dreadsteed costs materials")
@@ -860,23 +857,22 @@ do
     local was = state.race
     state.race = "Skyborne"
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
-    eq(card.price:GetText() .. ", " .. card.offer:GetText(), "90 gold, 10% off", "Skyborne pay less at any standing")
+    eq(card.bar.label:GetText() .. ", " .. card.price:GetText(), "45 / 90 gold, 10% off", "Skyborne pay less at any standing")
     eq(card.hcHint(), "90 gold, including a 10% Skyborne discount.", "and the tooltip says why")
-    eq(card.bar.label:GetText(), "50%", "with the bar to match")
     state.race = was
     purse = 5000 * 10000
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
-    eq(card.bar.label:GetText(), "100%", "looting moves the bar, and it stops at full")
+    eq(card.bar.label:GetText(), "100 gold saved", "looting moves the bar, and it stops at full")
     eq(card.bar.fill:GetWidth() <= card.bar:GetWidth(), true, "inside its frame")
     C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 75 } end }
     C_Reputation.GetFactionDataByID = function() return { reaction = 6 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
-    eq(card.name:GetText() .. ", " .. card.price:GetText(), "Journeyman Riding, 900 gold", "then the one after, less your discount")
-    eq(card.offer:GetText(), "10% off", "which the card mentions")
+    eq(card.name:GetText() .. ", " .. card.bar.label:GetText(), "Journeyman Riding, 900 gold saved", "then the one after, less your discount")
+    eq(card.price:GetText(), "10% off", "which the strip mentions")
     contains(card.hcHint(), "900 gold, including a 10% discount", "the trainer tooltip leads with the discounted price")
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
-    eq(card.name:GetText(), "Journeyman Riding learned", "and says when there are none left")
+    eq(card:IsVisible(), false, "and goes when there are none left")
     eq(ns.MountLore.Riding(), nil, "no more training needed")
     ns.MountStable.Open()
     C_SkillInfo = nil
@@ -1360,19 +1356,30 @@ do
     local frame = stable.window
     wow.Click(frame.stable)
     eq(wow.Visible(SpeedsterMountStage), true, "back to the gallery")
-    wow.Click(frame.skill)
-    eq(stable.window, frame, "the riding skill shares the Stable window")
-    eq(wow.Visible(frame.riding.card), true, "the skill card is in view")
-    eq(wow.Visible(SpeedsterMountStage), false, "the stage steps aside")
-    eq(frame.riding.card.name:GetText(), "Apprentice Riding", "the next skill")
-    wow.Click(frame.stable)
-    eq(wow.Visible(frame.riding.card), false, "back to mounts")
-    rank = 75
-    S.menuItem(HC, "Riding skill").func()
-    eq(frame.riding.card.name:GetText(), "Journeyman Riding", "the menu opens the next rank")
-    rank = 150
-    stable.Open("Riding skill")
-    eq(frame.riding.card.name:GetText(), "Journeyman Riding learned", "the Stable shows you are done")
+    local stage, bar, cards, _, _, _, _, _, _, strip = stable.Parts()
+    local function at(part) local point = part.points[#part.points]; return point[#point] end
+    eq(wow.Visible(strip) and strip.name:GetText(), "Apprentice Riding", "the next riding skill sits on top")
+    eq(at(stage), -60, "with the stage below it")
+    rank = 75; strip.scripts.OnEvent(strip, "SKILL_LINES_CHANGED")
+    eq(strip.name:GetText(), "Journeyman Riding", "then the next rank")
+    M.cfg().stable_riding = false; stable.Relayout()
+    eq(wow.Visible(strip), false, "the setting hides it")
+    M.cfg().stable_riding = true; stable.Relayout()
+    eq(wow.Visible(strip), true, "and brings it back")
+    rank = 150; strip.scripts.OnEvent(strip, "SKILL_LINES_CHANGED")
+    eq(wow.Visible(strip), false, "it goes once both are learned")
+    eq(at(stage), 0, "and the stage moves up")
+    eq(frame.reset:IsShown(), false, "nothing to put back at the default size")
+    local moved
+    frame.StartMoving = function() moved = true end
+    frame.handle.scripts.OnDragStart(frame.handle)
+    eq(moved and select(2, frame.handle:GetPoint(1)) == nil and frame.handle:GetHeight() == 66, true, "the whole top drags the window")
+    local model, card, scene = stage.model:GetWidth(), cards[1]:GetWidth(), stage.scene:GetWidth()
+    frame:SetSize(1240, 780); frame.scripts.OnSizeChanged(frame, 1240, 780)
+    eq(stage.model:GetWidth() .. " " .. stage.scene:GetWidth(), model .. " " .. scene, "the mount and its artwork stay the same size")
+    eq(stage:GetWidth(), 1240 - 68, "while the stage fills the window")
+    eq(math.abs(cards[1]:GetWidth() - card) < 60, true, "the cards barely change")
+    eq(at(cards[4]) == at(cards[1]), true, "and a fourth fits across")
     eq(frame.resize:IsShown(), true, "the standalone window can be resized")
     local started, stopped
     frame.StartSizing = function(_, edge) started = edge end
@@ -1385,8 +1392,7 @@ do
     frame.scripts.OnSizeChanged(frame, 900, 780)
     frame.resize.scripts.OnMouseUp(frame.resize, "LeftButton")
     eq(stopped, true, "letting go stops resizing")
-    local height = frame.canvas:GetHeight()
-    eq(height > 636, true, "a taller window fits more rows")
+    eq(frame.reset:IsShown(), true, "a new size can be put back")
     stable.Close()
     local saved = ns.db
     ns, HC, world, M = load(nil, saved)
@@ -1396,6 +1402,10 @@ do
     eq(stable.window:GetHeight(), 780, "height survives a reload")
     eq(stable.window:GetPoint(), "TOPLEFT", "the anchor survives a reload")
     eq(select(4, stable.window:GetPoint()), 40, "the horizontal position survives a reload")
+    wow.Click(stable.window.reset)
+    eq(stable.window:GetWidth() .. "x" .. stable.window:GetHeight(), "784x636", "Default size puts it back")
+    eq(M.cfg().stable_size, nil, "for good")
+    eq(stable.window.reset:IsShown(), false, "and the link goes")
     stable.Close()
     settings:Show("Speed")
     settings:Hide()
@@ -1602,13 +1612,12 @@ do
     Card.Show(M.Find(20))
     eq(card:IsShown(), true, "the first card comes back")
     Card.Hide()
-    ns.MountStable.Open("Choices")
-    ns.MountStable.Open("Riding skill")
+    ns.MountStable.Open("Choices"); ns.MountStable.Open()
     for _, tab in ipairs({ "Mounts", "Speed" }) do
         HC.Settings:Show(tab)
         eq(Skin.Choose("moonwell") and Skin.Choose("ivy"), true, "swaps on " .. tab)
-        eq(St.tab, "Riding skill", "the skill tab stays selected")
-        eq(wow.Visible(St.window.riding.card), true, "the card follows the theme")
+        eq(St.tab, "Stable", "the gallery stays selected")
+        eq(wow.Visible((select(10, St.Parts()))), true, "the riding skill follows the theme")
     end
     eq(S.pageErrors(HC), "", "all without an error")
 end

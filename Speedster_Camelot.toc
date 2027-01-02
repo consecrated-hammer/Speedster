@@ -27,6 +27,7 @@ SpeedsterMountWheel.lua
 SpeedsterCore.lua
 Setup.lua
 SpeedsterDiagnostics.lua
+SpeedsterMountRiding_Forever.lua
 SpeedsterMountStable.lua
 SpeedsterMountJournal.lua
 SpeedsterMountChoices.lua

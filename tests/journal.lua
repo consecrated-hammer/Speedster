@@ -48,10 +48,6 @@ eq(St.window:GetWidth(), 960, "the saved width applies")
 eq(St.window:GetHeight(), 800, "the saved height applies")
 eq(select(2, St.window:GetPoint()), UIParent, "the Stable has its own anchor")
 eq(St.window.resize:IsShown(), true, "the grip is available")
-if St.window.skill then
-    St.window.skill.scripts.OnClick()
-    eq(St.tab, "Riding skill", "the skill stays in the Stable")
-end
 ToggleCollectionsJournal(); later()
 eq(St.IsShown(), false, "Shift-P clears the Stable")
 eq(CollectionsJournal:IsShown(), true, "and opens Collections")

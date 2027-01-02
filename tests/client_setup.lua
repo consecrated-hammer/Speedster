@@ -258,8 +258,8 @@ client.Advance = function(...)
     filter("missing")
     press(stage.notes.from)
     _G.SpeedsterStable:Show()
-    press(stage.notes.needs)
-    _G.SpeedsterStable:Show()
+    local strip = stage.riding
+    if strip and wow.Visible(strip) then press(strip.train); press(strip.train) end
     filter("owned")
     client.step = step
     return advance(...)

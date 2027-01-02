@@ -2,9 +2,9 @@
 
 ## [2.2.1] - 2027-01-01
 
-- **A stable of your own.** Drag the corner to resize the Stable. Choices and Forever's Riding skill are tabs in the same window. Click Mounts or use the Mount Journal keybind to open the Stable. Shift-P opens Collections. Pick your journal in Mounts settings.
+- **A stable of your own.** Drag the top of the Stable to move it and the corner to fit more mounts. Default size puts it back. Click Mounts or use the Mount Journal keybind to open the Stable. Shift-P opens Collections. Pick your journal in Mounts settings.
 - **Quiet rides.** The mount card is off by default. Turn it on in Mounts settings and choose Always here to keep a mount for a zone.
-- **Keep your gold (Forever).** Open Riding skill from the Stable or minimap menu. Paladins and warlocks see their class quest, its cost and their progress towards level 40 or 60. Pick Train instead for the trainer price and location.
+- **Keep your gold (Forever).** Your next riding skill sits at the top of the Stable until you've learned it. Paladins and warlocks see their class quest first, and Train instead shows the trainer.
 - **Class mounts on Retail.** Mounts for other classes move to Out of reach, and ones that need a profession say so.
 
 ## [2.2.0] - 2027-01-01

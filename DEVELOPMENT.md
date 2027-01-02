@@ -74,7 +74,11 @@ Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
 
 `SpeedsterMounts.lua` decides, `SpeedsterMountWheel.lua` draws the wheel and
 card, and `SpeedsterMountOptions.lua` builds the Mounts settings page and the
-resizable Stable window with a Riding skill tab on Forever. `SpeedsterMountChoices.lua` builds Choices in
+resizable Stable window. Resizing changes how many mounts fit, never their
+size: `Stable.Resize` passes the gallery its width, and the stage artwork stays
+716 wide with its dark end carried on to the right.
+`SpeedsterMountRiding_Forever.lua` builds the riding skill strip above the
+stage. `SpeedsterMountChoices.lua` builds Choices in
 the Stable and the notices shared with settings. `SpeedsterMountJournal.lua`
 hooks explicit Mounts selections and opens the standalone Stable after the
 native tab change. A general Collections open restores the last tab without
@@ -159,7 +163,7 @@ a row, a boosted one can, and `M.Odds` works out the share each gets over time.
 The tests compare it with 20,000 picks.
 
 `Lore.Riding` prices the riding a mount still needs, or the next skill when it isn't
-given one, which is what the Riding skill tab shows. Trainers and spots come
+given one, which is what the strip at the top of the Stable shows. Trainers and spots come
 from AllTheThings, and the prices (100 and 1,000 gold) from three Forever guides that agree.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were

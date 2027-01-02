@@ -12,7 +12,7 @@ local Stable = {}
 ns.MountStable = Stable
 
 local STAGE_H, STRIP_H, STAGE_GAP, BAR_H = 276, 44, 12, 30
-local GAP, TILE = 8, 52
+local GAP, TILE, CARD_W = 8, 52, 233 -- a card is at least that wide
 local COLUMNS, CELL_H = 3, 64 -- the cards; Stable.Layout changes them for the grid
 local STAR_ON, STAR_OFF, EYE_ON, EYE_OFF, PIN_ON, PIN_OFF, GEAR, INFO = 0, 1, 2, 3, 4, 5, 6, 7 -- cells in MountMarks
 local VIEW_CARDS, VIEW_GRID, FOLD, UNFOLD = 0, 1, 2, 3 -- cells in MountViews
@@ -35,6 +35,10 @@ local filter = { text = "" }
 -- `pools` keeps the cards and the grid's tiles; `cards` is the one in use.
 local cards, shown, pools = {}, {}, nil
 local pinned, body, stage, bar, panel, places, setup, empty, chosen
+local strip -- Forever's next riding skill, above the stage
+-- As wide as the window has room for. The words beside the mount stop at a
+-- width that's easy to read.
+local function room() return Stable.width or UI.CONTENT_WIDTH end
 -- The mount you picked, while pointing at a tile puts another on the stage.
 local kept
 
@@ -260,7 +264,6 @@ local function paintNotes(mount)
 			tip.needs = ("%s costs %s%s."):format(riding.name, riding.price,
 				riding.saved and ", and you have " .. riding.saved or "")
 		end
-		tip.needs = tip.needs .. "\nClick to see your riding skill."
 	end
 	-- With no lock, the words start where the icon would have.
 	local needs = stage.notes.needs
@@ -304,6 +307,9 @@ end
 -- Bare icons like the rest of the stage's, a touch bigger under the pointer.
 local ICON, ICON_GAP = 30, 4
 local INFO_X = 322 -- where the words start, right of the mount
+local DIVIDER_W = 370
+local SCENE_W, SCENE_END = 716, 0.985 -- how wide the artwork is drawn, and where its dark end is cut
+local function wordRoom() return math.min(540, room() - INFO_X - 24) end
 local function sizeIcon(button)
 	local size = (button.over or button.open) and 28 or 24
 	button.art:SetSize(size, size)
@@ -311,8 +317,10 @@ end
 
 local function paintStage()
 	local mount, scene = chosen, M.cfg().stable_scene
-	stage.scene:SetShown(scene ~= "NONE")
-	stage.scene:SetTexture(sceneArt(scene))
+	for _, piece in ipairs({ stage.scene, stage.more, stage.edge }) do
+		piece:SetShown(scene ~= "NONE")
+		piece:SetTexture(sceneArt(scene))
+	end
 	if not folded() then Art.Show(stage.model, mount) end
 	stage.shadow:SetShown(mount ~= nil and not folded())
 	stage.info:SetShown(mount ~= nil)
@@ -329,7 +337,7 @@ local function paintStage()
 	-- Large, or a little less so for the longest names.
 	T.Font(stage.name, folded() and 16 or 20)
 	local long = stage.name.GetUnboundedStringWidth and stage.name:GetUnboundedStringWidth() or 0
-	if folded() then stage.name:SetWidth(math.min(math.ceil(long) + 2, UI.CONTENT_WIDTH - 320))
+	if folded() then stage.name:SetWidth(math.min(math.ceil(long) + 2, room() - 320))
 	elseif long > stage.name:GetWidth() then T.Font(stage.name, 16) end
 	stage.kind:SetText(table.concat({ family[mount.family].name, speed,
 		M.IsHidden(mount) and "Benched" or lore.side }, "  \194\183  "))
@@ -409,12 +417,28 @@ local function showLink(mount)
 	if mount.spell then HC.Dialog:Link({ title = mount.name .. " on Wowhead", url = wowhead(mount) }) end
 end
 
-local function buildTile(index)
+-- Where a card or tile goes across the page. Tiles spread over the whole
+-- width, so the last column meets the edge. Cards share it out.
+local function across(card, index)
+	local column = (index - 1) % COLUMNS
+	if card.tile then
+		card.x = UI.PAD + math.floor(column * (room() - TILE) / (COLUMNS - 1) + 0.5)
+		return
+	end
+	local width = math.floor((room() - (COLUMNS - 1) * GAP) / COLUMNS)
+	card.x = UI.PAD + column * (width + GAP)
+	if card.wide == width then return end
+	card.wide = width
+	card:SetWidth(width)
+	card.text:SetWidth(width - 66 - 34)
+	card.name:SetWidth(width - 66 - 34)
+	card.meta:SetWidth(width - 66 - 8)
+end
+
+local function buildTile()
 	local tile = CreateFrame("Button", nil, body, "BackdropTemplate")
 	tile.tile = true
 	tile:SetSize(TILE, TILE)
-	-- Spread over the whole width, so the last column meets the edge.
-	tile.x = UI.PAD + math.floor((index - 1) % COLUMNS * (UI.CONTENT_WIDTH - TILE) / (COLUMNS - 1) + 0.5)
 	T.Surface(tile, "raised", "edge")
 	tile.icon = tile:CreateTexture(nil, "ARTWORK")
 	tile.icon:SetPoint("TOPLEFT", 2, -2)
@@ -456,11 +480,9 @@ local function favouriteHint(mount)
 	return mount and M.IsFavourite(mount) and "Click to take it off your favourites." or "Favourites are picked more often."
 end
 
-local function buildCard(index)
-	local width = math.floor((UI.CONTENT_WIDTH - (COLUMNS - 1) * GAP) / COLUMNS)
+local function buildCard()
 	local card = CreateFrame("Button", nil, body, "BackdropTemplate")
-	card:SetSize(width, CELL_H)
-	card.x = UI.PAD + (index - 1) % COLUMNS * (width + GAP)
+	card:SetHeight(CELL_H)
 	T.Surface(card, "raised", "edge")
 	card.node = Art.Node(card, 46, card:GetFrameLevel() + 1)
 	card.node:SetPoint("LEFT", 10, 0)
@@ -479,16 +501,14 @@ local function buildCard(index)
 	-- whatever is below it.
 	local text = CreateFrame("Frame", nil, card)
 	text:SetPoint("LEFT", 66, 0)
-	text:SetSize(width - 66 - 34, 1)
+	text:SetHeight(1)
 	card.text = text
 	card.name = UI.FontString(text, "GameFontHighlight")
 	card.name:SetPoint("TOPLEFT")
-	card.name:SetWidth(width - 66 - 34)
 	card.name:SetJustifyH("LEFT")
 	if card.name.SetMaxLines then card.name:SetMaxLines(2) end
 	card.meta = UI.FontString(text, "GameFontHighlightSmall", "muted")
 	card.meta:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
-	card.meta:SetWidth(width - 66 - 8)
 	card.meta:SetJustifyH("LEFT")
 	card:SetScript("OnEnter", function(self) self.over = true; paintCard(self) end)
 	card:SetScript("OnLeave", function(self) self.over = false; paintCard(self) end)
@@ -555,7 +575,7 @@ local function paintBar()
 	bar.filters:SetText(on > 0 and ("Filters (%d)"):format(on) or "Filters")
 	T.Border(bar.filters, (on > 0 or panel:IsShown()) and "accent" or "edge")
 	-- Search takes what's left, up to a sensible width.
-	bar.search:SetWidth(math.min(150, UI.CONTENT_WIDTH - 34 - 132 - 6 - bar.filters:GetWidth() - 6 - x))
+	bar.search:SetWidth(math.min(220, room() - 34 - 132 - 6 - bar.filters:GetWidth() - 6 - x))
 	mark(bar.view.art, grid() and VIEW_CARDS or VIEW_GRID, "MountViews")
 	paintSwitch(bar.all, not filtering())
 	bar.search.prompt:SetShown(filter.text == "" and not bar.search:HasFocus())
@@ -846,8 +866,9 @@ local function fill(again)
 	for index = 1, math.max(#cards, math.min(#shown, rows * COLUMNS)) do
 		local mount = shown[first * COLUMNS + index]
 		if mount then
-			cards[index] = cards[index] or (grid() and buildTile or buildCard)(index)
+			cards[index] = cards[index] or (grid() and buildTile or buildCard)()
 			local card = cards[index]
+			across(card, index)
 			card.mount = mount
 			card:SetPoint("TOPLEFT", card.x, -4 - (first + math.floor((index - 1) / COLUMNS)) * (CELL_H + GAP))
 			;(card.icon or card.node.icon):SetTexture(mount.icon)
@@ -859,6 +880,8 @@ local function fill(again)
 		elseif cards[index] then cards[index]:Hide() end
 	end
 end
+
+local function bottomOf() return -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CELL_H + GAP) end
 
 -- Sort and lay the cards out again.
 local function arrange()
@@ -878,7 +901,7 @@ local function arrange()
 	Stable.PaintPanel()
 	paint()
 	paintPlaces()
-	local bottom = -4 - math.max(1, math.ceil(#shown / COLUMNS)) * (CELL_H + GAP)
+	local bottom = bottomOf()
 	if body.hcSetBottom then body.hcSetBottom(bottom) end
 	return bottom
 end
@@ -892,44 +915,81 @@ end
 
 -- Cards or the grid, and the whole stage or just a strip of it.
 function Stable.Layout()
-	local tiles, strip = grid(), folded()
+	local tiles, folds = grid(), folded()
 	cards = pools[tiles and "GRID" or "CARDS"]
 	for _, card in ipairs(pools[tiles and "CARDS" or "GRID"]) do card.over = false; card:Hide() end
-	COLUMNS = tiles and math.floor((UI.CONTENT_WIDTH + GAP) / (TILE + GAP)) or 3
+	local wide = room()
+	COLUMNS = math.max(3, math.floor((wide + GAP) / ((tiles and TILE or CARD_W) + GAP)))
 	CELL_H = tiles and TILE or 64
 	topRow = nil
 
-	local tall = strip and STRIP_H or STAGE_H
-	stage:SetHeight(tall)
-	stage.scene:SetTexCoord(0, 1, strip and 0.42 or 0, strip and 0.58 or 1)
-	stage.scene:SetAlpha(strip and 0.35 or 1)
-	for _, part in ipairs({ stage.model, stage.turner, stage.rule, stage.facts, stage.link, stage.gear, stage.turn }) do part:SetShown(not strip) end
-	if strip then setup:Hide() end
-	local journal = M.cfg().journal == "STABLE" and not strip
-	stage.journal:SetShown(journal)
-	stage.info:SetPoint("TOPLEFT", strip and 14 or INFO_X, 0)
-	for _, point in ipairs({ stage.name, stage.emblem, stage.kind }) do point:ClearAllPoints() end
+	local tall = folds and STRIP_H or STAGE_H
+	body:SetWidth(wide + 2 * UI.PAD)
+	pinned:SetWidth(wide + 2 * UI.PAD)
+	bar:SetWidth(wide)
+	local top = 0
 	if strip then
+		top = ns.MountRiding.Height()
+		strip:SetShown(top > 0)
+		strip:SetWidth(wide)
+		if top > 0 then strip.paint() end
+	end
+	stage:SetPoint("TOPLEFT", UI.PAD, -top)
+	stage:SetSize(wide, tall)
+	-- The artwork stays one size. A wider window carries on its dark end.
+	stage.scene:SetWidth(SCENE_W * SCENE_END)
+	stage.edge:SetWidth(SCENE_W * (1 - SCENE_END))
+	for piece, from in pairs({ [stage.scene] = { 0, SCENE_END }, [stage.more] = { SCENE_END - 0.01, SCENE_END }, [stage.edge] = { SCENE_END, 1 } }) do
+		piece:SetTexCoord(from[1], from[2], folds and 0.42 or 0, folds and 0.58 or 1)
+		piece:SetAlpha(folds and 0.35 or 1)
+	end
+	local words = wordRoom()
+	stage.quote:SetWidth(words)
+	stage.none:SetWidth(words)
+	for _, note in ipairs(stage.notes) do
+		note:SetWidth(words)
+		note.text:SetWidth(words - NOTE_ICON - 8)
+	end
+	for _, part in ipairs({ stage.model, stage.turner, stage.rule, stage.facts, stage.link, stage.gear, stage.turn }) do part:SetShown(not folds) end
+	if folds then setup:Hide() end
+	local journal = M.cfg().journal == "STABLE" and not folds
+	stage.journal:SetShown(journal)
+	stage.info:SetPoint("TOPLEFT", folds and 14 or INFO_X, 0)
+	for _, point in ipairs({ stage.name, stage.emblem, stage.kind }) do point:ClearAllPoints() end
+	if folds then
 		stage.emblem:SetPoint("LEFT", -3, 0)
 		stage.name:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 		stage.kind:SetPoint("LEFT", stage.name, "RIGHT", 14, -1)
 	else
 		stage.name:SetPoint("TOPLEFT", 0, -14)
-		stage.name:SetWidth(UI.CONTENT_WIDTH - INFO_X - 24 - (journal and 151 or 126)) -- clear of the corner icons
+		stage.name:SetWidth(wide - INFO_X - 24 - (journal and 151 or 126)) -- clear of the corner icons
 		stage.emblem:SetPoint("TOPLEFT", -3, -39)
 		stage.kind:SetPoint("LEFT", stage.emblem, "RIGHT", 6, 0)
 	end
 	-- Folded, the three buttons make room for the one that unfolds.
 	for index, button in ipairs({ stage.hide, stage.where, stage.favourite }) do
-		button:SetPoint("BOTTOMRIGHT", (strip and -27 or -7) - (index - 1) * (ICON + ICON_GAP), strip and 7 or 14)
+		button:SetPoint("BOTTOMRIGHT", (folds and -27 or -7) - (index - 1) * (ICON + ICON_GAP), folds and 7 or 14)
 	end
-	mark(stage.fold.art, strip and UNFOLD or FOLD, "MountViews")
-	bar:SetPoint("TOPLEFT", UI.PAD, -(tall + STAGE_GAP))
-	pinned.hcSetHeight(tall + STAGE_GAP + BAR_H + LINE + 8)
+	mark(stage.fold.art, folds and UNFOLD or FOLD, "MountViews")
+	bar:SetPoint("TOPLEFT", UI.PAD, -(top + tall + STAGE_GAP))
+	pinned.hcSetHeight(top + tall + STAGE_GAP + BAR_H + LINE + 8)
 end
 
 -- The journal setting adds or removes an icon on the stage.
 function Stable.Relayout() if stage then Stable.Layout() end end
+
+-- The window changed size: more or fewer columns and rows, each the same size
+-- as before. The mounts themselves haven't changed.
+function Stable.Resize(width)
+	Stable.width = width
+	if not (stage and stage:IsVisible()) then return end
+	Stable.Layout()
+	fill(true)
+	for _, card in ipairs(cards) do if card:IsShown() then (card.tile and paintTile or paintCard)(card) end end
+	if chosen and not folded() then paintNotes(chosen) end
+	paintBar()
+	body.hcSetBottom(bottomOf())
+end
 
 function Stable.SetView(view)
 	M.cfg().stable_view = view
@@ -1145,9 +1205,16 @@ end
 local function buildStage()
 	stage = CreateFrame("Frame", "SpeedsterMountStage", pinned)
 	stage:SetPoint("TOPLEFT", UI.PAD, 0)
-	stage:SetSize(UI.CONTENT_WIDTH, STAGE_H)
+	stage:SetSize(room(), STAGE_H)
 	stage.scene = stage:CreateTexture(nil, "BACKGROUND")
-	stage.scene:SetAllPoints()
+	stage.scene:SetPoint("TOPLEFT")
+	stage.scene:SetPoint("BOTTOMLEFT")
+	stage.edge = stage:CreateTexture(nil, "BACKGROUND")
+	stage.edge:SetPoint("TOPRIGHT")
+	stage.edge:SetPoint("BOTTOMRIGHT")
+	stage.more = stage:CreateTexture(nil, "BACKGROUND")
+	stage.more:SetPoint("TOPLEFT", stage.scene, "TOPRIGHT")
+	stage.more:SetPoint("BOTTOMRIGHT", stage.edge, "BOTTOMLEFT")
 	stage.shadow = stage:CreateTexture(nil, "BORDER")
 	stage.shadow:SetTexture(Art.PATH .. "MountGlow")
 	stage.shadow:SetVertexColor(0, 0, 0, 0.8)
@@ -1184,7 +1251,6 @@ local function buildStage()
 	info:SetPoint("BOTTOMRIGHT", -14, 0)
 	info:SetFrameLevel(stage:GetFrameLevel() + 2)
 	stage.info = info
-	local wide = UI.CONTENT_WIDTH - INFO_X - 24
 	stage.name = UI.FontString(info, "GameFontNormalLarge", "accent")
 	stage.name:SetJustifyH("LEFT")
 	if stage.name.SetWordWrap then stage.name:SetWordWrap(false) end
@@ -1194,30 +1260,28 @@ local function buildStage()
 	local rule = info:CreateTexture(nil, "ARTWORK")
 	stage.rule = rule
 	rule:SetTexture(Art.PATH .. "MountDivider")
-	rule:SetSize(wide, 14)
+	rule:SetSize(DIVIDER_W, 14)
 	rule:SetPoint("TOPLEFT", 0, -72)
 	stage.quote = UI.FontString(info, "GameFontNormal")
 	stage.quote:SetTextColor(1, 0.82, 0.4)
 	stage.quote:SetPoint("TOPLEFT", 0, NOTES_Y)
-	stage.quote:SetWidth(wide)
 	stage.quote:SetJustifyH("LEFT")
 	if stage.quote.SetSpacing then stage.quote:SetSpacing(3) end
 	stage.notes = {}
 	for index, spec in ipairs({
-		{ "needs", LOCK, "What you still need", function() ns.MountStable.OpenSkill() end },
+		{ "needs", LOCK, "What you still need" },
 		{ "price", COIN, "Price" }, { "free", GIFT }, { "from", PIN_ON, "Where to get it", showOnMap },
 		{ "rides", SHOE }, { "places", PIN_ON }, { "learning", BOOK }, { "chance", DIE },
 	}) do
 		local note = CreateFrame("Button", nil, info)
 		note.id = spec[1]
-		note:SetSize(wide, NOTE_ICON)
+		note:SetHeight(NOTE_ICON)
 		note.art = note:CreateTexture(nil, "ARTWORK")
 		note.art:SetSize(NOTE_ICON, NOTE_ICON)
 		note.art:SetPoint("TOPLEFT")
 		mark(note.art, spec[2], spec[2] ~= PIN_ON and "MountNotes" or nil)
 		note.text = T.Font(UI.FontString(note, "GameFontHighlight"), 13)
 		note.text:SetPoint("TOPLEFT", NOTE_ICON + 8, -1)
-		note.text:SetWidth(wide - NOTE_ICON - 8)
 		note.text:SetJustifyH("LEFT")
 		if note.text.SetSpacing then note.text:SetSpacing(2) end
 		if spec[3] then
@@ -1292,7 +1356,6 @@ local function buildStage()
 	end)
 	stage.none = UI.FontString(stage, "GameFontNormalLarge", "accent")
 	stage.none:SetPoint("LEFT", INFO_X, 0)
-	stage.none:SetWidth(wide)
 	stage.none:SetJustifyH("LEFT")
 	stage.none:SetText("Your mounts will appear here once you have one.")
 end
@@ -1311,7 +1374,7 @@ end
 
 local function buildBar()
 	bar = CreateFrame("Frame", nil, pinned)
-	bar:SetSize(UI.CONTENT_WIDTH, BAR_H)
+	bar:SetSize(room(), BAR_H)
 	bar.all = UI.Button(bar, 34, BAR_H)
 	bar.all:SetPoint("LEFT")
 	bar.all:SetText("All")
@@ -1386,7 +1449,13 @@ function Stable.Build(content)
 	body, pools = content, { CARDS = {}, GRID = {} }
 	pinned = content.hcCreatePinned(STAGE_H + STAGE_GAP + BAR_H + LINE + 8)
 	pinned.hcColumns = 1
+	strip = nil
+	if ns.MountRiding then
+		strip = ns.MountRiding.Build(pinned, function() Stable.Layout(); arrange() end)
+		strip:SetPoint("TOPLEFT", UI.PAD, 0)
+	end
 	buildStage()
+	stage.riding = strip
 	buildBar()
 	buildPanel()
 	buildPlaces()
@@ -1395,15 +1464,16 @@ function Stable.Build(content)
 	empty:SetPoint("TOPLEFT", UI.PAD + 4, -18)
 	empty:SetText("Nothing matches. All clears the filters.")
 	Stable.Layout()
-	UI.OnRefresh(content, arrange)
+	-- The window may have changed size on another tab, or you've learned to ride.
+	UI.OnRefresh(content, function() Stable.Layout(); arrange() end)
 	local scroll = content:GetParent()
 	if scroll and scroll.HookScript then scroll:HookScript("OnVerticalScroll", function() fill() end) end
 	-- Each window theme builds its own Stable. When this one's window comes
 	-- back, everything above goes back to its pieces. The mount on the stage,
 	-- the filters and the search carry over.
-	local own = { body, pools, pinned, stage, bar, panel, places, setup, empty }
+	local own = { body, pools, pinned, stage, bar, panel, places, setup, empty, strip }
 	content.hcRestore = function()
-		body, pools, pinned, stage, bar, panel, places, setup, empty = unpack(own, 1, 9)
+		body, pools, pinned, stage, bar, panel, places, setup, empty, strip = unpack(own, 1, 10)
 		Stable.Layout()
 		HC.NameFrame(stage)
 		HC.NameFrame(panel)
@@ -1417,4 +1487,4 @@ function Stable.Build(content)
 end
 
 -- For the tests.
-function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel, places, setup end
+function Stable.Parts() return stage, bar, cards, shown, chosen, empty, panel, places, setup, strip end

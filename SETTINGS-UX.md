@@ -50,13 +50,13 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 
 Mounts is the first settings page. The Stable and its Choices tab open from
 the minimap menu, wheel, Mounts tab or Mount Journal keybind. On Forever
-the Stable also has a Riding skill tab. The minimap menu opens it directly.
+the Stable has the next riding skill at the top until both are learned.
 The settings live under `mounts` per character. Turning off mounting disables
 Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 
 | Location | Control | Persistence and default |
 | --- | --- | --- |
-| Riding skill | Next skill, class quest and level progress or trainer price and gold saved | Shows completion once both ranks are learned |
+| Mounts | Forever: Show next riding skill | `stable_riding`, on. The strip has the class quest and level progress, or the trainer and gold saved, and goes once both ranks are learned |
 | Mounts | Ride mounts with the speed key | `enabled`, on |
 | Mounts | Tap again to dismount | `dismount`, on |
 | Mounts | Copy your target's mount | `copy`, on |
@@ -77,14 +77,14 @@ Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 | Choices | Mount priority dropdowns: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
 | Choices | Remembered zones: Add a zone dropdown, then a mount dropdown for each; forget with Undo | `rules`, `origins`; Undo lasts 10 s |
 | Choices | Reset riding history | Clears `rules`, `origins`, `counts` and `streaks`; keeps favourites, benched and chances |
-| Stable | Standalone size and position | `stable_size` and `stable_point`, set by dragging the corner or header. |
+| Stable | Standalone size and position | `stable_size` and `stable_point`, set by dragging the corner or the top of the window. Default size clears `stable_size` |
 | Stable | Favourite (star) and benched (eye), per mount | `favourites`, `hidden` |
 | Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Choices |
 | Stable | Seller line | Not saved; sets the map pin |
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Background (gear): each family's own, the stable, or none | `stable_scene`, Family |
 | Stable | Chance when random (gear), per mount: Normal, 2x, 3x or 5x | `chances`, Normal |
-| Stable | What you still need (line on the stage) | Not saved; opens the Riding skill tab |
+| Stable | What you still need (line on the stage) | Not saved |
 | Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
 | Stable | Icon grid or cards (icon beside the sort) | `stable_view`, icons on Retail and cards on Forever |
 | Stable | Fold the stage (chevron on the stage) | `stable_folded`, off |
