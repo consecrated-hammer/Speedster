@@ -56,6 +56,7 @@ Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 
 | Location | Control | Persistence and default |
 | --- | --- | --- |
+| Mounts | Open from the minimap button | `stable_minimap`, on. Left-click opens the Stable for riders, settings otherwise or in combat |
 | Mounts | Forever: Show next riding skill | `stable_riding`, on. The strip has the class quest and level progress, or the trainer and gold saved, and goes once both ranks are learned |
 | Mounts | Ride mounts with the speed key | `enabled`, on |
 | Mounts | Tap again to dismount | `dismount`, on |

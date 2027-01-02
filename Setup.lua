@@ -35,6 +35,17 @@ local function resetPosition()
 end
 
 -- The minimap right-click menu, after HammerCore's own settings item.
+-- Riders land on their mounts. Everyone else, and anyone in combat, gets settings.
+local function opensStable()
+	return ns.MountStable and ns.Mounts.cfg().stable_minimap and ns.Mounts.CanRide() and not InCombatLockdown()
+end
+local function leftClick()
+	if not opensStable() then return HC.Minimap.OpenSettings(true) end
+	if ns.MountStable.IsShown() then ns.MountStable.Close() else ns.MountStable.Open() end
+end
+-- The tooltip reads this each time it shows.
+local leftClickLabel = setmetatable({}, { __tostring = function() return opensStable() and "mount stable" or "settings" end })
+
 local function menuItems()
 	local db = ns.db or {}
 	local items = {
@@ -58,9 +69,9 @@ end
 -- HammerCore's tools/whatsnew_check.py fails the release without one. A
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
-    { version = "2.2.1", date = "2027-01-01", items = {
-        { title = "A stable of your own", text = "Click Mounts to open the Stable and drag a corner to fit more of your herd. Shift-P opens Collections. Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
-        { title = "Quiet rides", text = "New riders get a quiet ride. Turn on Show mount card in Mounts settings to get a say each time Speedster picks a mount.", kind = "improved" },
+    { version = "2.2.1", date = "2027-01-02", items = {
+        { title = "A stable of your own", text = "Click Mounts or the minimap button to open the Stable, and drag a corner to fit more of your herd. Shift-P still opens Collections.", kind = "improved", page = "Mounts" },
+        { title = "Quiet rides", text = "The mount card is off now. Turn on Show mount card in Mounts settings to have your say when Speedster picks.", kind = "improved" },
         { title = "Keep your gold", text = "Your next riding skill sits at the top of the Stable until you've learned it. Paladins and warlocks see their class quest first.", kind = "improved", client = "forever" },
         { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },
     } },
@@ -173,7 +184,7 @@ HC:Init({
 		minimapAngle = "minimap_angle",
 	},
 	clientLabel = function() return ns.Client.retail and "Retail" or "WoW Forever" end,
-	minimap = { menu = menuItems },
+	minimap = { menu = menuItems, leftClick = leftClick, leftClickLabel = leftClickLabel },
 	-- Takeoff and landing only, for Hide on flights; no flight times.
 	flights = { estimates = false },
 	toggle = { help = "Show or hide the floating button", run = function() setFloating(not ns.db.show_floating_button) end },

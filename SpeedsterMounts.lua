@@ -15,7 +15,7 @@ local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
 	hold = 0.25, card = false, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
-	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false, stable_riding = true,
+	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false, stable_riding = true, stable_minimap = true,
 	journal = "STABLE",
 }
 if D.retail then
@@ -59,6 +59,14 @@ M.data = data
 function M.InitDB(db)
 	if type(db.mounts) ~= "table" then db.mounts = {} end
 	local cfg = db.mounts
+	-- 2.2.1 opens the Stable from Mounts and leaves the card off. Earlier
+	-- versions saved their defaults, so everyone moves over once. A journal left
+	-- alone was a choice, and stays.
+	if not cfg.stable_first then
+		cfg.stable_first = true
+		if cfg.journal == "BUTTON" then cfg.journal = "STABLE" end
+		cfg.card = false
+	end
 	for key, value in pairs(DEFAULTS) do
 		if type(cfg[key]) ~= type(value) then cfg[key] = value end
 	end

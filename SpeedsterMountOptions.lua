@@ -382,8 +382,10 @@ local function riding(panel, y)
     UI.CellAction(row, "Re-centre", 90, hint):SetScript("OnClick", ns.MountCard.ResetPosition)
     y = row.hcNextY
 
+    _, y = Choices.Header(panel, "Stable", y, NOTES, COIN)
+    _, y = UI.Check(panel, "Open from the minimap button", "Left-click opens your Stable once you can ride. Right-click still has settings.", y,
+        function() return cfg().stable_minimap end, function(v) cfg().stable_minimap = v end)
     if ns.MountRiding then
-        _, y = Choices.Header(panel, "Stable", y, NOTES, COIN)
         _, y = UI.Check(panel, "Show next riding skill", "A strip at the top of the Stable with what it costs, how close you are and who teaches it. It goes once you've learned both.", y,
             function() return cfg().stable_riding end, function(v) cfg().stable_riding = v; Stable.Relayout() end)
     end

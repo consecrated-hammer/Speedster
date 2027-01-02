@@ -64,7 +64,7 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **The card.** Turn on **Show mount card** in Mounts settings to have Speedster ask about a new place. Choose **Always here**, **Pick another**, the x to stop it asking there or to turn the card off for good, or carry on and nothing's set. It stays for 8 seconds after you mount. Once you've answered, it doesn't ask again in that place.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **The Stable.** Drag the top of the window to move it, or the bottom-right corner to fit more mounts. Speedster remembers both, and **Default size** puts it back. The gallery shows every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Right-click a mount to ride it straight away, or for the same choices in a menu. Drag one to an action bar to keep it handy, or click the link icon for its Wowhead page, ready to copy.
-- **Blizzard's mount journal.** By default, clicking Mounts or using the Mount Journal keybind opens the resizable Stable in its own window. Shift-P opens Collections on your last tab, even if that was Mounts. The book on the stage opens Blizzard's mount journal for this visit. In **Mounts > Mount journal** you can choose **Add a Stable button** or **Leave it alone**. The minimap menu and wheel also open the Stable.
+- **Blizzard's mount journal.** By default, clicking Mounts or using the Mount Journal keybind opens the resizable Stable in its own window. Shift-P opens Collections on your last tab, even if that was Mounts. The book on the stage opens Blizzard's mount journal for this visit. In **Mounts > Mount journal** you can choose **Add a Stable button** or **Leave it alone**. Left-clicking the minimap button opens the Stable once you can ride, and the minimap menu and wheel do too.
 - **Icons or cards.** The icon beside the sort switches between a compact icon grid and cards. Retail starts on icons and WoW Forever on cards.
 - **Repairs on the road (Retail).** Under **Mounts > Repairs**, turn on **Repair mount when worn** and choose the mount and how worn your gear gets first. The speed key then rides that mount ahead of your usual one until you've repaired. It starts off, at 30%.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
@@ -97,7 +97,7 @@ Every Consecrated Hammer addon also has `help`, `version`, `about`, `debug`, `st
 
 Shift-drag the floating button to move it.
 
-Right-click the minimap button for a quick menu: settings, your mount stable, the speed key on or off, the floating button and **Re-centre button**. **Minimap right-click** on Visibility makes it open settings instead.
+Left-click the minimap button for your Stable, or for settings if you can't ride yet. **Mounts > Open from the minimap button** makes it always open settings. Right-click for a quick menu: settings, your mount stable, the speed key on or off, the floating button and **Re-centre button**. **Minimap right-click** on Visibility makes it open settings instead.
 
 ## Settings worth knowing
 

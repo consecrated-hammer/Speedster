@@ -97,8 +97,13 @@ eq(M.cfg().journal, "STABLE", "the Stable replaces the journal by default")
 eq(M.cfg().card, false, "new places are quiet by default")
 local old = { mounts = { journal = "BUTTON", card = true } }
 M.InitDB(old)
-eq(old.mounts.journal, "BUTTON", "existing journal choice survives")
-eq(old.mounts.card, true, "existing card choice survives")
+eq(old.mounts.journal, "STABLE", "an existing character moves to the Stable")
+eq(old.mounts.card, false, "and to quiet places")
+old.mounts.journal, old.mounts.card = "BUTTON", true
+M.InitDB(old)
+eq(old.mounts.journal .. tostring(old.mounts.card), "BUTTONtrue", "once, so a choice after that stays")
+old = { mounts = { journal = "NONE" } }; M.InitDB(old)
+eq(old.mounts.journal, "NONE", "a journal left alone stays that way")
 local names = {}
 for _, mount in ipairs(M.Collected()) do names[#names + 1] = mount.name end
 eq(table.concat(names, ","), "Black Ram,Brown Horse,Pinto Horse,White Ram", "owned mounts only, no placeholders")
@@ -1411,8 +1416,23 @@ do
     settings:Hide()
     local click = HC.Minimap.button:GetScript("OnClick")
     click(HC.Minimap.button, "LeftButton")
-    eq(settings.selected, "Speed", "settings reopen the last page")
-    eq(stable.IsShown(), false, "settings do not open the Stable")
+    eq(stable.IsShown() and not settings:IsShown(), true, "a rider's left-click opens the Stable")
+    click(HC.Minimap.button, "LeftButton")
+    eq(stable.IsShown(), false, "and closes it")
+    local function opensSettings(why)
+        click(HC.Minimap.button, "LeftButton")
+        eq(settings:IsShown() and settings.selected, "Speed", "settings open on the last page " .. why)
+        eq(stable.IsShown(), false, "not the Stable, " .. why)
+        settings:Hide()
+    end
+    M.cfg().stable_minimap = false; opensSettings("with the setting off"); M.cfg().stable_minimap = true
+    rank = 0; opensSettings("before you can ride"); rank = 150
+    local combat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    eq(tostring(HC.spec.minimap.leftClickLabel), "settings", "and the tooltip says settings in combat")
+    InCombatLockdown = combat
+    eq(tostring(HC.spec.minimap.leftClickLabel), "mount stable", "or the Stable otherwise")
+    settings:Show("Speed")
     eq(#settings.pages.Mounts.tabs, 1, "only mount settings in settings")
     C_SkillInfo = nil
 end
