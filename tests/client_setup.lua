@@ -120,10 +120,14 @@ client.Lifecycle = function(...)
     client.step = "Collections"
     CollectionsJournal = CreateFrame("Frame", nil, UIParent)
     MountJournal = CreateFrame("Frame", nil, CollectionsJournal)
-    MountJournal:SetSize(703, 606)
     MountJournal:Hide()
+    CollectionsJournal_SetTab = function(_, tab) MountJournal:SetShown(tab == 1) end
+    SetCollectionsJournalShown = function(shown)
+        CollectionsJournal:SetShown(shown)
+        if not shown then MountJournal:Hide() end
+    end
     client.Fire("ADDON_LOADED", "Blizzard_Collections")
-    MountJournal:Show()
+    CollectionsJournal_SetTab(CollectionsJournal, 1)
     client.Advance(0.1)
     local stable = _G.SpeedsterStable
     if stable and stable:IsShown() then

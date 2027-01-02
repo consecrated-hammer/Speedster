@@ -861,7 +861,7 @@ do
     state.race = "Skyborne"
     card:GetScript("OnEvent")(card, "PLAYER_MONEY")
     eq(card.price:GetText() .. ", " .. card.offer:GetText(), "90 gold, 10% off", "Skyborne pay less at any standing")
-    eq(card.hcHint(), "100 gold, less 10% for Skyborne.", "and the tooltip says why")
+    eq(card.hcHint(), "90 gold, including a 10% Skyborne discount.", "and the tooltip says why")
     eq(card.bar.label:GetText(), "50%", "with the bar to match")
     state.race = was
     purse = 5000 * 10000
@@ -873,6 +873,7 @@ do
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
     eq(card.name:GetText() .. ", " .. card.price:GetText(), "Journeyman Riding, 900 gold", "then the one after, less your discount")
     eq(card.offer:GetText(), "10% off", "which the card mentions")
+    contains(card.hcHint(), "900 gold, including a 10% discount", "the trainer tooltip leads with the discounted price")
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
     eq(card.name:GetText(), "Journeyman Riding learned", "and says when there are none left")
@@ -901,7 +902,7 @@ do
     local L = ns.MountLore
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
     local function get(id) return L.Get({ id = id, missing = true, type = MOUNTS[id] and MOUNTS[id][2] or 469 }) end
-    eq(get(11).price, "18 gold", "needing Exalted means the lower price"); eq(get(11).priceHint, "20 gold, less 10% from Honored with Stormwind.", "and the tooltip has the sum")
+    eq(get(11).price, "18 gold", "needing Exalted means the lower price"); eq(get(11).priceHint, "18 gold, including a 10% discount for being Honored with Stormwind.", "and the tooltip has the sum")
     contains(get(11).needs, "|cffff6b5eExalted with Stormwind (you're ", "standing you don't have yet is in red")
     C_Reputation.GetFactionDataByID = function() return { reaction = 8 } end
     eq((get(11).needs or ""):find("Exalted"), nil, "and gone once you do")
@@ -1663,5 +1664,5 @@ ns.MountWheel.Open(false)
 for _, band in ipairs(ns.MountWheel.Bands()) do eq(band:IsShown(), false, "no ground and flying bands") end
 
 ns, HC, world, M = load()
-assert(loadfile("tests/journal.lua"))(ns, eq)
+assert(loadfile("tests/journal.lua"))(ns, eq, S.world.hooks)
 print("test_mounts: ok")

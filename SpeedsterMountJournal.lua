@@ -2,48 +2,50 @@ local _, ns = ...
 local HC = ns.HammerCore
 local M = ns.Mounts
 
--- Replace only the Mounts pane. Collections still owns its tabs, close
--- button and key bindings, including Shift-P.
+-- Both clients select the remembered tab on show without calling SetTab.
+-- Only explicit Mounts requests should hand off to the standalone Stable.
 local Link = {}
 ns.MountJournalLink = Link
 
 local button
-local original -- asked for Blizzard's own, until the player leaves Mounts
+local pending, returning
+local mounts = COLLECTIONS_JOURNAL_TAB_INDEX_MOUNTS or 1
 
 local function mode()
 	local cfg = M.cfg()
 	return cfg and cfg.enabled and cfg.journal or "NONE"
 end
 
-local function closePane()
-	if ns.MountStable.embedded then ns.MountStable.Close() end
-end
-
--- The native Mounts pane is already open under the Stable. Only an
--- independent Stable needs to open Collections to get back to it.
 function Link.Back()
 	if InCombatLockdown() then return HC.Print("the mount journal can wait until after combat.") end
-	original = true
+	pending = nil
 	ns.MountStable.Close()
 	if not (MountJournal and MountJournal:IsVisible()) and SetCollectionsJournalShown then
-		SetCollectionsJournalShown(true, 1)
+		returning = true
+		SetCollectionsJournalShown(true, mounts)
+		returning = nil
 	end
-	if not (MountJournal and MountJournal:IsVisible()) then original = nil end
 end
 
-local function takeOver()
-	if original or mode() ~= "STABLE" or InCombatLockdown() or #M.Collected() == 0 then return end
+local function selected(journal, tab)
+	if journal ~= CollectionsJournal then return end
+	pending = nil
+	if returning or tab ~= mounts or mode() ~= "STABLE" or InCombatLockdown() then return end
+	local request = {}
+	pending = request
 	C_Timer.After(0, function()
-		if original or mode() ~= "STABLE" or InCombatLockdown() or not MountJournal:IsVisible() or not CollectionsJournal:IsShown() then return end
-		ns.MountStable.Open("Stable", true)
+		if pending ~= request then return end
+		pending = nil
+		if mode() ~= "STABLE" or InCombatLockdown() or not CollectionsJournal:IsShown() or not MountJournal:IsVisible() then return end
+		if #M.Collected() == 0 then return end
+		if ns.MountStable.Open("Stable") then SetCollectionsJournalShown(false) end
 	end)
 end
 
 function Link.Refresh()
 	if not button then return end
 	button:SetShown(mode() ~= "NONE")
-	if mode() ~= "STABLE" then closePane()
-	elseif MountJournal:IsVisible() then takeOver() end
+	if mode() ~= "STABLE" then pending = nil end
 end
 
 local function attach()
@@ -55,17 +57,28 @@ local function attach()
 	button:SetText("Speedster Stable")
 	button:SetScript("OnClick", function()
 		if InCombatLockdown() then return HC.Print("the Stable can wait until after combat.") end
-		ns.MountStable.Open("Stable", true)
+		if ns.MountStable.Open("Stable") and mode() == "STABLE" and SetCollectionsJournalShown then
+			SetCollectionsJournalShown(false)
+		end
 	end)
 	Link.button = button -- for the tests
-	MountJournal:HookScript("OnShow", Link.Refresh)
-	CollectionsJournal:HookScript("OnShow", Link.Refresh)
-	local function left()
-		original = nil
-		closePane()
+	if hooksecurefunc and CollectionsJournal_SetTab and SetCollectionsJournalShown then
+		hooksecurefunc("CollectionsJournal_SetTab", selected)
+		hooksecurefunc("SetCollectionsJournalShown", function(shown, tab)
+			if shown and tab ~= mounts and mode() == "STABLE" then ns.MountStable.Close() end
+		end)
+		-- A second press of the Mounts binding should toggle the Stable off.
+		if ToggleCollectionsJournal then
+			hooksecurefunc("ToggleCollectionsJournal", function(tab)
+				if tab == mounts and pending and ns.MountStable.IsShown() then
+					pending = nil
+					ns.MountStable.Close()
+					SetCollectionsJournalShown(false)
+				end
+			end)
+		end
 	end
-	MountJournal:HookScript("OnHide", left)
-	CollectionsJournal:HookScript("OnHide", left)
+	CollectionsJournal:HookScript("OnHide", function() pending = nil end)
 	Link.Refresh()
 end
 

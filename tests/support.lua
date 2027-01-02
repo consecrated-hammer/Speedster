@@ -33,15 +33,6 @@ function S.load(options)
     local toc = options.toc or S.TOCS[1]
     wow.Install({ Speedster = { Version = options.version or "1.3.0-dev1",
         ["X-Speedster-Target"] = toc:find("Camelot") and "Camelot" or nil } })
-    -- The shared stand-in discards scale, but the Stable fits itself to the journal.
-    CreateFrame = function(...)
-        local frame = wow.CreateFrame(...)
-        if frame:GetName() == "SpeedsterStable" then
-            frame.SetScale = function(self, value) self.scale = value end
-            frame.GetScale = function(self) return self.scale or 1 end
-        end
-        return frame
-    end
     local world = { clock = 100, taxi = options.taxi or false, combat = options.combat or false,
         falling = false, hooks = {}, bindings = {} }
     S.world = world

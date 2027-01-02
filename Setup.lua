@@ -60,7 +60,7 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.2.1", date = "2027-01-01", items = {
-        { title = "A stable of your own", text = "Open the Stable from the minimap and drag a corner to give your herd more room. Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
+        { title = "A stable of your own", text = "Click Mounts to open the Stable and drag a corner to give your herd more room. Shift-P opens Collections. Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
         { title = "Quiet rides", text = "New riders get a quiet ride. Turn on Show mount card in Mounts settings to get a say each time Speedster picks a mount.", kind = "improved" },
         { title = "Keep your gold", text = "Paladins and warlocks can see their riding quests and how many levels are left on the Stable's Riding skill tab.", kind = "improved", client = "forever" },
         { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },

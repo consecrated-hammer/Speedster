@@ -391,6 +391,6 @@ eq(#St.List(), 1, "a search narrows the list"); eq(searchBar.clear:IsShown(), tr
 searchBar.clear.scripts.OnClick(searchBar.clear); searchBar.scripts.OnTextChanged(searchBar, true)
 eq(searchBar:GetText(), "", "the x empties the box"); eq(#St.List(), 2, "and the list comes back")
 
-assert(loadfile("tests/journal.lua"))(ns, eq)
+assert(loadfile("tests/journal.lua"))(ns, eq, S.world.hooks)
 
 print("test_retail: ok")

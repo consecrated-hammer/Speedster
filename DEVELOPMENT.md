@@ -76,8 +76,9 @@ Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
 card, and `SpeedsterMountOptions.lua` builds the Mounts settings page and the
 resizable Stable window with a Riding skill tab on Forever. `SpeedsterMountChoices.lua` builds Choices in
 the Stable and the notices shared with settings. `SpeedsterMountJournal.lua`
-anchors the Stable to MountJournal while the Mounts pane is visible. The
-Collections frame owns the other tabs and the key bindings.
+hooks explicit Mounts selections and opens the standalone Stable after the
+native tab change. A general Collections open restores the last tab without
+calling CollectionsJournal_SetTab. The book bypasses the hook for one visit.
 
 One press of the speed key runs like this:
 

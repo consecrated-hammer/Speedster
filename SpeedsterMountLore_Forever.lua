@@ -270,7 +270,7 @@ end
 local function discounted(full, faction, honored)
 	local less = gold(full * 0.9)
 	local name = FACTIONS[faction] or "your faction"
-	if honored then return full * 0.9, ("%s, less 10%% from Honored with %s."):format(gold(full), name) end
+	if honored then return full * 0.9, ("%s, including a 10%% discount for being Honored with %s."):format(less, name) end
 	return full, ("%s once you're Honored with %s."):format(less, name)
 end
 
@@ -298,7 +298,7 @@ function Lore.Riding(mount)
 	local trainer = TRAINERS[race()] or SKYBORNE[side() or ""]
 	local now = trainer and reaction(trainer[1])
 	local pay, hint = discounted(full, trainer and trainer[1], now ~= nil and now >= HONORED)
-	if race() == "Skyborne" then pay, hint = full * 0.9, gold(full) .. ", less 10% for Skyborne." end
+	if race() == "Skyborne" then pay, hint = full * 0.9, gold(full * 0.9) .. ", including a 10% Skyborne discount." end
 	local money = GetMoney and GetMoney()
 	if type(money) ~= "number" or secret(money) then money = nil end
 	return {

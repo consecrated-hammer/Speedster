@@ -148,7 +148,7 @@ local function addGrip(frame)
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     UI.AttachHint(grip, "Resize Stable", "Drag to change the size of this window.")
     grip:SetScript("OnMouseDown", function(self, button)
-        if button ~= "LeftButton" or Stable.embedded then return end
+        if button ~= "LeftButton" then return end
         self.dragging = true
         frame:StartSizing("BOTTOMRIGHT")
     end)
@@ -188,8 +188,8 @@ local function window()
     T.Header(header)
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
-    header:SetScript("OnDragStart", function() if not Stable.embedded then frame:StartMoving() end end)
-    header:SetScript("OnDragStop", function() if not Stable.embedded then stop(frame) end end)
+    header:SetScript("OnDragStart", function() frame:StartMoving() end)
+    header:SetScript("OnDragStop", function() stop(frame) end)
     local label = T.Font(UI.FontString(header, "GameFontHighlight"), 19)
     label:SetPoint("LEFT", 14, 0)
     label:SetText("Mount stable")
@@ -201,28 +201,20 @@ end
 
 local function show(frame)
     frame:ClearAllPoints()
-    frame.resize:SetShown(not Stable.embedded)
     local width, height = WIDTH, HEIGHT
-    if Stable.embedded then
-        -- The Collections tabs and native close button sit outside this area.
-        local available, tall = MountJournal:GetSize()
-        frame:SetScale(math.min((available - 24) / WIDTH, (tall - 54) / HEIGHT))
-        frame:SetPoint("CENTER", MountJournal, "CENTER", 0, -12)
-    else
-        local scale = tonumber(HC.State().settingsScale) or 1
-        local maxWidth = math.max(620, UIParent:GetWidth() / scale)
-        local maxHeight = math.max(520, UIParent:GetHeight() / scale)
-        frame:SetResizeBounds(620, 520, maxWidth, maxHeight)
-        local size, point = cfg().stable_size, cfg().stable_point
-        if type(size) == "table" then
-            width, height = tonumber(size[1]) or WIDTH, tonumber(size[2]) or HEIGHT
-        end
-        width = math.max(620, math.min(maxWidth, width))
-        height = math.max(520, math.min(maxHeight, height))
-        if type(point) ~= "table" or not point[1] then point = { "CENTER", "CENTER", 0, 0 } end
-        frame:SetScale(scale)
-        frame:SetPoint(point[1], UIParent, point[2], point[3], point[4])
+    local scale = tonumber(HC.State().settingsScale) or 1
+    local maxWidth = math.max(620, UIParent:GetWidth() / scale)
+    local maxHeight = math.max(520, UIParent:GetHeight() / scale)
+    frame:SetResizeBounds(620, 520, maxWidth, maxHeight)
+    local size, point = cfg().stable_size, cfg().stable_point
+    if type(size) == "table" then
+        width, height = tonumber(size[1]) or WIDTH, tonumber(size[2]) or HEIGHT
     end
+    width = math.max(620, math.min(maxWidth, width))
+    height = math.max(520, math.min(maxHeight, height))
+    if type(point) ~= "table" or not point[1] then point = { "CENTER", "CENTER", 0, 0 } end
+    frame:SetScale(scale)
+    frame:SetPoint(point[1], UIParent, point[2], point[3], point[4])
     frame:SetSize(width, height)
     layout(frame, width, height)
     frame:Show()
@@ -232,7 +224,7 @@ end
 function Stable.IsShown() return Stable.window and Stable.window:IsShown() or false end
 function Stable.Close() if Stable.window then Stable.window:Hide() end end
 HC.Skin.Own({ owner = Stable, fields = { "window" }, shown = Stable.IsShown,
-    hide = Stable.Close, show = function() Stable.Open(Stable.tab, Stable.embedded) end })
+    hide = Stable.Close, show = function() Stable.Open(Stable.tab) end })
 
 -- The gallery has a fixed stage above its scrolling cards. Choices uses the
 -- same scroll area without a stage, and grows as zones are added.
@@ -302,7 +294,7 @@ local function page(frame, build)
 end
 
 local function selectTab(name)
-    Stable.Open(name, Stable.embedded)
+    Stable.Open(name)
 end
 
 function Stable.OpenSkill()
@@ -352,13 +344,11 @@ function Stable.Refresh()
     end
 end
 
-function Stable.Open(tab, embedded)
+function Stable.Open(tab)
     if InCombatLockdown() then return false end
-    if embedded and (MountJournal:GetWidth() <= 24 or MountJournal:GetHeight() <= 54) then return false end
     HC.Skin.CatchUp(Stable)
     if not Stable.window then Stable.window = buildStable() end
     local frame = Stable.window
-    Stable.embedded = embedded == true
     Stable.tab = frame.tabs[tab] and tab or "Stable"
     local choices, riding = Stable.tab == "Choices", Stable.tab == "Riding skill"
     if choices and not frame.rules then frame.rules = page(frame.canvas, Choices.Build) end
@@ -496,7 +486,7 @@ local function riding(panel, y)
     y = row.hcNextY
 
     _, y = Choices.Header(panel, "Blizzard's mount journal", y, MARKS, INFO)
-    _, y = UI.Dropdown(panel, "Mount journal", "Open the Stable in place of Blizzard's mount journal, add a button to it, or leave it alone. The Stable has a shortcut back to Blizzard's journal.", y,
+    _, y = UI.Dropdown(panel, "Mount journal", "Open the Stable from the Mounts tab or its keybind. Shift-P still opens Collections. You can also add a Stable button to Blizzard's journal or leave it alone.", y,
         { "STABLE", "BUTTON", "NONE" }, { "Open the Stable instead", "Add a Stable button", "Leave it alone" },
         function() return cfg().journal end,
         function(v) cfg().journal = v; ns.MountJournalLink.Refresh(); ns.MountStable.Relayout() end)

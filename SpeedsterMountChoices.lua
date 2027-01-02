@@ -291,7 +291,7 @@ local function buildEmpty(panel, y)
     empty.browse = UI.Button(empty, 130, 26)
     empty.browse:SetPoint("TOPRIGHT", empty, "TOP", 65, -204)
     empty.browse:SetText("Browse Stable")
-    empty.browse:SetScript("OnClick", function() ns.MountStable.Open("Stable", ns.MountStable.embedded) end)
+    empty.browse:SetScript("OnClick", function() ns.MountStable.Open("Stable") end)
     return empty
 end
 
