@@ -131,7 +131,7 @@ local function commit()
 	local entry = selected
 	W.Close()
 	if entry and entry.none then
-		HC.Print("no favourites yet. Set some on the Mounts page, or in your mount journal.")
+		HC.Print("no favourites yet. Set some in the Stable, or in your mount journal.")
 		return
 	end
 	if entry then M.Choose(entry.choice, M.Scope()) end
@@ -225,7 +225,7 @@ local function build()
 	idle.scope.scroll:SetPoint("TOP", 0, -50)
 	T.Text(idle.scope.scroll, "accent")
 
-	cogButton = createButton(1, -13, "Your stable", function() W.Close(); HC.Settings:Show("Mounts", "Stable") end)
+	cogButton = createButton(1, -13, "Your stable", function() W.Close(); ns.MountStable.Open() end)
 	closeButton = createButton(0, 13, "Close", function() W.Close() end)
 
 	frame:SetScript("OnUpdate", function(_, elapsed) W.Update(elapsed) end)
@@ -544,7 +544,7 @@ local function fillTip(entry)
 	if mount then
 		sub, lines = M.Details(mount)
 	elseif entry.none then
-		lines = { "Set some on the Mounts page" }
+		lines = { "Set some in the Stable" }
 	elseif entry.picks then
 		lines = { "Move out for favourites only" }
 	elseif entry.kind == "family" then
@@ -762,8 +762,8 @@ local function buildCard()
 	card.sub:SetWidth(134)
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetWordWrap(false)
-	card.keep = UI.Button(card, 56, 24)
-	card.keep:SetText("Yes")
+	card.keep = UI.Button(card, 96, 24)
+	card.keep:SetText("Always here")
 	card.change = UI.Button(card, 98, 24)
 	card.keep:SetPoint("RIGHT", card.change, "LEFT", -4, 0)
 	card.change:SetText("Pick another")
@@ -777,7 +777,7 @@ local function buildCard()
 			M.cfg().card = false
 			Card.Hide()
 			ns.refreshOptions()
-			HC.Print("mount card off. Show mount card in Mounts > Riding brings it back.")
+			HC.Print("mount card off. Show mount card in Mounts brings it back.")
 		end }
 		HC.Menu:Open(items, card.no, 210)
 	end, 20)
@@ -794,7 +794,7 @@ local function buildCard()
 		return ("%d of %d rides in a row. Ride %s %s %s and Speedster remembers it there."):format(
 			n, after, card.mount.name, left == 1 and "once more" or left .. " more times", place)
 	end)
-	UI.AttachHint(card.keep, "Yes", function()
+	UI.AttachHint(card.keep, "Always here", function()
 		return ("Your speed key rides %s every time %s. Not sure? Leave it and nothing's set."):format(card.mount.name, M.ScopeText(M.ScopeKey("zone")))
 	end)
 	UI.AttachHint(card.change, "Pick another", "Open the mount wheel. Holding the speed key does the same.")
@@ -829,7 +829,7 @@ local function fitCard()
 	card.title:SetWidth(wide)
 	card.sub:SetWidth(wide)
 	-- 70 for the emblem, the rest for the buttons and the gap before them.
-	card:SetWidth(70 + wide + (card.asks and 212 or 152))
+	card:SetWidth(70 + wide + (card.asks and 252 or 152))
 end
 
 -- Dots under the card fill up as Speedster gets closer to remembering.

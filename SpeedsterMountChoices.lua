@@ -5,7 +5,7 @@ local M, Art = ns.Mounts, ns.MountArt
 
 -- The Choices tab: which mount Speedster picks for a group, a zone and
 -- everywhere else, each from a HammerCore dropdown. Also the notices and gold
--- section icons it has in common with the Riding tab.
+-- section icons it has in common with Mounts settings.
 local Choices = {}
 ns.MountChoices = Choices
 
@@ -291,7 +291,7 @@ local function buildEmpty(panel, y)
     empty.browse = UI.Button(empty, 130, 26)
     empty.browse:SetPoint("TOPRIGHT", empty, "TOP", 65, -204)
     empty.browse:SetText("Browse Stable")
-    empty.browse:SetScript("OnClick", function() HC.Settings:Show("Mounts", "Stable") end)
+    empty.browse:SetScript("OnClick", function() ns.MountStable.Open("Stable", ns.MountStable.embedded) end)
     return empty
 end
 
@@ -323,7 +323,7 @@ local function build(panel, y)
     parts.all, y = priority(panel, y, { title = "Everywhere else", unset = "Use default", key = function() return "all" end,
         hint = function()
             return M.data().rules.all and "Used where nothing above applies."
-                or ("Your default choice is %s. Change it on the Riding tab."):format(Choices.Default())
+                or ("Your default choice is %s. Change it in Mounts settings."):format(Choices.Default())
         end })
     parts.copy, y = UI.Text(panel, ns.Client.retail and "Repairs and a mounted target take priority over these choices." or "A mounted target takes priority over these choices.", y)
 

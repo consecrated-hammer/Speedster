@@ -115,7 +115,7 @@ function S.primary() return _G.Speedster_SpeedButton end
 -- Settings-window helpers.
 function S.pageErrors(HC)
     local failures = {}
-    for name, err in pairs(HC.Settings.errors) do failures[#failures + 1] = name .. ": " .. err end
+    for name, err in pairs(HC.Settings.errors or {}) do failures[#failures + 1] = name .. ": " .. err end
     table.sort(failures)
     return table.concat(failures, "; ")
 end

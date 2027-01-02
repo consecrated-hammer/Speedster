@@ -13,10 +13,10 @@ M.RANDOM, M.FAVOURITE = RANDOM, FAVOURITE
 
 local DEFAULTS = {
 	enabled = true, dismount = true, fastest = true, new_place = "LEARNED",
-	hold = 0.25, card = true, card_seconds = 8, learn_after = 3, learn_own = true,
+	hold = 0.25, card = false, card_seconds = 8, learn_after = 3, learn_own = true,
 	scope = "zone", copy = true, wheel_scale = 1, wheel_at = "CURSOR", details = true,
 	stable_sort = "FAVOURITE", stable_turn = false, stable_scene = "FAMILY", stable_view = D.retail and "GRID" or "CARDS", stable_folded = false,
-	journal = "BUTTON",
+	journal = "STABLE",
 }
 if D.retail then
 	for key, value in pairs({ fly = true, water = true, ground_only = false, air_dismount = false, wheel_most = 12, wheel_rows = true,

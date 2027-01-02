@@ -46,35 +46,34 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 | Commands, Troubleshooting report, About/quiz/support links | Shared reference pages/footer | A | Existing commands and diagnostics retained; no gameplay settings moved there |
 | Reset all settings | Existing confirmed command | A | Existing full-reset/reload behaviour; no new page reset or schema |
 
-## Mounts page (2.0.0)
+## Mounts settings and the Stable
 
-First in the rail, with the Stable as its first tab. Settings open there once
-the character has learned to ride, and on Speed before that. Everything is under `mounts` in the
-per-character saved settings. With the first switch off, a line at the top says
-so and only **Try the wheel** is disabled, since the rest can still be set. A
-second line shows while practice mode is on, with **Exit practice**.
+Mounts is the first settings page. The Stable and its Choices tab open from
+the minimap menu or wheel, or in the Mounts pane of Collections. On Forever
+the Stable and minimap menu also open the separate Riding skill window.
+The settings live under `mounts` per character. Turning off mounting disables
+Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 
-| Tab | Control | Persistence and default |
+| Location | Control | Persistence and default |
 | --- | --- | --- |
-| All three | Try the wheel link, right of the tabs | Not a setting; shows once the character has riding and a mount |
-| Riding | Riding skill card: next skill, class quest and level progress or trainer price and gold saved | Not a setting; gone once every skill is learned |
-| Riding | Ride mounts with the speed key | `enabled`, on |
-| Riding | Tap again to dismount | `dismount`, on |
-| Riding | Copy your target's mount | `copy`, on |
-| Riding | Fastest mounts only | `fastest`, on |
-| Riding | Default choice | `new_place`, Smart pick |
-| Riding | Remember after | `learn_after`, 3 rides |
-| Riding | Learn from other buttons | `learn_own`, on |
-| Riding | Show mount card | `card`, on; the card's x also turns it off; asks once per place (`answered`), until its mount is forgotten or the history is reset |
-| Riding | Mount journal: Add a Stable button / Open the Stable instead / Leave it alone | `journal`, `BUTTON` |
-| Riding | Line under Mount selection: what the learning settings add up to | Not a setting |
-| Riding | Hold time | `hold`, 0.25 s |
-| Riding | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
-| Riding | Show mount details | `details`, on |
-| Riding | Try the wheel | A button; needs riding, a mount and mounting on. Practice mode is only `/speedster practice [mine]`, never saved |
-| Riding | Retail: Flying mounts in their own row / Mounts per row | `wheel_rows`, on; `wheel_most`, 12 |
-| Riding | Retail: Repair mount when worn / Repair at / Repair mount | `repair`, off; `repair_at`, 30%; `repair_mount`, any you own |
-| Riding | Display time / Card position | `card_seconds` 8; Re-centre clears the dragged position |
+| Riding skill | Next skill, class quest and level progress or trainer price and gold saved | Shows completion once both ranks are learned |
+| Mounts | Ride mounts with the speed key | `enabled`, on |
+| Mounts | Tap again to dismount | `dismount`, on |
+| Mounts | Copy your target's mount | `copy`, on |
+| Mounts | Fastest mounts only | `fastest`, on |
+| Mounts | Default choice | `new_place`, Smart pick |
+| Mounts | Remember after | `learn_after`, 3 rides |
+| Mounts | Learn from other buttons | `learn_own`, on |
+| Mounts | Show mount card | `card`, off; the card's x also turns it off; asks once per place (`answered`), until its mount is forgotten or the history is reset |
+| Mounts | Mount journal: Add a Stable button / Open the Stable instead / Leave it alone | `journal`, `STABLE` |
+| Mounts | Line under Mount selection: what the learning settings add up to | Not a setting |
+| Mounts | Hold time | `hold`, 0.25 s |
+| Mounts | Wheel position / Wheel size | `wheel_at` at the pointer, `wheel_scale` 100% |
+| Mounts | Show mount details | `details`, on |
+| Mounts | Try the wheel | A button; needs riding, a mount and mounting on. Practice mode is only `/speedster practice [mine]`, never saved |
+| Mounts | Retail: Flying mounts in their own row / Mounts per row | `wheel_rows`, on; `wheel_most`, 12 |
+| Mounts | Retail: Repair mount when worn / Repair at / Repair mount | `repair`, off; `repair_at`, 30%; `repair_mount`, any you own |
+| Mounts | Display time / Card position | `card_seconds` 8; Re-centre clears the dragged position |
 | Choices | Mount priority dropdowns: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
 | Choices | Remembered zones: Add a zone dropdown, then a mount dropdown for each; forget with Undo | `rules`, `origins`; Undo lasts 10 s |
 | Choices | Reset riding history | Clears `rules`, `origins`, `counts` and `streaks`; keeps favourites, benched and chances |
@@ -84,7 +83,7 @@ second line shows while practice mode is on, with **Exit practice**.
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Background (gear): each family's own, the stable, or none | `stable_scene`, Family |
 | Stable | Chance when random (gear), per mount: Normal, 2x, 3x or 5x | `chances`, Normal |
-| Stable | What you still need (line on the stage) | Not saved; opens the Riding tab |
+| Stable | What you still need (line on the stage) | Not saved; opens the Riding skill window |
 | Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
 | Stable | Icon grid or cards (icon beside the sort) | `stable_view`, icons on Retail and cards on Forever |
 | Stable | Fold the stage (chevron on the stage) | `stable_folded`, off |

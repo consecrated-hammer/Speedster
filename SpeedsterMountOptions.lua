@@ -3,10 +3,9 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local M = ns.Mounts
 
--- The Mounts settings page. SpeedsterOptions.lua adds it, to set its place
--- in the rail.
+-- The Stable and Riding skill windows, and the Mounts settings page.
 
-local Choices, Art = ns.MountChoices, ns.MountArt
+local Choices, Art, Stable = ns.MountChoices, ns.MountArt, ns.MountStable
 local NOTES, MARKS = "MountNotes", "MountMarks"
 local LOCK, COIN, GIFT, SHOE, BOOK, TICK = 0, 1, 2, 3, 5, 6 -- cells in MountNotes
 local STAR, PIN, GEAR, INFO = 0, 4, 6, 7 -- cells in MountMarks
@@ -19,31 +18,9 @@ local function ready() return M.CanRide() and #M.Collected() > 0 end
 
 local function openWheel() ns.MountWheel.Open(false) end
 
--- An offer at the right of the tab bar, on every Mounts tab, once this
--- character can ride. It belongs to the page, so it goes when another page opens.
-local function offer(panel)
-    local bar, page = HC.Settings.tabBar, (panel.hcHeaderOwner or panel):GetParent()
-    local link = UI.Link(page, "Want to see how Speedster works? Try the wheel", openWheel, "GameFontHighlight")
-    link:SetPoint("RIGHT", bar, "RIGHT", 0, 2)
-    link:SetFrameLevel(bar:GetFrameLevel() + 5)
-    local function paint()
-        link:SetShown(ready())
-        Choices.Enable(link, on())
-    end
-    for _, event in ipairs({ "SKILL_LINES_CHANGED", "NEW_MOUNT_ADDED" }) do pcall(link.RegisterEvent, link, event) end
-    link:SetScript("OnEvent", paint)
-    UI.OnRefresh(panel, paint)
-    paint()
-    ns.MountOffer = link -- for the tests
-end
-
 -- Show the class quest first, with the usual trainer and savings a click away.
 local function saving(panel, y)
-    local first = ns.MountLore.Riding()
-    if not first then return y end
-    _, y = Choices.Header(panel, "Riding skill", y, NOTES, COIN)
-    local card
-    card, y = UI.Card(panel, y, first.quest and 126 or 100)
+    local card = UI.Card(panel, y, 126)
     local art = card:CreateTexture(nil, "BORDER")
     art:SetPoint("TOPRIGHT", -1, -1)
     art:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -71,14 +48,13 @@ local function saving(panel, y)
     card.bar = bar
 
     -- An icon and a few words. They follow each other along the line.
-    local function fact(sheet, cell, top)
+    local function fact(sheet, cell)
         local text = UI.FontString(card)
         local icon = card:CreateTexture(nil, "ARTWORK")
         icon:SetSize(18, 18)
         Choices.Icon(icon, sheet, cell)
         text:SetPoint("LEFT", icon, "RIGHT", 6, 0)
         text.icon = icon
-        if top then icon:SetPoint("TOPLEFT", 14, top) end
         return text
     end
     card.gold, card.level, card.trainer = fact(NOTES, COIN), fact(NOTES, LOCK), fact(MARKS, PIN)
@@ -140,14 +116,214 @@ local function saving(panel, y)
         if skill and skill.quest and not training then return skill.quest.hint end
         return skill and skill.hint or "You can ride every mount you own."
     end)
-    UI.RegisterRow(panel, card, "Riding skill cost and savings")
     for _, event in ipairs({ "PLAYER_MONEY", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION" }) do pcall(card.RegisterEvent, card, event) end
     card:SetScript("OnEvent", function(self) if self:IsVisible() then paint() end end)
-    UI.OnRefresh(panel, paint)
-    paint()
-    ns.MountSaving = card -- for the tests
-    return y
+    card.paint = paint
+    return card
 end
+
+-- Each theme keeps its own frames. Both windows can open before settings,
+-- including on the first use of the mount journal after login.
+local function window(owner, name, title, height)
+    local frame = CreateFrame("Frame", HC.FrameName(name), UIParent, "BackdropTemplate")
+    frame:Hide()
+    frame:SetSize(UI.CONTENT_WIDTH + 2 * UI.PAD + 20, height)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    T.Surface(frame, "outer", "edge")
+    HC.CloseOnEscape(frame)
+    local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    header:SetPoint("TOPLEFT", 12, -12)
+    header:SetPoint("TOPRIGHT", -12, -12)
+    header:SetHeight(44)
+    T.Header(header)
+    header:EnableMouse(true)
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function() if not owner.embedded then frame:StartMoving() end end)
+    header:SetScript("OnDragStop", function()
+        if owner.embedded then return end
+        frame:StopMovingOrSizing()
+        local anchor, _, relative, x, y = frame:GetPoint()
+        owner.point = { anchor, relative, x, y }
+    end)
+    local label = T.Font(UI.FontString(header, "GameFontHighlight"), 19)
+    label:SetPoint("LEFT", 14, 0)
+    label:SetText(title)
+    local close = UI.CloseButton(header, function() frame:Hide() end, 26)
+    close:SetPoint("RIGHT", -8, 0)
+    frame.header = header
+    return frame
+end
+
+local function show(owner)
+    local frame = owner.window
+    frame:ClearAllPoints()
+    if owner.embedded then
+        -- Leave the native title, close button and collection tabs accessible.
+        local width, height = MountJournal:GetSize()
+        frame:SetScale(math.min((width - 24) / frame:GetWidth(), (height - 54) / frame:GetHeight()))
+        frame:SetPoint("CENTER", MountJournal, "CENTER", 0, -12)
+    else
+        local point = owner.point or { "CENTER", "CENTER", 0, 0 }
+        frame:SetScale(tonumber(HC.State().settingsScale) or 1)
+        frame:SetPoint(point[1], UIParent, point[2], point[3], point[4])
+    end
+    frame:Show()
+    frame:Raise()
+end
+
+local function register(owner)
+    function owner.IsShown() return owner.window and owner.window:IsShown() or false end
+    function owner.Close() if owner.window then owner.window:Hide() end end
+    HC.Skin.Own({ owner = owner, fields = { "window" }, shown = owner.IsShown,
+        hide = owner.Close, show = function() owner.Open(owner.tab, owner.embedded) end })
+end
+
+-- The gallery has a fixed stage above its scrolling cards. Choices uses the
+-- same scroll area without a stage, and grows as zones are added.
+local function page(frame, build)
+    local host = CreateFrame("Frame", nil, frame)
+    host:SetPoint("TOPLEFT", 10, -66)
+    host:SetPoint("BOTTOMRIGHT", -10, 14)
+    local scroll = CreateFrame("ScrollFrame", nil, host)
+    scroll:SetPoint("BOTTOMRIGHT", -16, 0)
+    local bar = CreateFrame("Slider", nil, host)
+    bar:SetOrientation("VERTICAL")
+    bar:SetWidth(8)
+    bar:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 12, 0)
+    bar:SetPoint("BOTTOMRIGHT", 0, 0)
+    local thumb = T.Fill(bar:CreateTexture(nil, "ARTWORK"), "accent")
+    thumb:SetSize(6, 30)
+    bar:SetThumbTexture(thumb)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(UI.CONTENT_WIDTH + 2 * UI.PAD, 1)
+    scroll:SetScrollChild(content)
+    local syncing
+    local function update()
+        local range = scroll:GetVerticalScrollRange() or 0
+        bar:SetShown(range > 1)
+        syncing = true
+        bar:SetMinMaxValues(0, math.max(1, range))
+        bar:SetValue(math.min(range, scroll:GetVerticalScroll() or 0))
+        syncing = false
+    end
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), self:GetVerticalScroll() - delta * 48)))
+    end)
+    scroll:SetScript("OnVerticalScroll", update)
+    scroll:SetScript("OnScrollRangeChanged", update)
+    bar:SetScript("OnValueChanged", function(_, value)
+        if not syncing then scroll:SetVerticalScroll(value) end
+    end)
+    content.hcRefresh, content.hcColumns = {}, 2
+    content.hcRefreshAll = function()
+        if content.hcRefreshing then return end
+        content.hcRefreshing = true
+        for _, refresh in ipairs(content.hcRefresh) do refresh() end
+        content.hcRefreshing = false
+    end
+    content.hcSetBottom = function(bottom)
+        content:SetHeight(math.max(1, -UI.Flush(content, bottom) + 16))
+        update()
+    end
+    local function pin(height)
+        local pinned = CreateFrame("Frame", nil, host)
+        pinned:SetPoint("TOPLEFT")
+        pinned:SetWidth(UI.CONTENT_WIDTH + 2 * UI.PAD)
+        pinned.hcSetHeight = function(tall)
+            pinned:SetHeight(tall)
+            scroll:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -tall)
+            update()
+        end
+        pinned.hcSetHeight(height)
+        return pinned
+    end
+    content.hcCreatePinned = pin
+    scroll:SetPoint("TOPLEFT")
+    content.hcSetBottom(build(content, -4))
+    host.content = content
+    return host
+end
+
+local Skill = {}
+ns.RidingSkill = Skill
+function Skill.Open()
+    if ns.Client.retail or InCombatLockdown() then return end
+    HC.Skin.CatchUp(Skill)
+    if not Skill.window then
+        local frame = window(Skill, "RidingSkill", "Riding skill", 210)
+        frame.card = saving(frame, -68)
+        Skill.window = frame
+    end
+    show(Skill)
+    ns.MountSaving = Skill.window.card
+    Skill.window.card.paint()
+end
+register(Skill)
+
+local function buildStable()
+    local frame = window(Stable, "Stable", "Mount stable", 636)
+    local header = frame.header
+    frame.choices = UI.Button(header, 100, 26)
+    frame.choices:SetPoint("LEFT", 176, 0)
+    frame.choices:SetScript("OnClick", function()
+        Stable.Open(Stable.tab == "Choices" and "Stable" or "Choices", Stable.embedded)
+    end)
+    local settings = UI.Link(header, "Settings", function() HC.Settings:Show("Mounts") end, "GameFontHighlight")
+    settings:SetPoint("RIGHT", -52, 0)
+    if not ns.Client.retail then
+        local skill = UI.Link(header, "Riding skill", Skill.Open, "GameFontHighlight")
+        skill:SetPoint("RIGHT", settings, "LEFT", -24, 0)
+        skill.refresh = function()
+            skill:SetText(ns.MountLore.Riding() and "Riding skill" or "Journeyman Riding learned")
+        end
+        skill:RegisterEvent("SKILL_LINES_CHANGED")
+        skill:SetScript("OnEvent", function() if skill:IsVisible() then skill.refresh() end end)
+        frame.skill = skill
+    end
+    frame.gallery = page(frame, Stable.Build)
+    frame.gallery:Hide()
+    frame:SetScript("OnHide", function()
+        frame.gallery:Hide()
+        if frame.rules then frame.rules:Hide() end
+    end)
+    frame:SetScript("OnShow", function()
+        if Stable.tab == "Choices" then frame.rules:Show() else frame.gallery:Show() end
+    end)
+    return frame
+end
+
+function Stable.Refresh()
+    if not Stable.IsShown() then return end
+    local frame = Stable.window
+    local page = Stable.tab == "Choices" and frame.rules or frame.gallery
+    page.content.hcRefreshAll()
+end
+
+function Stable.Open(tab, embedded)
+    if InCombatLockdown() then return false end
+    if embedded and (MountJournal:GetWidth() <= 24 or MountJournal:GetHeight() <= 54) then return false end
+    HC.Skin.CatchUp(Stable)
+    if not Stable.window then Stable.window = buildStable() end
+    local frame = Stable.window
+    Stable.embedded = embedded == true
+    Stable.tab = tab == "Choices" and tab or "Stable"
+    local choices = Stable.tab == "Choices"
+    if choices and not frame.rules then frame.rules = page(frame, Choices.Build) end
+    if frame.rules then frame.rules:SetShown(choices) end
+    frame.gallery:SetShown(not choices)
+    frame.choices:SetText(choices and "Stable" or "Choices")
+    if frame.skill then frame.skill.refresh() end
+    show(Stable)
+    if not choices then frame.gallery.content.hcRestore() end
+    Stable.Refresh()
+    return true
+end
+register(Stable)
 
 -- What the two learning settings add up to.
 local function lesson()
@@ -184,8 +360,13 @@ local function repairs(panel, y)
 end
 
 local function riding(panel, y)
-    offer(panel)
-    y = saving(panel, y)
+    local stable = UI.Link(panel, "Open Stable", function() Stable.Open() end, "GameFontHighlight")
+    stable:SetPoint("TOPLEFT", UI.PAD, y - 6)
+    if not ns.Client.retail then
+        local skill = UI.Link(panel, "Riding skill", ns.RidingSkill.Open, "GameFontHighlight")
+        skill:SetPoint("LEFT", stable, "RIGHT", 24, 0)
+    end
+    y = y - 30
     local row
     _, y = Choices.Header(panel, "Speed key", y, NOTES, SHOE)
     _, y = UI.Check(panel, "Ride mounts with the speed key", "Tap while standing outdoors to ride. Hold for the mount wheel. On the move, indoors" .. (ns.Client.retail and "" or ", in water") .. " or in combat the key uses class movement.", y,
@@ -203,20 +384,20 @@ local function riding(panel, y)
         _, y = Choices.Header(panel, "Right mount for the place", y, MARKS, PIN)
         check("Flying mounts where you can fly", "Automatic picks keep to flying mounts where flying is allowed. The wheel still has the rest, and a mount you've chosen yourself comes first.", "fly")
         check("Ground mounts where you can't", "Automatic picks leave flying mounts out where flying isn't allowed. The wheel still has them.", "ground_only")
-        check("Aquatic mounts under water", "Automatic picks and the wheel offer aquatic mounts under water. It has its own choice on the Choices tab.", "water")
+        check("Aquatic mounts under water", "Automatic picks and the wheel offer aquatic mounts under water. Choose a mount under Choices in the Stable.", "water")
         y = repairs(panel, y)
     else _, y = UI.Check(panel, "Fastest mounts only", "Once you can ride faster mounts, automatic picks and the wheel leave the slower ones out.", y,
         function() return cfg().fastest end, function(v) cfg().fastest = v end) end
 
     _, y = Choices.Header(panel, "Mount selection", y, MARKS, STAR)
-    _, y = UI.Dropdown(panel, "Default choice", "What a tap does where the Choices tab has nothing set. Smart pick goes by where, when and with whom you've ridden each mount.", y,
+    _, y = UI.Dropdown(panel, "Default choice", "What a tap does where you have no mount set under Choices in the Stable. Smart pick goes by where, when and with whom you've ridden each mount.", y,
         Choices.DEFAULTS, Choices.DEFAULT_NAMES, function() return cfg().new_place end, function(v) cfg().new_place = v; ns.refreshOptions() end)
     _, y = UI.Dropdown(panel, "Remember after", "Ride the same mount this many times in a row in one zone and it becomes that zone's mount.", y,
         { 0, 2, 3, 5 }, { "Never", "2 rides", "3 rides", "5 rides" },
         function() return cfg().learn_after end, function(v) cfg().learn_after = v; ns.refreshOptions() end)
     _, y = UI.Check(panel, "Learn from other buttons", "Also learn when you mount from your action bars or the mount journal.", y,
         function() return cfg().learn_own end, function(v) cfg().learn_own = v end)
-    _, y = UI.Check(panel, "Show mount card", "A small card when Speedster picks a mount for you or copies your target's, with a way to keep or change it. It asks once in each place, then leaves you alone.", y,
+    _, y = UI.Check(panel, "Show mount card", "Ask whether to keep a mount for this zone when Speedster picks one. The card also shows when you copy a mount or ride a repair mount.", y,
         function() return cfg().card end, function(v) cfg().card = v end)
     local sentence
     sentence, y = UI.Text(panel, lesson(), y, "text")
@@ -260,28 +441,16 @@ local function riding(panel, y)
     y = row.hcNextY
 
     _, y = Choices.Header(panel, "Blizzard's mount journal", y, MARKS, INFO)
-    _, y = UI.Dropdown(panel, "Mount journal", "Add a Stable button to Blizzard's mount journal, or open the Stable in its place. An icon on the stage takes you back to Blizzard's.", y,
-        { "BUTTON", "STABLE", "NONE" }, { "Add a Stable button", "Open the Stable instead", "Leave it alone" },
+    _, y = UI.Dropdown(panel, "Mount journal", "Open the Stable in place of Blizzard's mount journal, add a button to it, or leave it alone. The Stable has a shortcut back to Blizzard's journal.", y,
+        { "STABLE", "BUTTON", "NONE" }, { "Open the Stable instead", "Add a Stable button", "Leave it alone" },
         function() return cfg().journal end,
         function(v) cfg().journal = v; ns.MountJournalLink.Refresh(); ns.MountStable.Relayout() end)
     return y
 end
 
 function ns.addMountSettings()
-    HC.Settings:NewPage({ name = "Mounts", description = "Tap your speed key to ride, hold it for the mount wheel.",
-        tabs = { { name = "Stable", build = ns.MountStable.Build }, { name = "Riding", build = function(panel, y) return Choices.Page(panel, y, riding) end },
-            { name = "Choices", build = Choices.Build } } })
-
-    -- Settings open on the first page, the Stable. Until this character can
-    -- ride they open on Speed, then move to the Stable once riding is learned.
-    local waiting
-    HC.spec.canOpen = function()
-        local settings = HC.Settings
-        if ns.Mounts.CanRide() then
-            if waiting then waiting, settings.selected = nil, "Mounts" end
-        elseif not settings.selected then
-            waiting, settings.selected = true, "Speed"
-        end
-        return true
-    end
+    -- Match the width of Speedster's settings pages even when the journal opens first.
+    UI.CONTENT_WIDTH = 716
+    HC.Settings:NewPage({ name = "Mounts", description = "Tap your speed key to ride, hold it for the mount wheel." },
+        function(panel, y) return Choices.Page(panel, y, riding) end)
 end

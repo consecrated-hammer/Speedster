@@ -177,7 +177,7 @@ M.Forget(); at("land")
 eq(M.Durability(), 80, "the most worn item counts")
 eq(M.cfg().repair, false, "off until you ask")
 worn[2] = 20; eq(M.Repair(), nil, "so worn gear changes nothing")
-M.cfg().repair, M.cfg().repair_mount = true, 460
+M.cfg().repair, M.cfg().repair_mount, M.cfg().card = true, 460, true
 local mender, why = M.Repair()
 eq(mender.id, 460, "the one you chose"); contains(why, "20% left", "and says why")
 local before = #summoned
@@ -196,7 +196,7 @@ worn = {}; eq(M.Repair(), nil, "with nothing that wears, nothing to mend")
 -- Right-clicking the floating button --------------------------------------------
 W.Close()
 local opened
-HC.Settings.Show = function(_, page, tab) opened = (page or "") .. "/" .. (tab or "") end
+ns.MountStable.Open = function() opened = "Stable" end
 local function right()
     opened = nil
     local button = S.floating()
@@ -204,7 +204,7 @@ local function right()
     button.scripts.PreClick(button, "RightButton", false); button.scripts.PostClick(button, "RightButton", false)
 end
 ns.db.floating_right_click = "STABLE"; right()
-eq(opened, "Mounts/Stable", "right-click can open the Stable")
+eq(opened, "Stable", "right-click can open the Stable")
 eq(W.IsOpen(), false, "instead of the wheel")
 ns.db.floating_right_click = "MENU"; right()
 eq(HC.Menu.frame:IsShown(), true, "or a menu"); HC.Menu.frame:Hide()
@@ -276,7 +276,7 @@ HC.Print = function(text) said = text end
 state.usable[205] = false; eq(M.Ride(flyer), false, "Ride now stops"); contains(said, "can't ride that one", "and says so")
 C_MountJournal.GetMountUsabilityByID = function() return false, "Requires Engineering (1)" end
 M.Ride(flyer); eq(said, "Requires Engineering (1)", "in the game's words when it has some"); eq(#summoned, 0, "nothing is summoned")
-HC.Settings:Show("Mounts", "Stable"); eq(S.pageErrors(HC), "", "the Stable builds"); ns.MountStable.SetFilter("owned", "unreachable")
+ns.MountStable.Open(); eq(S.pageErrors(HC), "", "the Stable builds"); ns.MountStable.SetFilter("owned", "unreachable")
 eq(S.pageErrors(HC), "", "and shows what's out of reach"); eq(#ns.MountStable.List(), 2, "both warlock mounts")
 ns, HC, world, M = load("WARLOCK", { mounts = shared })
 eq(M.Find(83) ~= nil, true, "a warlock keeps theirs"); eq(inStable(931).unreachable, nil, "and can still earn the rest")
@@ -286,7 +286,7 @@ local many, TYPES = {}, { 230, 424, 402, 254, 407 }
 -- Numbered past the real ones, so none of them is a class mount.
 for id = 1, 1200 do many[id + 20000] = { ("Mount %04d"):format(id), TYPES[id % 5 + 1], id % 2 == 0 } end
 ns, HC, world, M = load("PALADIN", { mounts = many })
-HC.Settings:Show("Mounts")
+HC.Settings:Show("Mounts"); ns.MountStable.Open()
 eq(S.pageErrors(HC), "", "a thousand mounts open")
 local St = ns.MountStable
 eq(#St.List(), 600, "every owned mount is listed")
@@ -351,7 +351,7 @@ for _, entry in ipairs(wheel.Entries()) do eq(entry.near, nil, "one row when the
 -- Right-click, drag and links in the Stable ------------------------------------
 ns, HC, world, M = load("PALADIN", { mounts = {
     [6] = { "Brown Horse", 230, true }, [230] = { "Big Battle Bear", 230, true }, [363] = { "Invincible", 424, false } } })
-HC.Settings:Show("Mounts", "Stable")
+ns.MountStable.Open()
 St = ns.MountStable
 local menu, link, taken
 HC.Menu.Open = function(_, items) menu = {}; for _, item in ipairs(items) do if item.text then menu[item.text] = item end end end
@@ -374,7 +374,7 @@ horse.scripts.OnDragStart(horse); eq(taken, 600, "a drag picks up the mount's sp
 menu.Favourite.func(); eq(M.IsFavourite(M.Find(6)), true, "the menu stars it"); menu.Favourite.func()
 eq(M.IsFavourite(M.Find(6)), false, "and unstars it")
 menu["Wowhead link"].func(); eq(link.url, "https://www.wowhead.com/spell=600", "the Retail link")
-eq(menu["Blizzard's mount journal"], nil, "no way back needed yet")
+eq(menu["Blizzard's mount journal"] ~= nil, true, "the way back is available by default")
 St.SetFilter("owned", "MISSING")
 for _, mount in ipairs(M.Everyone()) do
     if mount.id == 363 then
@@ -391,37 +391,6 @@ eq(#St.List(), 1, "a search narrows the list"); eq(searchBar.clear:IsShown(), tr
 searchBar.clear.scripts.OnClick(searchBar.clear); searchBar.scripts.OnTextChanged(searchBar, true)
 eq(searchBar:GetText(), "", "the x empties the box"); eq(#St.List(), 2, "and the list comes back")
 
--- Blizzard's mount journal --------------------------------------------------------
-local function later() local due = timers; timers = {}; for _, fn in ipairs(due) do fn() end end
-CollectionsJournal = CreateFrame("Frame"); CollectionsJournal:Hide()
-MountJournal = CreateFrame("Frame", nil, CollectionsJournal)
-MountJournal.MountButton = CreateFrame("Button", nil, MountJournal)
-HideUIPanel = function(frame) frame:Hide() end
-SetCollectionsJournalShown = function() CollectionsJournal:Show(); MountJournal:Hide(); MountJournal:Show() end
-local Journal = ns.MountJournalLink
-Journal.watcher.scripts.OnEvent(Journal.watcher, "ADDON_LOADED", "Blizzard_Collections")
-eq(Journal.button ~= nil, true, "the journal gets a button")
-HC.Settings:Hide(); SetCollectionsJournalShown(true, 1); later()
-eq(CollectionsJournal:IsShown(), true, "by default Blizzard's journal opens as ever")
-eq(Journal.button:IsShown(), true, "with the button")
-Journal.button.scripts.OnClick(Journal.button)
-eq(CollectionsJournal:IsShown(), false, "which swaps it"); eq(HC.Settings:IsShown(), true, "for the Stable")
-HC.Settings:Hide(); M.cfg().journal = "STABLE"; St.Relayout()
-eq(St.Parts().journal:IsShown(), true, "standing in, the Stable shows the way back")
-SetCollectionsJournalShown(true, 1); later()
-eq(CollectionsJournal:IsShown(), false, "the Stable can stand in"); eq(HC.Settings:IsShown(), true, "and opens instead")
-SetCollectionsJournalShown(true, 1); later()
-eq(HC.Settings:IsShown(), false, "the same key closes it again"); eq(CollectionsJournal:IsShown(), false, "and nothing's left open")
-HC.Settings:Show("Mounts", "Stable"); Journal.Back(); later()
-eq(CollectionsJournal:IsShown(), true, "Back opens Blizzard's"); eq(HC.Settings:IsShown(), false, "and puts the Stable away")
-CollectionsJournal:Hide(); CollectionsJournal.scripts.OnHide(CollectionsJournal)
-SetCollectionsJournalShown(true, 1); later()
-eq(HC.Settings:IsShown(), true, "just the once"); HC.Settings:Hide()
-InCombatLockdown = function() return true end
-SetCollectionsJournalShown(true, 1); later()
-eq(CollectionsJournal:IsShown(), true, "in combat it's left alone"); InCombatLockdown = function() return false end
-CollectionsJournal:Hide(); M.cfg().journal = "NONE"; SetCollectionsJournalShown(true, 1); later()
-eq(Journal.button:IsShown(), false, "turned off, the button goes"); eq(CollectionsJournal:IsShown(), true, "and Blizzard's stays")
-CollectionsJournal, MountJournal = nil, nil
+assert(loadfile("tests/journal.lua"))(ns, eq)
 
 print("test_retail: ok")

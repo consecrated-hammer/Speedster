@@ -9,6 +9,7 @@ function ns.refreshOptions()
     for _, page in pairs(HC.Settings.pages) do
         if page.hcRefreshAll then page.hcRefreshAll() end
     end
+    ns.MountStable.Refresh()
     if HC.Settings.searchBox and HC.Settings.searchBox:HasFocus() then HC.Settings:UpdateSearch() end
 end
 

@@ -48,7 +48,8 @@ local function menuItems()
 		{ text = "Re-centre button", func = resetPosition },
 	}
 	if ns.MountStable then
-		table.insert(items, 1, { text = "Mount stable", func = function() HC.Settings:Show("Mounts", "Stable") end })
+		table.insert(items, 1, { text = "Mount stable", func = ns.MountStable.Open })
+		if not ns.Client.retail then table.insert(items, 2, { text = "Riding skill", func = ns.RidingSkill.Open }) end
 	end
 	return items
 end
@@ -59,7 +60,9 @@ end
 -- `page` adds a button that opens that settings page.
 local WHATS_NEW = {
     { version = "2.2.1", date = "2027-01-01", items = {
-        { title = "Keep your gold", text = "Paladins and warlocks can see their riding quests and how many levels are left on the Riding tab.", kind = "improved", client = "forever" },
+        { title = "A stable of your own", text = "Open your mount journal to browse the Stable and set your Choices. Prefer Blizzard's? Pick your journal in Mounts settings.", kind = "improved", page = "Mounts" },
+        { title = "Quiet rides", text = "New riders get a quiet ride. Turn on Show mount card in Mounts settings to get a say each time Speedster picks a mount.", kind = "improved" },
+        { title = "Keep your gold", text = "Paladins and warlocks can see their riding quests and how many levels are left in the Riding skill window.", kind = "improved", client = "forever" },
         { title = "Class mounts", text = "Mounts for other classes move to Out of reach, and ones that need a profession say so.", kind = "fix", client = "retail" },
     } },
     { version = "2.2.0", date = "2027-01-01", items = {
@@ -73,21 +76,21 @@ local WHATS_NEW = {
         { title = "General tweaks", text = "More little scenes in the settings window themes.", kind = "improved" },
     } },
     { version = "2.1.0", date = "2026-12-31", items = ns.Client.retail and {
-        { title = "Speedster rides on Retail", text = "Tap your speed key to mount up, or for your class's best dash on the move. Hold it for the mount wheel.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "Patch-up on the go", text = "Name a repair mount and it turns up when your gear wears thin.", kind = "new", page = "Mounts", tab = "Riding" },
+        { title = "Speedster rides on Retail", text = "Tap your speed key to mount up, or for your class's best dash on the move. Hold it for the mount wheel.", kind = "new", page = "Mounts" },
+        { title = "Patch-up on the go", text = "Name a repair mount and it turns up when your gear wears thin.", kind = "new", page = "Mounts" },
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } or {
         { title = "Now on Retail too", text = "Same wheel, same Stable. Your Forever mounts have been told not to be jealous.", kind = "new" },
-        { title = "Room for the whole herd", text = "The Stable has an icon grid now. Right-click a mount to ride it.", kind = "new", page = "Mounts", tab = "Stable" },
+        { title = "Room for the whole herd", text = "The Stable has an icon grid now. Right-click a mount to ride it.", kind = "new" },
         { title = "Dressed for the ride", text = "Twelve new themes for the settings window. Pick yours from Theme at the bottom.", kind = "new" },
     } },
     { version = "2.0.0", date = "2026-12-29", items = {
-        { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new", page = "Mounts", tab = "Choices" },
-        { title = "I'll have what they're having", text = "Target a mounted player and tap your speed key to ride the same mount, or your closest match.", kind = "new", page = "Mounts", tab = "Riding" },
-        { title = "Show ponies", text = "Every mount you own gets its moment on stage in the Stable. Star it, then choose the zones it rides in, even ones you haven't reached yet.", kind = "new", page = "Mounts", tab = "Stable" },
-        { title = "Horse shopping", text = "See the mounts you don't have yet, with what they cost, what they need and who sells them. Click the seller for a pin on your map.", kind = "new", page = "Mounts", tab = "Stable" },
+        { title = "Saddle up", text = "Your speed key rides mounts now. Tap it while standing outdoors and you're off. Tap again to hop down.", kind = "new", page = "Mounts" },
+        { title = "Wheel of steeds", text = "Hold the speed key to open the mount wheel. Point at a family and its mounts fan out. Let go to ride.", kind = "new", page = "Mounts" },
+        { title = "It learns", text = "Ride the same mount in a zone a few times and Speedster remembers. Or set one yourself for a zone, your group or everywhere.", kind = "new" },
+        { title = "I'll have what they're having", text = "Target a mounted player and tap your speed key to ride the same mount, or your closest match.", kind = "new", page = "Mounts" },
+        { title = "Show ponies", text = "Every mount you own gets its moment on stage in the Stable. Star it, then choose the zones it rides in, even ones you haven't reached yet.", kind = "new" },
+        { title = "Horse shopping", text = "See the mounts you don't have yet, with what they cost, what they need and who sells them. Click the seller for a pin on your map.", kind = "new" },
     } },
     { version = "1.7.0", date = "2026-12-28", items = {
         { title = "Soft launch", text = "Six new icon styles for the floating button and the Dash and Stopwatch reminders. Soft has rounded corners and a gentle shadow. No effect on speed, sadly.", kind = "new", page = "Visibility" },
@@ -171,8 +174,7 @@ HC:Init({
 		minimapAngle = "minimap_angle",
 	},
 	clientLabel = function() return ns.Client.retail and "Retail" or "WoW Forever" end,
-	-- Riders land on their mounts; everyone else on the last page they used.
-	minimap = { menu = menuItems, page = function() return ns.MountStable and ns.Mounts.CanRide() and "Mounts" or nil end },
+	minimap = { menu = menuItems },
 	-- Takeoff and landing only, for Hide on flights; no flight times.
 	flights = { estimates = false },
 	toggle = { help = "Show or hide the floating button", run = function() setFloating(not ns.db.show_floating_button) end },

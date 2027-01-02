@@ -3,7 +3,7 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local M, Art = ns.Mounts, ns.MountArt
 
--- The Stable page: the chosen mount on a stage and every mount as a card below
+-- The Stable: the chosen mount on a stage and every mount as a card below
 -- it. One of yours says how you ride it, and one you don't have says how to get
 -- it, or why you can't. It looks like the mount wheel rather than a list of settings.
 -- Every filter and order goes by something the Forever client or Speedster
@@ -260,7 +260,7 @@ local function paintNotes(mount)
 			tip.needs = ("%s costs %s%s."):format(riding.name, riding.price,
 				riding.saved and ", and you have " .. riding.saved or "")
 		end
-		tip.needs = tip.needs .. "\nClick to see how you're going on the Riding tab."
+		tip.needs = tip.needs .. "\nClick to see your riding skill."
 	end
 	-- With no lock, the words start where the icon would have.
 	local needs = stage.notes.needs
@@ -343,7 +343,7 @@ local function paintStage()
 end
 
 -- A pin on the seller, with the map open on it. The map opens behind the
--- settings window, so that steps aside.
+-- Stable, so that steps aside.
 local function showOnMap()
 	local at = stage.at
 	if not at then return end
@@ -353,7 +353,7 @@ local function showOnMap()
 	end
 	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(at[1], at[2] / 100, at[3] / 100))
 	if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-	HC.Settings:Hide()
+	Stable.Close()
 	if C_Map.OpenWorldMap then C_Map.OpenWorldMap(at[1]) end
 end
 
@@ -1204,7 +1204,7 @@ local function buildStage()
 	if stage.quote.SetSpacing then stage.quote:SetSpacing(3) end
 	stage.notes = {}
 	for index, spec in ipairs({
-		{ "needs", LOCK, "What you still need", function() HC.Settings:Show("Mounts", "Riding") end },
+		{ "needs", LOCK, "What you still need", function() ns.RidingSkill.Open() end },
 		{ "price", COIN, "Price" }, { "free", GIFT }, { "from", PIN_ON, "Where to get it", showOnMap },
 		{ "rides", SHOE }, { "places", PIN_ON }, { "learning", BOOK }, { "chance", DIE },
 	}) do
@@ -1405,6 +1405,10 @@ function Stable.Build(content)
 	content.hcRestore = function()
 		body, pools, pinned, stage, bar, panel, places, setup, empty = unpack(own, 1, 9)
 		Stable.Layout()
+		HC.NameFrame(stage)
+		HC.NameFrame(panel)
+		HC.NameFrame(places)
+		HC.NameFrame(setup)
 		_G.SpeedsterMountFilterButton = bar.filters
 		bar.search:SetText(filter.text)
 		paintTurn()

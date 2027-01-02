@@ -61,22 +61,22 @@ Tap the speed key to ride, hold it for the wheel. On the move, indoors, in water
 - **Remember it.** Scroll to choose what happens to your pick, or click the middle of the wheel: **Just this once**, **Always in this zone**, **Always in groups** or **Everywhere else**. The note and the middle both spell out what each one does. A group's mount comes first, then the zone's, then the one for everywhere. Picking a mount while you're moving remembers it without stopping you.
 - **Learning.** Ride the same mount three times in a row in a zone and it becomes that zone's mount. Until then Speedster picks from where, when and with whom you've ridden each one. It learns from every mount you call yourself too, whether from your action bars, a macro or the mount journal, including when you swap straight from one mount to another.
 - **Your choices.** The **Choices** tab shows what a tap will pick, in order: your group's mount, this zone's, then the one for everywhere else. Below that is every zone Speedster remembers. Change its mount, add another zone, or click the cross to forget it, with **Undo** if you didn't mean to.
-- **The card.** In a new place, a small card asks whether to always ride that mount there. Choose **Yes**, **Pick another**, the x to stop it asking there or to turn the card off for good, or carry on and nothing's set. It stays for 8 seconds after you mount. Once you've answered, it doesn't ask again in that place.
+- **The card.** Turn on **Show mount card** in Mounts settings to have Speedster ask about a new place. Choose **Always here**, **Pick another**, the x to stop it asking there or to turn the card off for good, or carry on and nothing's set. It stays for 8 seconds after you mount. Once you've answered, it doesn't ask again in that place.
 - **Match a friend.** Target a mounted player and tap to ride the same mount. If you don't have it, Speedster picks one of yours from the same family, or your usual mount. Copied rides don't change what it has learned.
 - **The Stable.** Every mount you own, with the chosen one on a stage. Drag to turn it, or press play to let it turn by itself. Click a star to make a favourite, or the eye to keep a mount from ever being picked. Right-click a mount to ride it straight away, or for the same choices in a menu. Drag one to an action bar to keep it handy, or click the link icon for its Wowhead page, ready to copy.
-- **Blizzard's mount journal.** It gets a button to the Stable. Under **Mounts > Riding > Mount journal** you can have the Stable open in its place, with an icon on the stage to go back.
+- **Blizzard's mount journal.** The Stable takes the place of the Mounts pane by default. Use Shift-P and the usual Collections tabs for pets, toys and the rest. The book on the stage opens Blizzard's mount journal for this visit. In **Mounts > Mount journal** you can choose **Add a Stable button** or **Leave it alone**. The minimap menu and wheel open the Stable in its own window.
 - **Icons or cards.** The icon beside the sort switches between a compact icon grid and cards. Retail starts on icons and WoW Forever on cards.
-- **Repairs on the road (Retail).** Under **Mounts > Riding > Repairs**, turn on **Repair mount when worn** and choose the mount and how worn your gear gets first. The speed key then rides that mount ahead of your usual one until you've repaired. It starts off, at 30%.
+- **Repairs on the road (Retail).** Under **Mounts > Repairs**, turn on **Repair mount when worn** and choose the mount and how worn your gear gets first. The speed key then rides that mount ahead of your usual one until you've repaired. It starts off, at 30%.
 - **Set the scene.** Each family has its own homeland behind it. The gear swaps that for the stable, or for nothing. It also makes random pick the chosen mount 2, 3 or 5 times as often, and shows the share it gets.
 - **Your history.** One of yours shows how often you've ridden it, the places it's your mount for, and how close it is to being remembered where you are. If you can't ride it yet, it says what you still need.
 - **At a glance.** Point at the "i" for a mount's type, speed, family, faction and expansion. For your own it adds your rides, its share of random picks, and where it came from.
-- **Saving up (WoW Forever).** The **Riding** tab shows your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount. Paladins and warlocks see their class quest and level progress first. Pick **Train instead** to see the trainer and gold price.
+- **Saving up (WoW Forever).** Open **Riding skill** from the Stable or the minimap menu to see your next riding skill, its price, the level it needs, your trainer, and how close your gold gets you. Point at it for the discount. Paladins and warlocks see their class quest and level progress first. Pick **Train instead** to see the trainer and gold price.
 - **Where to ride.** Pick a mount in the Stable and choose its places: the zone you're in, groups, everywhere else, or any other zone in the world, even one you haven't reached yet.
 - **Mount shopping.** **Filters > Not owned yet** shows the mounts you could still get. On Retail that's with where each one comes from. On WoW Forever you also get the price, who sells them, and only the requirements you haven't met. Each card has the first thing in your way. Point at the price for your reputation discount, and click the seller for a pin on your map.
 - **Out of reach (WoW Forever).** **Filters > Out of reach** is for window shopping: the other faction's mounts, other classes' mounts, the original epics retired back in patch 1.4, and ones that aren't in Forever yet. Each says which.
 - **Finding mounts.** Click a gold icon for a family or the star for favourites, and open **Filters** for collection, speed, zone, not ridden yet and benched. You can search by name, and sort by favourites, most ridden, fastest or name.
 
-The **Mounts** page has it all: the default choice, copying your target's mount, how fast it learns, hold time, wheel size, mount details, favourites, benched mounts and everything it remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
+The **Mounts** settings page covers the default choice, copying your target, learning, the wheel and the journal. Use the Stable for favourites, benched mounts and everything Speedster remembers. Turn off **Ride mounts with the speed key** to leave mounts out of it.
 
 ## Commands
 
@@ -102,7 +102,7 @@ Right-click the minimap button for a quick menu: settings, your mount stable, th
 ## Settings worth knowing
 
 Settings are on four pages: **Mounts**, **Speed**, **Key Bindings**, then **Visibility**.
-Once you've learned to ride, they open on your **Stable**. Before that, they open on **Speed**.
+Settings open on **Mounts** the first time, then on the last page you used.
 The **Speed key** row shows your binding or **Not set**. **Set key** or **Change** opens Key Bindings. Class and
 racial preferences belong to the primary speed key; **Optional utility keys**
 cast their named spell independently, even with the primary macro disabled.

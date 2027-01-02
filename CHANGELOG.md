@@ -2,7 +2,9 @@
 
 ## [2.2.1] - 2027-01-01
 
-- **Keep your gold (Forever).** Paladins and warlocks see their class quest, its cost and their progress towards level 40 or 60. Pick Train instead for the trainer price and location.
+- **A stable of your own.** The Stable and Choices have their own window. By default the Stable also takes over the Mounts pane in Collections. Pick your journal in Mounts settings.
+- **Quiet rides.** The mount card is off by default. Turn it on in Mounts settings and choose Always here to keep a mount for a zone.
+- **Keep your gold (Forever).** Open Riding skill from the Stable or minimap menu. Paladins and warlocks see their class quest, its cost and their progress towards level 40 or 60. Pick Train instead for the trainer price and location.
 - **Class mounts on Retail.** Mounts for other classes move to Out of reach, and ones that need a profession say so.
 
 ## [2.2.0] - 2027-01-01

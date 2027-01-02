@@ -488,7 +488,7 @@ end
 ns.RIGHT_CLICKS = { WHEEL = "mount wheel", STABLE = "Stable", SETTINGS = "settings", MENU = "menu" }
 function ns.openFromButton(what)
 	local HC = ns.HammerCore
-	if what == "STABLE" then HC.Settings:Show("Mounts", "Stable")
+	if what == "STABLE" then ns.MountStable.Open()
 	elseif what == "SETTINGS" then HC.Minimap.OpenSettings()
 	else HC.Minimap:OpenMenu(floatingButton) end
 end

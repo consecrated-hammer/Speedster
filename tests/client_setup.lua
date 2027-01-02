@@ -56,6 +56,7 @@ end
 
 local function ride()
     client.step = "Riding"
+    SpeedsterDB.mounts.card = true
     local key, floating = _G.Speedster_SpeedButton, _G.SpeedsterFloatingButton
     world.moving, world.mounted, active = false, false, nil
     client.Advance(5)
@@ -116,6 +117,29 @@ end
 local lifecycle = client.Lifecycle
 client.Lifecycle = function(...)
     ride()
+    client.step = "Collections"
+    CollectionsJournal = CreateFrame("Frame", nil, UIParent)
+    MountJournal = CreateFrame("Frame", nil, CollectionsJournal)
+    MountJournal:SetSize(703, 606)
+    MountJournal:Hide()
+    client.Fire("ADDON_LOADED", "Blizzard_Collections")
+    MountJournal:Show()
+    client.Advance(0.1)
+    local stable = _G.SpeedsterStable
+    if stable and stable:IsShown() then
+        client.Try(wow.Click, stable.choices, "LeftButton")
+        client.Advance(0.1)
+        client.Try(wow.Click, stable.choices, "LeftButton")
+        if stable.skill then
+            client.Try(wow.Click, stable.skill, "LeftButton")
+            _G.SpeedsterRidingSkill:Hide()
+        end
+    else
+        client.Report("error", "Mounts did not open the Stable", "")
+    end
+    MountJournal:Hide()
+    CollectionsJournal:Hide()
+    client.step = nil
     return lifecycle(...)
 end
 
@@ -182,7 +206,7 @@ client.Advance = function(...)
                 if frame.scripts[script] then client.Try(frame.scripts[script], frame, 0.05) end
             end
             if frame.scripts.OnClick then client.Try(wow.Click, frame, "LeftButton") end
-            if not wow.Visible(page) then _G.SpeedsterSettingsFrame:Show() end -- a seller's pin closes it
+            if not wow.Visible(page) then _G.SpeedsterStable:Show() end -- a seller's pin closes it
             if frame.scripts.OnTextChanged then
                 for _, text in ipairs({ "zzz", "sample", "" }) do
                     frame:SetText(text)
@@ -229,9 +253,9 @@ client.Advance = function(...)
     press(places.dismiss)
     filter("missing")
     press(stage.notes.from)
-    _G.SpeedsterSettingsFrame:Show()
+    _G.SpeedsterStable:Show()
     press(stage.notes.needs)
-    _G.SpeedsterSettingsFrame:Show()
+    _G.SpeedsterStable:Show()
     filter("owned")
     client.step = step
     return advance(...)

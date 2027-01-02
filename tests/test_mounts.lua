@@ -93,6 +93,12 @@ end
 
 -- Reading the journal
 local ns, HC, world, M = load()
+eq(M.cfg().journal, "STABLE", "the Stable replaces the journal by default")
+eq(M.cfg().card, false, "new places are quiet by default")
+local old = { mounts = { journal = "BUTTON", card = true } }
+M.InitDB(old)
+eq(old.mounts.journal, "BUTTON", "existing journal choice survives")
+eq(old.mounts.card, true, "existing card choice survives")
 local names = {}
 for _, mount in ipairs(M.Collected()) do names[#names + 1] = mount.name end
 eq(table.concat(names, ","), "Black Ram,Brown Horse,Pinto Horse,White Ram", "owned mounts only, no placeholders")
@@ -100,11 +106,16 @@ eq(M.Find(20).family, "ram", "family comes from the mount type")
 
 -- Tap rides the favourite first, then learns.
 tap()
+eq(ns.MountCard.IsShown(), false, "no popup on the first ride")
+ns, HC, world, M = load()
+M.cfg().card = true
+tap()
 eq(summoned[1], 20, "with nothing learned, a favourite leads")
 eq(ns.MountCard.IsShown(), true, "a new place shows the card")
 eq(SpeedsterMountCard.title:GetText(), "Always ride this in Dun Morogh?", "the card asks its question")
 eq(SpeedsterMountCard.sub:GetText(), "Black Ram", "and names the mount")
-eq(SpeedsterMountCard.keep:IsShown(), true, "with a Yes")
+eq(SpeedsterMountCard.keep:IsShown(), true, "with a way to keep it")
+eq(SpeedsterMountCard.keep:GetText(), "Always here", "the button says what it does")
 local title, measure = SpeedsterMountCard.title, SpeedsterMountCard.title.GetStringWidth
 title.GetStringWidth = function() return 220 end
 ns.MountCard.Show(M.Find(20))
@@ -418,7 +429,7 @@ MOUNTS[32] = nil; M.Forget()
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "the Mounts page builds")
-for _, tab in ipairs({ "Riding", "Choices", "Stable" }) do HC.Settings:Show("Mounts", tab) end
+ns.MountStable.Open("Choices"); ns.MountStable.Open(); ns.RidingSkill.Open()
 eq(S.pageErrors(HC), "", "every tab builds")
 from = #wow.printed
 SlashCmdList.SPEEDSTER("mount")
@@ -473,6 +484,7 @@ eq(select(2, copied(2100)), "zone", "buffs the client won't show are left alone"
 C_UnitAuras.GetAuraDataByIndex = readable
 ns.db.mounts.copy = false; eq(select(2, copied(2100)), "zone", "and it can be turned off"); ns.db.mounts.copy = true
 targetSpell = 2100
+M.cfg().card = true
 contains(M.Explain(), "White Ram (same as Bianca)", "it explains itself")
 tap()
 eq(summoned[#summoned], 21, "a tap rides the copy")
@@ -541,7 +553,7 @@ eq(far > 3, true, "from far enough back to see all of it")
 
 -- The Stable's stage draws with the same code, but stands mounts on its floor.
 local floor
-HC.Settings:Show("Mounts", "Stable")
+ns.MountStable.Open()
 ns.MountStable.Parts().turner:GetScript("OnUpdate")(ns.MountStable.Parts().turner, 0.1)
 floor = at[3]
 tall = 1; actor.loaded(actor)
@@ -631,7 +643,7 @@ ns, HC, world, M = load()
 do
     local St = ns.MountStable
     for _, mount in ipairs(M.Collected()) do M.SetFavourite(mount, mount.id == 21) end
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     eq(S.pageErrors(HC), "", "the Stable builds")
     local function names()
         local out = {}
@@ -670,7 +682,7 @@ do
     local kind = MOUNTS[11][2]
     MOUNTS[11][2] = 470; M.Forget()
     ns.db.mounts.stable_sort = "FASTEST"; eq(names():match("^%d+"), "11", "fastest first")
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     eq(S.pageErrors(HC), "", "the page takes mixed speeds")
     ns.db.mounts.stable_sort = "NAME"
     eq(part("panel"):IsShown(), false, "the filters are out of the way")
@@ -751,7 +763,7 @@ do
     local stage = part("stage")
     local function note(id) return stage.notes[id]:IsShown() and stage.notes[id].text:GetText() or nil end
     state.level = 12
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     eq(stage.name:GetText(), "Black War Tiger", "on the stage")
     contains(stage.kind:GetText(), "Alliance", "says which side")
     eq(note("price"), "100 gold", "what it costs")
@@ -768,7 +780,7 @@ do
     eq(part("cards")[1].lock:IsShown(), true, "and a lock")
     local tall = stage.notes.price.text.GetStringHeight
     stage.notes.price.text.GetStringHeight = function() return 130 end
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     eq(stage.quote:IsShown(), false, "the quote gives way when there's no room")
     stage.notes.price.text.GetStringHeight = tall
 
@@ -783,19 +795,19 @@ do
     eq(pin and pin[1], 1453, "the pin is in Stormwind")
     eq(math.abs(pin[2] - 0.746) < 1e-6 and math.abs(pin[3] - 0.676) < 1e-6, true, "at the seller")
     eq(opened, 1453, "and the map opens there")
-    eq(HC.Settings:IsShown(), false, "with settings out of its way")
-    HC.Settings:Show("Mounts", "Stable")
+    eq(ns.MountStable.IsShown(), false, "with the Stable out of its way")
+    ns.MountStable.Open()
 
     -- Learning to ride: the price, and how far your gold goes.
     C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
     local purse = 45 * 10000
     GetMoney = function() return purse end
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     contains(stage.notes.needs.hcHint(), "Apprentice and Journeyman Riding costs 1,100 gold, and you have 45 gold.", "pointing at it prices the riding too")
     click(stage.notes.needs)
     local card = ns.MountSaving
     eq(S.pageErrors(HC), "", "the Riding tab builds")
-    eq(card:IsVisible(), true, "clicking it goes to the Riding tab")
+    eq(card:IsVisible(), true, "clicking it opens the Riding skill window")
     eq(card.name:GetText() .. ", " .. card.price:GetText(), "Apprentice Riding, 100 gold", "which has the next skill only")
     eq(card.bar.label:GetText(), "45%", "with how much of it you have")
     eq(card.gold:GetText(), "45 / 100 gold", "in gold"); contains(card.level:GetText(), "Needs level 40", "the level you still need")
@@ -864,8 +876,8 @@ do
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
     eq(card.name:GetText(), "Every riding skill learned", "and says when there are none left")
-    eq(ns.MountLore.Riding(), nil, "so next time there's no card")
-    HC.Settings:Show("Mounts", "Stable")
+    eq(ns.MountLore.Riding(), nil, "no more training needed")
+    ns.MountStable.Open()
     C_SkillInfo = nil
     local Ride = ns.MountLore.Riding
     eq(Ride(M.Find(10)).name .. Ride(M.Find(10)).price, "Apprentice Riding90 gold", "a slower mount needs the first skill")
@@ -1007,7 +1019,7 @@ do
     -- The gear: the background, and this mount's chance.
     local setup = select(9, St.Parts())
     stage.scene.SetTexture = function(self, path) self.path = path end
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     eq(ns.db.mounts.stable_scene, "FAMILY", "each family's own background to begin with")
     contains(stage.scene.path, "MountScene_ram", "a ram gets the mountains")
     click(stage.gear); eq(setup:IsShown(), true, "the gear opens its options")
@@ -1031,7 +1043,7 @@ do
 
     -- Practice lends every mount, so the whole page can be tried without one.
     local saved = M.cfg().rules
-    M.SetPractice(true); HC.Settings:Show("Mounts", "Stable")
+    M.SetPractice(true); ns.MountStable.Open()
     contains(names(), "81", "practice mounts count as owned")
     for _, card in ipairs(part("cards")) do if card:IsShown() and card.mount.id == 81 then click(card) end end
     eq(part("chosen").id, 81, "a borrowed mount takes the stage")
@@ -1042,7 +1054,7 @@ do
     eq(saved["zone:1426"], nil, "without saving it")
     click(places.dismiss)
     M.SetPractice(false); eq(M.data().rules["zone:1426"], nil, "and forgets it afterwards")
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
 
     -- Hidden mounts stay in reach, at the end.
     click(part("cards")[1]); click(part("stage").hide)
@@ -1062,17 +1074,17 @@ do
     eq(card.text:GetWidth() + 66 + 31 <= card:GetWidth(), true, "names stay clear of the star")
     eq(card.meta:GetText(), "6 rides", "and the line below is only what you've done")
     click(part("cards")[1]); contains(stage.notes.rides.text:GetText(), "Ridden 6 times", "which the stage has too")
-    M.data().counts = {}; HC.Settings:Show("Mounts", "Stable")
+    M.data().counts = {}; ns.MountStable.Open()
     eq(card.meta:IsShown(), false, "an unridden mount is just its name"); eq(note("rides"), "Not ridden yet", "and the stage is never blank")
     -- Kevin's Prideclaw at level 27: owned, but not rideable yet.
     MOUNTS[3111] = { "Cerulean Prideclaw", 454, true }; state.usable[3111] = false; state.level = 27; M.Forget(); St.ClearFilters()
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     for _, one in ipairs(part("cards")) do if one:IsShown() and one.mount.id == 3111 then click(one); card = one end end
     eq(note("needs"), "Requires |cffff6b5elevel 60|r and |cffff6b5eJourneyman Riding|r", "one of yours you can't ride yet says why")
     contains(stage.notes.needs.hcHint(), "Riding costs", "with the price of learning")
     eq(note("price") or note("from") or note("rides"), nil, "and nothing to buy")
     eq(card.meta:GetText(), "Level 60", "its card too"); eq(card.lock:IsShown(), true, "with a lock")
-    state.usable[3111] = true; M.Forget(); HC.Settings:Show("Mounts", "Stable")
+    state.usable[3111] = true; M.Forget(); ns.MountStable.Open()
     eq(note("needs"), nil, "gone once the game lets you ride it"); eq(note("rides"), "Not ridden yet", "ready for its first outing")
     MOUNTS[3111] = nil; M.Forget(); St.ClearFilters()
     eq(card.meta:GetWidth() + 66 < card:GetWidth(), true, "and stay inside the card")
@@ -1225,20 +1237,20 @@ before = #summoned
 close.scripts.OnClick(close)
 eq(W.IsOpen(), false, "the X closes the wheel")
 local opened
-local show = HC.Settings.Show
-HC.Settings.Show = function(_, page, tab) opened = page .. " " .. tostring(tab) end
+local show = ns.MountStable.Open
+ns.MountStable.Open = function() opened = "Stable" end
 W.Open(false); cog.scripts.OnClick(cog)
-eq(opened, "Mounts Stable", "the cog opens the Stable")
+eq(opened, "Stable", "the cog opens the Stable")
 eq(W.IsOpen(), false, "and closes the wheel")
 opened = nil
 W.Open(true); W.Point(0, 0); close.scripts.OnEnter(close); W.Release(true)
 eq(W.IsOpen(), false, "letting go of the key on the X closes it too")
 W.Open(true); W.Point(0, 0); cog.scripts.OnEnter(cog); W.Release(true)
-eq(opened, "Mounts Stable", "and on the cog opens settings")
+eq(opened, "Stable", "and on the cog opens the Stable")
 W.Open(true); W.Point(0, 0); W.Release(true)
 eq(W.IsOpen(), true, "a button left behind isn't pressed next time")
 W.Close()
-HC.Settings.Show = show
+ns.MountStable.Open = show
 eq(#summoned, before, "none of it rides anything")
 
 -- Asking what a tap would do doesn't use up a random pick.
@@ -1331,49 +1343,41 @@ contains(S.primary():GetAttribute("macrotext"), "Spell 2645", "then the class ma
 state.moving = true
 contains(tap(), "Spell 2645", "on the move it's Ghost Wolf")
 
--- Settings open on the Stable once riding is learned, and on Speed before.
+-- Journal, skill and settings each have their own window.
 do
-    local ns, HC, world = load()
-    local settings = HC.Settings
-    local rank
-    C_SkillInfo = { GetSkillLineInfoByID = function(id) return id == 762 and rank and { rank = rank } or nil end }
-    settings:Show()
-    eq(settings.selected, "Speed", "before riding, settings open on Speed")
-    eq(settings.order[1].name, "Mounts", "with Mounts at the top of the list")
-    settings:Hide(); settings:Show("Key Bindings"); settings:Hide(); settings:Show()
-    eq(settings.selected, "Key Bindings", "and come back to the page you left")
-    settings:Hide(); rank = 0; settings:Show()
-    eq(settings.selected, "Key Bindings", "an empty skill isn't riding")
-    settings:Hide(); rank = 75; settings:Show()
-    eq(settings.selected, "Mounts", "learning to ride opens Mounts")
-    eq(settings.pages.Mounts.selectedTab, "Stable", "on the Stable")
-    settings:Hide(); settings:Show("Speed"); settings:Hide(); settings:Show()
-    eq(settings.selected, "Speed", "just the once")
-    -- The minimap button always takes a rider to Mounts.
-    local click = HC.Minimap.button:GetScript("OnClick")
-    settings:Hide(); click(HC.Minimap.button, "LeftButton")
-    eq(settings.selected, "Mounts", "the minimap button opens Mounts")
-    settings:Show("Speed"); click(HC.Minimap.button, "LeftButton")
-    eq(settings:IsShown(), false, "and closes settings on any page")
-    S.menuItem(HC, "Speedster settings").func()
-    eq(settings.selected, "Mounts", "so does its menu")
-    settings:Show("Speed"); settings:Hide(); HC.State().minimapRightClick = "settings"; HC.Minimap:RightClick()
-    eq(settings.selected, "Mounts", "and right-click set to settings")
-    settings:Show("Speed"); settings:Hide(); rank = 0; click(HC.Minimap.button, "LeftButton")
-    eq(settings.selected, "Speed", "without riding it's the last page you used")
+    local ns, HC, world, M = load()
+    local settings, stable, skill = HC.Settings, ns.MountStable, ns.RidingSkill
+    local rank = 0
+    C_SkillInfo = { GetSkillLineInfoByID = function(id) return id == 762 and { rank = rank } or nil end }
+    S.menuItem(HC, "Mount stable").func()
+    eq(stable.IsShown(), true, "the minimap opens the Stable")
+    eq(settings:IsShown(), false, "separate from settings")
+    eq(stable.window.gallery.content:GetWidth(), 764, "the full gallery fits before settings has opened")
+    wow.Click(stable.window.choices)
+    eq(wow.Visible(SpeedsterMountChoices), true, "Choices is in the Stable")
+    eq(wow.Visible(SpeedsterMountStage), false, "the gallery steps aside")
+    wow.Click(stable.window.choices)
+    eq(wow.Visible(SpeedsterMountStage), true, "back to the gallery")
+    wow.Click(stable.window.skill)
+    eq(skill.IsShown(), true, "the Stable opens the skill window")
+    eq(skill.window.card.name:GetText(), "Apprentice Riding", "the next skill")
+    skill.Close()
     rank = 75
-    for _, spell in ipairs({ 33388, 33391 }) do
-        ns, HC, world = load()
-        C_SkillInfo = nil
-        local known = ns.isSpellKnownSafe
-        ns.isSpellKnownSafe = function(id) return id == spell or known(id) end
-        HC.Settings:Show()
-        eq(HC.Settings.selected, "Mounts", "a rider starts on Mounts")
-        eq(HC.Settings.pages.Mounts.selectedTab, "Stable", "on the Stable")
-    end
-    ns, HC = load(); C_SkillInfo = nil
-    HC.Settings:Show("Visibility")
-    eq(HC.Settings.selected, "Visibility", "a link still opens its own page")
+    S.menuItem(HC, "Riding skill").func()
+    eq(skill.window.card.name:GetText(), "Journeyman Riding", "the menu opens the next rank")
+    skill.Close()
+    rank = 150
+    stable.Open()
+    eq(stable.window.skill.text, "Journeyman Riding learned", "the Stable shows you are done")
+    stable.Close()
+    settings:Show("Speed")
+    settings:Hide()
+    local click = HC.Minimap.button:GetScript("OnClick")
+    click(HC.Minimap.button, "LeftButton")
+    eq(settings.selected, "Speed", "settings reopen the last page")
+    eq(stable.IsShown(), false, "settings do not open the Stable")
+    eq(#settings.pages.Mounts.tabs, 1, "only mount settings in settings")
+    C_SkillInfo = nil
 end
 
 -- The Choices tab: what's picked where, from standard dropdowns.
@@ -1383,7 +1387,7 @@ do
         return { { mapID = 1426, name = "Dun Morogh", mapType = 3 }, { mapID = 1427, name = "Searing Gorge", mapType = 3 } }
     end
     local data = M.data()
-    HC.Settings:Show("Mounts", "Choices")
+    ns.MountStable.Open("Choices")
     eq(S.pageErrors(HC), "", "Choices builds")
     local parts = SpeedsterMountChoices.parts
     local function rows() local n = 0; for _, row in ipairs(parts.rows) do if row:IsShown() then n = n + 1 end end return n end
@@ -1482,7 +1486,7 @@ do
     eq(parts.reset.enabled, false, "nothing left to reset")
 
     -- Riding: what the learning settings add up to, and the notices.
-    HC.Settings:Show("Mounts", "Riding")
+    HC.Settings:Show("Mounts")
     local function says(default, after, text)
         M.cfg().new_place, M.cfg().learn_after = default, after; ns.refreshOptions()
         eq(ns.MountLesson:GetText(), text, default .. " after " .. after)
@@ -1503,27 +1507,17 @@ do
     end
     ns, HC, world, M = load()
     local W, collected = ns.MountWheel, M.Collected
-    for _, tab in ipairs({ "Stable", "Riding", "Choices" }) do
-        HC.Settings:Show("Mounts", tab)
-        for _, text in ipairs({ "Practice mode", "Practice mounts" }) do
-            eq(shown(text), nil, "practice is only in the command, not on " .. tab)
-        end
-        M.CanRide = function() return false end; ns.refreshOptions()
-        eq(ns.MountOffer:IsShown(), false, "no wheel to offer before riding is learned, on " .. tab)
-        M.CanRide, M.Collected = function() return true end, function() return {} end; ns.refreshOptions()
-        eq(ns.MountOffer:IsShown(), false, "or without a mount")
-        M.Collected = collected; ns.refreshOptions()
-        eq(wow.Visible(ns.MountOffer), true, "but with both the link is there")
+    HC.Settings:Show("Mounts")
+    for _, text in ipairs({ "Practice mode", "Practice mounts" }) do
+        eq(shown(text), nil, "practice is only in the command")
     end
-    HC.Settings:Show("Speed")
-    eq(wow.Visible(ns.MountOffer), false, "and not on other pages")
-    HC.Settings:Show("Mounts", "Riding")
-    for _, button in ipairs({ ns.MountOffer, ns.MountTry }) do
-        button:GetScript("OnClick")(button)
-        eq(W.IsOpen(), true, "the link and the button open the wheel")
-        eq(M.InPractice(), false, "the real one, with your own mounts")
-        W.Close()
-    end
+    M.CanRide = function() return false end; ns.refreshOptions()
+    eq(ns.MountTry.enabled, false, "no wheel before riding is learned")
+    M.CanRide = function() return true end; ns.refreshOptions()
+    ns.MountTry:GetScript("OnClick")(ns.MountTry)
+    eq(W.IsOpen(), true, "the button opens the wheel")
+    eq(M.InPractice(), false, "the real one, with your own mounts")
+    W.Close()
     M.Collected = function() return {} end; ns.refreshOptions()
     eq(ns.MountTry.enabled, false, "no wheel to open without a mount")
     M.Collected = collected; ns.refreshOptions()
@@ -1543,7 +1537,7 @@ do
         return { stage = stage, bar = bar, cards = cards, shown = shown, chosen = chosen }
     end
     eq(Skin.Key(), "ivy", "Ivy is the default")
-    HC.Settings:Show("Mounts", "Stable")
+    ns.MountStable.Open()
     St.ClearFilters()
     local first = parts()
     first.cards[2]:GetScript("OnClick")(first.cards[2], "LeftButton")
@@ -1581,8 +1575,10 @@ do
     Card.Show(M.Find(20))
     eq(card:IsShown(), true, "the first card comes back")
     Card.Hide()
-    for _, tab in ipairs({ "Riding", "Choices" }) do
-        HC.Settings:Show("Mounts", tab)
+    ns.MountStable.Open("Choices")
+    ns.RidingSkill.Open()
+    for _, tab in ipairs({ "Mounts", "Speed" }) do
+        HC.Settings:Show(tab)
         eq(Skin.Choose("moonwell") and Skin.Choose("ivy"), true, "swaps on " .. tab)
     end
     eq(S.pageErrors(HC), "", "all without an error")
@@ -1591,7 +1587,7 @@ end
 -- The card asks once in each place ----------------------------------------------
 local function asked(ns) return ns.MountCard.IsShown() and SpeedsterMountCard.keep:IsShown() or false end
 for name, answer in pairs({
-    Yes = function(card) card.keep.scripts.OnClick(card.keep) end,
+    ["Always here"] = function(card) card.keep.scripts.OnClick(card.keep) end,
     ["Pick another"] = function(card, ns) card.change.scripts.OnClick(card.change); ns.MountWheel.Close() end,
     x = function(card)
         local open, items = HC.Menu.Open
@@ -1602,6 +1598,7 @@ for name, answer in pairs({
     end,
 }) do
     ns, HC, world, M = load()
+    ns.db.mounts.card = true
     ns.db.mounts.learn_after = 0
     local function ride() tap(); local id = summoned[#summoned]; mountUp(ns, id); getOff(ns); world.clock = world.clock + 60; return asked(ns) end
     eq(ride(), true, name .. ": it asks in a new place")
@@ -1628,7 +1625,7 @@ eq(ns.MountCard.IsShown(), false, "never puts it away"); eq(ns.db.mounts.card, f
 tap(); eq(#summoned, 1, "the key still rides"); eq(ns.MountCard.IsShown(), false, "without a card")
 
 -- Forever has its own links, and one row in the wheel.
-HC.Settings:Show("Mounts", "Stable")
+ns.MountStable.Open()
 local link
 HC.Dialog.Link = function(_, spec) link = spec end
 local stage, _, _, _, chosen = ns.MountStable.Parts()
@@ -1637,4 +1634,6 @@ eq(link.url, "https://www.wowhead.com/forever/spell=" .. chosen.id * 100, "the F
 ns.MountWheel.Open(false)
 for _, band in ipairs(ns.MountWheel.Bands()) do eq(band:IsShown(), false, "no ground and flying bands") end
 
+ns, HC, world, M = load()
+assert(loadfile("tests/journal.lua"))(ns, eq)
 print("test_mounts: ok")

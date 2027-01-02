@@ -2,52 +2,48 @@ local _, ns = ...
 local HC = ns.HammerCore
 local M = ns.Mounts
 
--- Blizzard's mount journal. By default it gets a button to the Stable, and
--- the Stable can stand in for it. The rest of Collections stays as it was, and
--- nothing here runs in combat.
+-- Replace only the Mounts pane. Collections still owns its tabs, close
+-- button and key bindings, including Shift-P.
 local Link = {}
 ns.MountJournalLink = Link
 
 local button
-local original -- asked for Blizzard's own, until Collections closes
+local original -- asked for Blizzard's own, until the player leaves Mounts
 
 local function mode()
 	local cfg = M.cfg()
 	return cfg and cfg.enabled and cfg.journal or "NONE"
 end
 
-local function openStable() HC.Settings:Show("Mounts", "Stable") end
-
-local function stableOpen()
-	local settings = HC.Settings
-	local page = settings.pages and settings.pages.Mounts
-	return settings.window ~= nil and settings.window:IsShown() and settings.selected == "Mounts"
-		and page ~= nil and page.selectedTab == "Stable"
+local function closePane()
+	if ns.MountStable.embedded then ns.MountStable.Close() end
 end
 
--- From the Stable back to Blizzard's journal.
+-- The native Mounts pane is already open under the Stable. Only an
+-- independent Stable needs to open Collections to get back to it.
 function Link.Back()
 	if InCombatLockdown() then return HC.Print("the mount journal can wait until after combat.") end
 	original = true
-	HC.Settings:Hide()
-	if SetCollectionsJournalShown then SetCollectionsJournalShown(true, 1) end
-	if not (CollectionsJournal and CollectionsJournal:IsShown()) then original = nil end
+	ns.MountStable.Close()
+	if not (MountJournal and MountJournal:IsVisible()) and SetCollectionsJournalShown then
+		SetCollectionsJournalShown(true, 1)
+	end
+	if not (MountJournal and MountJournal:IsVisible()) then original = nil end
+end
+
+local function takeOver()
+	if original or mode() ~= "STABLE" or InCombatLockdown() or #M.Collected() == 0 then return end
+	C_Timer.After(0, function()
+		if original or mode() ~= "STABLE" or InCombatLockdown() or not MountJournal:IsVisible() or not CollectionsJournal:IsShown() then return end
+		ns.MountStable.Open("Stable", true)
+	end)
 end
 
 function Link.Refresh()
-	if button then button:SetShown(mode() ~= "NONE") end
-end
-
--- A moment later, so Blizzard has finished opening its window first. With the
--- Stable already open the key closes it, like any other window's key.
-local function takeOver()
-	Link.Refresh()
-	if original or mode() ~= "STABLE" or InCombatLockdown() or #M.Collected() == 0 then return end
-	C_Timer.After(0, function()
-		if original or InCombatLockdown() or not MountJournal:IsVisible() then return end
-		HideUIPanel(CollectionsJournal)
-		if stableOpen() then HC.Settings:Hide() else openStable() end
-	end)
+	if not button then return end
+	button:SetShown(mode() ~= "NONE")
+	if mode() ~= "STABLE" then closePane()
+	elseif MountJournal:IsVisible() then takeOver() end
 end
 
 local function attach()
@@ -59,12 +55,17 @@ local function attach()
 	button:SetText("Speedster Stable")
 	button:SetScript("OnClick", function()
 		if InCombatLockdown() then return HC.Print("the Stable can wait until after combat.") end
-		HideUIPanel(CollectionsJournal)
-		openStable()
+		ns.MountStable.Open("Stable", true)
 	end)
 	Link.button = button -- for the tests
-	MountJournal:HookScript("OnShow", takeOver)
-	CollectionsJournal:HookScript("OnHide", function() original = nil end)
+	MountJournal:HookScript("OnShow", Link.Refresh)
+	CollectionsJournal:HookScript("OnShow", Link.Refresh)
+	local function left()
+		original = nil
+		closePane()
+	end
+	MountJournal:HookScript("OnHide", left)
+	CollectionsJournal:HookScript("OnHide", left)
 	Link.Refresh()
 end
 
