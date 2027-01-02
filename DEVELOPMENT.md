@@ -74,7 +74,7 @@ Cat exit/re-entry and confirmation that no blocked-action/taint report appears.
 
 `SpeedsterMounts.lua` decides, `SpeedsterMountWheel.lua` draws the wheel and
 card, and `SpeedsterMountOptions.lua` builds the Mounts settings page and the
-Stable and Riding skill windows. `SpeedsterMountChoices.lua` builds Choices in
+resizable Stable window with a Riding skill tab on Forever. `SpeedsterMountChoices.lua` builds Choices in
 the Stable and the notices shared with settings. `SpeedsterMountJournal.lua`
 anchors the Stable to MountJournal while the Mounts pane is visible. The
 Collections frame owns the other tabs and the key bindings.
@@ -158,7 +158,7 @@ a row, a boosted one can, and `M.Odds` works out the share each gets over time.
 The tests compare it with 20,000 picks.
 
 `Lore.Riding` prices the riding a mount still needs, or the next skill when it isn't
-given one, which is what the Riding skill window shows. Trainers and spots come
+given one, which is what the Riding skill tab shows. Trainers and spots come
 from AllTheThings, and the prices (100 and 1,000 gold) from three Forever guides that agree.
 
 The family emblems and ring (`textures/MountEmblems.tga`, `MountRing.tga`) were
@@ -168,7 +168,7 @@ glow, icon ring and scroll mark were drawn by script.
 
 The settings window's themes come from HammerCore, switched on by `skins` in
 `Setup.lua` with Ivy as the default. Each theme gets its own window, so page
-builds can run more than once. The Stable and Riding skill windows use `HC.Skin.Own`.
+builds can run more than once. The Stable window uses `HC.Skin.Own`.
 `SpeedsterMountStable.lua` picks its pieces up again
 in `content.hcRestore`. The art was made with OpenAI's
 image generator, and HammerCore's `tools/build_skins.py` cuts it. It adds about

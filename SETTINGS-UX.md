@@ -50,7 +50,7 @@ Game bindings remain in the game's selected binding set, outside SavedVariables.
 
 Mounts is the first settings page. The Stable and its Choices tab open from
 the minimap menu or wheel, or in the Mounts pane of Collections. On Forever
-the Stable and minimap menu also open the separate Riding skill window.
+the Stable also has a Riding skill tab. The minimap menu opens it directly.
 The settings live under `mounts` per character. Turning off mounting disables
 Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 
@@ -77,13 +77,14 @@ Try the wheel and journal replacement. Practice mode shows **Exit practice**.
 | Choices | Mount priority dropdowns: in a group, the current zone, everywhere else | `rules`; who chose it is in `origins` |
 | Choices | Remembered zones: Add a zone dropdown, then a mount dropdown for each; forget with Undo | `rules`, `origins`; Undo lasts 10 s |
 | Choices | Reset riding history | Clears `rules`, `origins`, `counts` and `streaks`; keeps favourites, benched and chances |
+| Stable | Standalone size and position | `stable_size` and `stable_point`, set by dragging the corner or header. The embedded pane follows Collections. |
 | Stable | Favourite (star) and benched (eye), per mount | `favourites`, `hidden` |
 | Stable | Where to ride: here, in a group, everywhere else and any zone, for the chosen mount | `rules`, shared with Choices |
 | Stable | Seller line | Not saved; sets the map pin |
 | Stable | Turn the mount (pause and play button) | `stable_turn`, off |
 | Stable | Background (gear): each family's own, the stable, or none | `stable_scene`, Family |
 | Stable | Chance when random (gear), per mount: Normal, 2x, 3x or 5x | `chances`, Normal |
-| Stable | What you still need (line on the stage) | Not saved; opens the Riding skill window |
+| Stable | What you still need (line on the stage) | Not saved; opens the Riding skill tab |
 | Stable | Mount facts ("i" on the stage) | Not a setting; a tooltip |
 | Stable | Icon grid or cards (icon beside the sort) | `stable_view`, icons on Retail and cards on Forever |
 | Stable | Fold the stage (chevron on the stage) | `stable_folded`, off |

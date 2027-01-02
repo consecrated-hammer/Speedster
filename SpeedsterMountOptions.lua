@@ -3,7 +3,7 @@ local HC = ns.HammerCore
 local UI, T = HC.UI, HC.Theme
 local M = ns.Mounts
 
--- The Stable and Riding skill windows, and the Mounts settings page.
+-- The Stable window and the Mounts settings page.
 
 local Choices, Art, Stable = ns.MountChoices, ns.MountArt, ns.MountStable
 local NOTES, MARKS = "MountNotes", "MountMarks"
@@ -68,7 +68,7 @@ local function saving(panel, y)
         local route = not training and quest
         card.train:SetShown(quest ~= nil)
         card.train:SetText(training and "Back to class quest" or "Train instead")
-        card.name:SetText(skill and skill.name or "Every riding skill learned")
+        card.name:SetText(skill and skill.name or "Journeyman Riding learned")
         card.price:SetText(route and route.price or skill and skill.price or "")
         card.offer:SetText(not route and skill and skill.offer or "")
         local part, label
@@ -122,65 +122,117 @@ local function saving(panel, y)
     return card
 end
 
--- Each theme keeps its own frames. Both windows can open before settings,
--- including on the first use of the mount journal after login.
-local function window(owner, name, title, height)
-    local frame = CreateFrame("Frame", HC.FrameName(name), UIParent, "BackdropTemplate")
+-- Keep the existing card and column widths as the player resizes the
+-- window. Extra height goes to the scrolling area, not the stage.
+local WIDTH, HEIGHT = 716 + 2 * UI.PAD + 20, 636
+local function layout(frame, width, height)
+    if width <= 0 or height <= 0 then return end
+    local scale = math.min(width / WIDTH, height / 490)
+    frame.canvas:SetScale(scale)
+    frame.canvas:SetSize(WIDTH, height / scale)
+end
+
+local function stop(frame)
+    frame:StopMovingOrSizing()
+    local anchor, _, relative, x, y = frame:GetPoint()
+    cfg().stable_point = { anchor, relative, x, y }
+end
+
+local function addGrip(frame)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(20, 20)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    local art = grip:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints()
+    art:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    UI.AttachHint(grip, "Resize Stable", "Drag to change the size of this window.")
+    grip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or Stable.embedded then return end
+        self.dragging = true
+        frame:StartSizing("BOTTOMRIGHT")
+    end)
+    local function finish(self)
+        if not self.dragging then return end
+        self.dragging = false
+        stop(frame)
+        cfg().stable_size = { frame:GetSize() }
+    end
+    grip:SetScript("OnMouseUp", finish)
+    grip:SetScript("OnHide", finish)
+    frame.resize = grip
+end
+
+local function window()
+    local frame = CreateFrame("Frame", HC.FrameName("Stable"), UIParent, "BackdropTemplate")
     frame:Hide()
-    frame:SetSize(UI.CONTENT_WIDTH + 2 * UI.PAD + 20, height)
+    frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
+    frame:SetResizable(true)
     frame:EnableMouse(true)
     T.Surface(frame, "outer", "edge")
     HC.CloseOnEscape(frame)
-    local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    local canvas = CreateFrame("Frame", nil, frame)
+    frame.canvas = canvas
+    canvas:SetPoint("TOP", frame, "TOP")
+    layout(frame, WIDTH, HEIGHT)
+    frame:HookScript("OnSizeChanged", layout)
+    addGrip(frame)
+    local header = CreateFrame("Frame", nil, canvas, "BackdropTemplate")
     header:SetPoint("TOPLEFT", 12, -12)
     header:SetPoint("TOPRIGHT", -12, -12)
     header:SetHeight(44)
     T.Header(header)
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
-    header:SetScript("OnDragStart", function() if not owner.embedded then frame:StartMoving() end end)
-    header:SetScript("OnDragStop", function()
-        if owner.embedded then return end
-        frame:StopMovingOrSizing()
-        local anchor, _, relative, x, y = frame:GetPoint()
-        owner.point = { anchor, relative, x, y }
-    end)
+    header:SetScript("OnDragStart", function() if not Stable.embedded then frame:StartMoving() end end)
+    header:SetScript("OnDragStop", function() if not Stable.embedded then stop(frame) end end)
     local label = T.Font(UI.FontString(header, "GameFontHighlight"), 19)
     label:SetPoint("LEFT", 14, 0)
-    label:SetText(title)
+    label:SetText("Mount stable")
     local close = UI.CloseButton(header, function() frame:Hide() end, 26)
     close:SetPoint("RIGHT", -8, 0)
     frame.header = header
     return frame
 end
 
-local function show(owner)
-    local frame = owner.window
+local function show(frame)
     frame:ClearAllPoints()
-    if owner.embedded then
-        -- Leave the native title, close button and collection tabs accessible.
-        local width, height = MountJournal:GetSize()
-        frame:SetScale(math.min((width - 24) / frame:GetWidth(), (height - 54) / frame:GetHeight()))
+    frame.resize:SetShown(not Stable.embedded)
+    local width, height = WIDTH, HEIGHT
+    if Stable.embedded then
+        -- The Collections tabs and native close button sit outside this area.
+        local available, tall = MountJournal:GetSize()
+        frame:SetScale(math.min((available - 24) / WIDTH, (tall - 54) / HEIGHT))
         frame:SetPoint("CENTER", MountJournal, "CENTER", 0, -12)
     else
-        local point = owner.point or { "CENTER", "CENTER", 0, 0 }
-        frame:SetScale(tonumber(HC.State().settingsScale) or 1)
+        local scale = tonumber(HC.State().settingsScale) or 1
+        local maxWidth = math.max(620, UIParent:GetWidth() / scale)
+        local maxHeight = math.max(520, UIParent:GetHeight() / scale)
+        frame:SetResizeBounds(620, 520, maxWidth, maxHeight)
+        local size, point = cfg().stable_size, cfg().stable_point
+        if type(size) == "table" then
+            width, height = tonumber(size[1]) or WIDTH, tonumber(size[2]) or HEIGHT
+        end
+        width = math.max(620, math.min(maxWidth, width))
+        height = math.max(520, math.min(maxHeight, height))
+        if type(point) ~= "table" or not point[1] then point = { "CENTER", "CENTER", 0, 0 } end
+        frame:SetScale(scale)
         frame:SetPoint(point[1], UIParent, point[2], point[3], point[4])
     end
+    frame:SetSize(width, height)
+    layout(frame, width, height)
     frame:Show()
     frame:Raise()
 end
 
-local function register(owner)
-    function owner.IsShown() return owner.window and owner.window:IsShown() or false end
-    function owner.Close() if owner.window then owner.window:Hide() end end
-    HC.Skin.Own({ owner = owner, fields = { "window" }, shown = owner.IsShown,
-        hide = owner.Close, show = function() owner.Open(owner.tab, owner.embedded) end })
-end
+function Stable.IsShown() return Stable.window and Stable.window:IsShown() or false end
+function Stable.Close() if Stable.window then Stable.window:Hide() end end
+HC.Skin.Own({ owner = Stable, fields = { "window" }, shown = Stable.IsShown,
+    hide = Stable.Close, show = function() Stable.Open(Stable.tab, Stable.embedded) end })
 
 -- The gallery has a fixed stage above its scrolling cards. Choices uses the
 -- same scroll area without a stage, and grows as zones are added.
@@ -249,50 +301,42 @@ local function page(frame, build)
     return host
 end
 
-local Skill = {}
-ns.RidingSkill = Skill
-function Skill.Open()
-    if ns.Client.retail or InCombatLockdown() then return end
-    HC.Skin.CatchUp(Skill)
-    if not Skill.window then
-        local frame = window(Skill, "RidingSkill", "Riding skill", 210)
-        frame.card = saving(frame, -68)
-        Skill.window = frame
-    end
-    show(Skill)
-    ns.MountSaving = Skill.window.card
-    Skill.window.card.paint()
+local function selectTab(name)
+    Stable.Open(name, Stable.embedded)
 end
-register(Skill)
+
+function Stable.OpenSkill()
+    if not ns.Client.retail then selectTab("Riding skill") end
+end
 
 local function buildStable()
-    local frame = window(Stable, "Stable", "Mount stable", 636)
+    local frame = window()
     local header = frame.header
-    frame.choices = UI.Button(header, 100, 26)
-    frame.choices:SetPoint("LEFT", 176, 0)
-    frame.choices:SetScript("OnClick", function()
-        Stable.Open(Stable.tab == "Choices" and "Stable" or "Choices", Stable.embedded)
-    end)
+    frame.tabs = {}
+    local function tab(name, x, width)
+        local button = UI.Button(header, width, 26)
+        button:SetPoint("LEFT", x, 0)
+        button:SetText(name)
+        button:SetScript("OnClick", function() selectTab(name) end)
+        frame.tabs[name] = button
+        return button
+    end
+    frame.stable = tab("Stable", 166, 90)
+    frame.choices = tab("Choices", 264, 90)
+    if not ns.Client.retail then frame.skill = tab("Riding skill", 362, 112) end
     local settings = UI.Link(header, "Settings", function() HC.Settings:Show("Mounts") end, "GameFontHighlight")
     settings:SetPoint("RIGHT", -52, 0)
-    if not ns.Client.retail then
-        local skill = UI.Link(header, "Riding skill", Skill.Open, "GameFontHighlight")
-        skill:SetPoint("RIGHT", settings, "LEFT", -24, 0)
-        skill.refresh = function()
-            skill:SetText(ns.MountLore.Riding() and "Riding skill" or "Journeyman Riding learned")
-        end
-        skill:RegisterEvent("SKILL_LINES_CHANGED")
-        skill:SetScript("OnEvent", function() if skill:IsVisible() then skill.refresh() end end)
-        frame.skill = skill
-    end
-    frame.gallery = page(frame, Stable.Build)
+    frame.gallery = page(frame.canvas, Stable.Build)
     frame.gallery:Hide()
     frame:SetScript("OnHide", function()
         frame.gallery:Hide()
         if frame.rules then frame.rules:Hide() end
+        if frame.riding then frame.riding:Hide() end
     end)
     frame:SetScript("OnShow", function()
-        if Stable.tab == "Choices" then frame.rules:Show() else frame.gallery:Show() end
+        if Stable.tab == "Choices" then frame.rules:Show()
+        elseif Stable.tab == "Riding skill" then frame.riding:Show()
+        else frame.gallery:Show() end
     end)
     return frame
 end
@@ -300,8 +344,12 @@ end
 function Stable.Refresh()
     if not Stable.IsShown() then return end
     local frame = Stable.window
-    local page = Stable.tab == "Choices" and frame.rules or frame.gallery
-    page.content.hcRefreshAll()
+    if Stable.tab == "Riding skill" then
+        frame.riding.card.paint()
+    else
+        local view = Stable.tab == "Choices" and frame.rules or frame.gallery
+        view.content.hcRefreshAll()
+    end
 end
 
 function Stable.Open(tab, embedded)
@@ -311,19 +359,26 @@ function Stable.Open(tab, embedded)
     if not Stable.window then Stable.window = buildStable() end
     local frame = Stable.window
     Stable.embedded = embedded == true
-    Stable.tab = tab == "Choices" and tab or "Stable"
-    local choices = Stable.tab == "Choices"
-    if choices and not frame.rules then frame.rules = page(frame, Choices.Build) end
+    Stable.tab = frame.tabs[tab] and tab or "Stable"
+    local choices, riding = Stable.tab == "Choices", Stable.tab == "Riding skill"
+    if choices and not frame.rules then frame.rules = page(frame.canvas, Choices.Build) end
+    if riding and not frame.riding then
+        frame.riding = CreateFrame("Frame", nil, frame.canvas)
+        frame.riding:SetAllPoints()
+        frame.riding.card = saving(frame.riding, -68)
+    end
     if frame.rules then frame.rules:SetShown(choices) end
-    frame.gallery:SetShown(not choices)
-    frame.choices:SetText(choices and "Stable" or "Choices")
-    if frame.skill then frame.skill.refresh() end
-    show(Stable)
-    if not choices then frame.gallery.content.hcRestore() end
+    if frame.riding then frame.riding:SetShown(riding) end
+    frame.gallery:SetShown(Stable.tab == "Stable")
+    for name, button in pairs(frame.tabs) do
+        button:SetEnabled(name ~= Stable.tab)
+        T.Text(button.Text, name == Stable.tab and "accent" or "text")
+    end
+    show(frame)
+    if Stable.tab == "Stable" then frame.gallery.content.hcRestore() end
     Stable.Refresh()
     return true
 end
-register(Stable)
 
 -- What the two learning settings add up to.
 local function lesson()
@@ -363,7 +418,7 @@ local function riding(panel, y)
     local stable = UI.Link(panel, "Open Stable", function() Stable.Open() end, "GameFontHighlight")
     stable:SetPoint("TOPLEFT", UI.PAD, y - 6)
     if not ns.Client.retail then
-        local skill = UI.Link(panel, "Riding skill", ns.RidingSkill.Open, "GameFontHighlight")
+        local skill = UI.Link(panel, "Riding skill", function() Stable.Open("Riding skill") end, "GameFontHighlight")
         skill:SetPoint("LEFT", stable, "RIGHT", 24, 0)
     end
     y = y - 30
@@ -450,7 +505,7 @@ end
 
 function ns.addMountSettings()
     -- Match the width of Speedster's settings pages even when the journal opens first.
-    UI.CONTENT_WIDTH = 716
+    UI.CONTENT_WIDTH = WIDTH - 2 * UI.PAD - 20
     HC.Settings:NewPage({ name = "Mounts", description = "Tap your speed key to ride, hold it for the mount wheel." },
         function(panel, y) return Choices.Page(panel, y, riding) end)
 end

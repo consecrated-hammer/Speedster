@@ -1204,7 +1204,7 @@ local function buildStage()
 	if stage.quote.SetSpacing then stage.quote:SetSpacing(3) end
 	stage.notes = {}
 	for index, spec in ipairs({
-		{ "needs", LOCK, "What you still need", function() ns.RidingSkill.Open() end },
+		{ "needs", LOCK, "What you still need", function() ns.MountStable.OpenSkill() end },
 		{ "price", COIN, "Price" }, { "free", GIFT }, { "from", PIN_ON, "Where to get it", showOnMap },
 		{ "rides", SHOE }, { "places", PIN_ON }, { "learning", BOOK }, { "chance", DIE },
 	}) do

@@ -429,7 +429,7 @@ MOUNTS[32] = nil; M.Forget()
 -- Settings build with mounts, and commands answer.
 HC.Settings:Show("Mounts")
 eq(S.pageErrors(HC), "", "the Mounts page builds")
-ns.MountStable.Open("Choices"); ns.MountStable.Open(); ns.RidingSkill.Open()
+ns.MountStable.Open("Choices"); ns.MountStable.Open(); ns.MountStable.Open("Riding skill")
 eq(S.pageErrors(HC), "", "every tab builds")
 from = #wow.printed
 SlashCmdList.SPEEDSTER("mount")
@@ -805,9 +805,9 @@ do
     ns.MountStable.Open()
     contains(stage.notes.needs.hcHint(), "Apprentice and Journeyman Riding costs 1,100 gold, and you have 45 gold.", "pointing at it prices the riding too")
     click(stage.notes.needs)
-    local card = ns.MountSaving
+    local card = ns.MountStable.window.riding.card
     eq(S.pageErrors(HC), "", "the Riding tab builds")
-    eq(card:IsVisible(), true, "clicking it opens the Riding skill window")
+    eq(card:IsVisible(), true, "clicking it opens the Riding skill tab")
     eq(card.name:GetText() .. ", " .. card.price:GetText(), "Apprentice Riding, 100 gold", "which has the next skill only")
     eq(card.bar.label:GetText(), "45%", "with how much of it you have")
     eq(card.gold:GetText(), "45 / 100 gold", "in gold"); contains(card.level:GetText(), "Needs level 40", "the level you still need")
@@ -875,7 +875,7 @@ do
     eq(card.offer:GetText(), "10% off", "which the card mentions")
     C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
     card:GetScript("OnEvent")(card, "SKILL_LINES_CHANGED")
-    eq(card.name:GetText(), "Every riding skill learned", "and says when there are none left")
+    eq(card.name:GetText(), "Journeyman Riding learned", "and says when there are none left")
     eq(ns.MountLore.Riding(), nil, "no more training needed")
     ns.MountStable.Open()
     C_SkillInfo = nil
@@ -1343,10 +1343,10 @@ contains(S.primary():GetAttribute("macrotext"), "Spell 2645", "then the class ma
 state.moving = true
 contains(tap(), "Spell 2645", "on the move it's Ghost Wolf")
 
--- Journal, skill and settings each have their own window.
+-- One Stable window, with its own tabs and size.
 do
     local ns, HC, world, M = load()
-    local settings, stable, skill = HC.Settings, ns.MountStable, ns.RidingSkill
+    local settings, stable = HC.Settings, ns.MountStable
     local rank = 0
     C_SkillInfo = { GetSkillLineInfoByID = function(id) return id == 762 and { rank = rank } or nil end }
     S.menuItem(HC, "Mount stable").func()
@@ -1356,19 +1356,45 @@ do
     wow.Click(stable.window.choices)
     eq(wow.Visible(SpeedsterMountChoices), true, "Choices is in the Stable")
     eq(wow.Visible(SpeedsterMountStage), false, "the gallery steps aside")
-    wow.Click(stable.window.choices)
+    local frame = stable.window
+    wow.Click(frame.stable)
     eq(wow.Visible(SpeedsterMountStage), true, "back to the gallery")
-    wow.Click(stable.window.skill)
-    eq(skill.IsShown(), true, "the Stable opens the skill window")
-    eq(skill.window.card.name:GetText(), "Apprentice Riding", "the next skill")
-    skill.Close()
+    wow.Click(frame.skill)
+    eq(stable.window, frame, "the riding skill shares the Stable window")
+    eq(wow.Visible(frame.riding.card), true, "the skill card is in view")
+    eq(wow.Visible(SpeedsterMountStage), false, "the stage steps aside")
+    eq(frame.riding.card.name:GetText(), "Apprentice Riding", "the next skill")
+    wow.Click(frame.stable)
+    eq(wow.Visible(frame.riding.card), false, "back to mounts")
     rank = 75
     S.menuItem(HC, "Riding skill").func()
-    eq(skill.window.card.name:GetText(), "Journeyman Riding", "the menu opens the next rank")
-    skill.Close()
+    eq(frame.riding.card.name:GetText(), "Journeyman Riding", "the menu opens the next rank")
     rank = 150
+    stable.Open("Riding skill")
+    eq(frame.riding.card.name:GetText(), "Journeyman Riding learned", "the Stable shows you are done")
+    eq(frame.resize:IsShown(), true, "the standalone window can be resized")
+    local started, stopped
+    frame.StartSizing = function(_, edge) started = edge end
+    frame.StopMovingOrSizing = function() stopped = true end
+    frame.resize.scripts.OnMouseDown(frame.resize, "LeftButton")
+    eq(started, "BOTTOMRIGHT", "the grip starts a resize")
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -30)
+    frame:SetSize(900, 780)
+    frame.scripts.OnSizeChanged(frame, 900, 780)
+    frame.resize.scripts.OnMouseUp(frame.resize, "LeftButton")
+    eq(stopped, true, "letting go stops resizing")
+    local height = frame.canvas:GetHeight()
+    eq(height > 636, true, "a taller window fits more rows")
+    stable.Close()
+    local saved = ns.db
+    ns, HC, world, M = load(nil, saved)
+    stable, settings = ns.MountStable, HC.Settings
     stable.Open()
-    eq(stable.window.skill.text, "Journeyman Riding learned", "the Stable shows you are done")
+    eq(stable.window:GetWidth(), 900, "width survives a reload")
+    eq(stable.window:GetHeight(), 780, "height survives a reload")
+    eq(stable.window:GetPoint(), "TOPLEFT", "the anchor survives a reload")
+    eq(select(4, stable.window:GetPoint()), 40, "the horizontal position survives a reload")
     stable.Close()
     settings:Show("Speed")
     settings:Hide()
@@ -1576,10 +1602,12 @@ do
     eq(card:IsShown(), true, "the first card comes back")
     Card.Hide()
     ns.MountStable.Open("Choices")
-    ns.RidingSkill.Open()
+    ns.MountStable.Open("Riding skill")
     for _, tab in ipairs({ "Mounts", "Speed" }) do
         HC.Settings:Show(tab)
         eq(Skin.Choose("moonwell") and Skin.Choose("ivy"), true, "swaps on " .. tab)
+        eq(St.tab, "Riding skill", "the skill tab stays selected")
+        eq(wow.Visible(St.window.riding.card), true, "the card follows the theme")
     end
     eq(S.pageErrors(HC), "", "all without an error")
 end

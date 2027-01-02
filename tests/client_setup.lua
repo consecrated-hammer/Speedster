@@ -129,10 +129,10 @@ client.Lifecycle = function(...)
     if stable and stable:IsShown() then
         client.Try(wow.Click, stable.choices, "LeftButton")
         client.Advance(0.1)
-        client.Try(wow.Click, stable.choices, "LeftButton")
+        client.Try(wow.Click, stable.stable, "LeftButton")
         if stable.skill then
             client.Try(wow.Click, stable.skill, "LeftButton")
-            _G.SpeedsterRidingSkill:Hide()
+            client.Try(wow.Click, stable.stable, "LeftButton")
         end
     else
         client.Report("error", "Mounts did not open the Stable", "")
